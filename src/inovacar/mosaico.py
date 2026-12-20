@@ -193,8 +193,9 @@ def buscar_cenas(
 class _Cena:
     """Leitor de uma cena: abre os COGs sob demanda, ja reprojetados para a grade de saida."""
 
-    def __init__(self, item, crs, transform, largura, altura):
+    def __init__(self, item, crs, transform, largura, altura, bandas=BANDAS):
         self.id = item.id
+        self.bandas = tuple(bandas)
         self.item = item
         self._args = dict(crs=crs, transform=transform, width=largura, height=altura)
         self._fontes: dict[str, tuple] = {}
@@ -220,7 +221,7 @@ class _Cena:
         r0, r1, c0, c1 = janela
         win = rasterio.windows.Window(c0, r0, c1 - c0, r1 - r0)
         bandas = []
-        for nome in BANDAS:
+        for nome in self.bandas:
             _, vrt, escala, desloc = self._vrt(nome)
             bandas.append(reflectancia(vrt.read(1, window=win), escala, desloc))
         _, vrt_scl, _, _ = self._vrt("scl")
@@ -301,6 +302,174 @@ def montar_mosaico(
         if (contagem > 0).any()
         else 0.0,
         "tempo_s": round(time.time() - t0, 1),
+    }
+    saida_tif.with_suffix(".json").write_text(
+        json.dumps(relatorio, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return relatorio
+
+
+# ---------------------------------------------------------------- cor natural (visualizacao)
+
+BANDAS_RGB = ("red", "green", "blue")  # ordem de saida: R, G, B
+RESOLUCAO_RGB = 20.0
+
+
+def estirar(
+    rgb: np.ndarray, lo: float | None = None, hi: float | None = None, pct: tuple = (2, 98)
+) -> tuple[np.ndarray, float, float]:
+    """Estira (3, h, w) de reflectancia para uint8 (3, h, w); 0 fica reservado ao sem dado.
+
+    Sem `lo`/`hi`, usa os percentis `pct` de todos os valores validos juntos (mantem a cor).
+    Devolve (imagem uint8 com valores 1..255, lo, hi).
+    """
+    validos = rgb[np.isfinite(rgb)]
+    if lo is None or hi is None:
+        if validos.size == 0:
+            lo, hi = 0.0, 1.0
+        else:
+            lo, hi = (float(v) for v in np.percentile(validos, pct))
+    if hi <= lo:
+        hi = lo + 1e-6
+    norm = np.nan_to_num(np.clip((rgb - lo) / (hi - lo), 0, 1))
+    saida = (1 + np.round(norm * 254)).astype(np.uint8)
+    saida[~np.isfinite(rgb)] = 0
+    return saida, float(lo), float(hi)
+
+
+def gravar_rgb_cog(caminho: Path, img: np.ndarray, transform: Affine, crs) -> None:
+    """Grava (3, h, w) uint8 como COG de visualizacao (0 = sem dado)."""
+    caminho = Path(caminho)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    temporario = caminho.with_suffix(".tmp.tif")
+    perfil = dict(
+        driver="GTiff", dtype="uint8", count=3, height=img.shape[1], width=img.shape[2],
+        crs=crs, transform=transform, nodata=0, tiled=True, blockxsize=256, blockysize=256,
+        compress="deflate", photometric="RGB",
+    )  # fmt: skip
+    with rasterio.open(temporario, "w", **perfil) as dst:
+        dst.write(img)
+    try:
+        rio_copy(temporario, caminho, driver="COG", compress="deflate")
+    finally:
+        temporario.unlink(missing_ok=True)
+
+
+def gravar_png_wgs84(
+    caminho: Path, rgba: np.ndarray, transform: Affine, crs, max_lado: int = 3000
+) -> tuple[float, float, float, float]:
+    """Reprojeta (4, h, w) uint8 para lat/lon e grava PNG; devolve (sul, oeste, norte, leste).
+
+    O PNG em lat/lon casa com o ImageOverlay do folium. Limita o maior lado a `max_lado` pixels.
+    """
+    from PIL import Image
+    from rasterio.warp import calculate_default_transform, reproject
+
+    caminho = Path(caminho)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    h, w = rgba.shape[1:]
+    t_dst, w_dst, h_dst = calculate_default_transform(
+        crs, "EPSG:4326", w, h, *rasterio.transform.array_bounds(h, w, transform)
+    )
+    fator = max(w_dst, h_dst) / max_lado
+    if fator > 1:
+        t_dst, w_dst, h_dst = calculate_default_transform(
+            crs, "EPSG:4326", w, h, *rasterio.transform.array_bounds(h, w, transform),
+            dst_width=int(w_dst / fator), dst_height=int(h_dst / fator),
+        )  # fmt: skip
+    destino = np.zeros((4, h_dst, w_dst), np.uint8)
+    for i in range(4):
+        reproject(
+            rgba[i], destino[i], src_transform=transform, src_crs=crs,
+            dst_transform=t_dst, dst_crs="EPSG:4326", resampling=Resampling.nearest,
+        )  # fmt: skip
+    Image.fromarray(np.moveaxis(destino, 0, -1), "RGBA").save(caminho, optimize=True)
+    oeste, norte = t_dst.c, t_dst.f
+    leste, sul = oeste + t_dst.a * w_dst, norte + t_dst.e * h_dst
+    return (sul, oeste, norte, leste)
+
+
+def montar_rgb(
+    limites: tuple[float, float, float, float],
+    crs,
+    inicio: str,
+    fim: str,
+    saida_tif: Path,
+    resolucao: float = RESOLUCAO_RGB,
+    nuvem_max: float = 60.0,
+    max_cenas: int = 40,
+    tamanho_bloco: int = 512,
+    threads: int = 6,
+    url: str = URL_STAC,
+    estiramento: tuple[float, float] | None = None,
+) -> dict:
+    """Composto em cor natural (mediana com mascara SCL) para visualizacao.
+
+    Grava `saida_tif` (COG uint8 RGB), o PNG em lat/lon (mesmo nome, .png) e o JSON com limites,
+    estiramento e cenas. Nao altera o mosaico principal. `estiramento` = (lo, hi) em
+    reflectancia, para usar a mesma realce em duas epocas.
+    """
+    t0 = time.time()
+    saida_tif = Path(saida_tif)
+    transform, largura, altura = grade_alinhada(limites, resolucao)
+    xmin, ymax = transform.c, transform.f
+    caixa = (xmin, ymax - altura * resolucao, xmin + largura * resolucao, ymax)
+    wgs = transform_bounds(crs, "EPSG:4326", *caixa)
+    itens = buscar_cenas(wgs, inicio, fim, nuvem_max, max_cenas, url)
+    if not itens:
+        raise RuntimeError(f"Nenhuma cena Sentinel-2 em {inicio}/{fim} para a area.")
+    cenas = [_Cena(i, crs, transform, largura, altura, BANDAS_RGB) for i in itens]
+    mediana = np.full((3, altura, largura), np.nan, np.float32)
+    ambiente = rasterio.Env(
+        GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+        CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+        GDAL_HTTP_MULTIPLEX="YES",
+        GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
+        VSI_CACHE="TRUE",
+        VSI_CACHE_SIZE=str(50_000_000),
+        GDAL_CACHEMAX=256,
+    )
+    try:
+        with ambiente, ThreadPoolExecutor(max_workers=threads) as pool:
+            for janela in blocos(altura, largura, tamanho_bloco):
+                r0, r1, c0, c1 = janela
+                partes = list(pool.map(lambda c, j=janela: c.ler(j), cenas))
+                b = np.stack([p[0] for p in partes])
+                s = np.stack([p[1] for p in partes])
+                mediana[:, r0:r1, c0:c1], _ = mediana_mascarada(b, s)
+    finally:
+        for c in cenas:
+            c.fechar()
+    return gravar_saidas_rgb(
+        mediana, transform, crs, saida_tif, estiramento,
+        {"periodo": [inicio, fim], "n_cenas_usadas": len(cenas), "cenas": [c.id for c in cenas],
+         "resolucao_m": resolucao, "tempo_s": round(time.time() - t0, 1)},
+    )  # fmt: skip
+
+
+def gravar_saidas_rgb(
+    mediana: np.ndarray,
+    transform: Affine,
+    crs,
+    saida_tif: Path,
+    estiramento: tuple[float, float] | None = None,
+    extra: dict | None = None,
+) -> dict:
+    """Parte offline de `montar_rgb`: estira, grava COG, PNG lat/lon e JSON."""
+    saida_tif = Path(saida_tif)
+    lo, hi = estiramento if estiramento else (None, None)
+    img, lo, hi = estirar(mediana, lo, hi)
+    gravar_rgb_cog(saida_tif, img, transform, crs)
+    alfa = np.where((img > 0).all(axis=0), 255, 0).astype(np.uint8)
+    rgba = np.concatenate([img, alfa[None]], axis=0)
+    png = saida_tif.with_suffix(".png")
+    sul, oeste, norte, leste = gravar_png_wgs84(png, rgba, transform, crs)
+    relatorio = {
+        **(extra or {}),
+        "estiramento_reflectancia": [lo, hi],
+        "limites_wgs84_sul_oeste_norte_leste": [sul, oeste, norte, leste],
+        "pct_pixels_sem_dado": round(float(np.mean(alfa == 0) * 100), 3),
+        "png": png.name,
     }
     saida_tif.with_suffix(".json").write_text(
         json.dumps(relatorio, ensure_ascii=False, indent=2), encoding="utf-8"

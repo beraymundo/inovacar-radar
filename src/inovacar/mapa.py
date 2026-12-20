@@ -2,17 +2,100 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import geopandas as gpd
 import matplotlib
+import numpy as np
+import rasterio
 
 matplotlib.use("Agg")
 import folium  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 
+VERDE = (46, 139, 87)
+VERMELHO = (215, 25, 28)
 COR = {"alta": "#b2182b", "media": "#ef8a62", "baixa": "#fddbc7"}
+
+
+def _base_png(tif: Path, destino: Path, modo: str, max_lado: int = 2500):
+    """PNG lat/lon da base atualizada: 'base' (1 e 2 verdes) ou 'atualizada' (2 vermelho).
+
+    Le o raster reduzido (vizinho mais proximo), nunca inteiro em resolucao cheia.
+    """
+    from inovacar.mosaico import gravar_png_wgs84
+
+    with rasterio.open(tif) as src:
+        fator = max(1.0, max(src.width, src.height) / max_lado)
+        h, w = int(src.height / fator), int(src.width / fator)
+        v = src.read(1, out_shape=(h, w), resampling=rasterio.enums.Resampling.nearest)
+        transform = src.transform @ src.transform.scale(src.width / w, src.height / h)
+        crs = src.crs
+    rgba = np.zeros((4, h, w), np.uint8)
+    verde = (v == 1) | (v == 2) if modo == "base" else (v == 1)
+    for i, c in enumerate(VERDE):
+        rgba[i][verde] = c
+    if modo != "base":
+        for i, c in enumerate(VERMELHO):
+            rgba[i][v == 2] = c
+    rgba[3][verde | (v == 2)] = 150 if modo != "base" else 0
+    rgba[3][verde] = 150
+    return gravar_png_wgs84(destino, rgba, transform, crs, max_lado), destino
+
+
+def _camadas_raster(m, saida: Path | None, base_atualizada, rgb_antes, rgb_depois) -> list[str]:
+    """Adiciona as camadas raster opcionais (desligadas por padrao); devolve os nomes."""
+    import tempfile
+
+    adicionadas = []
+    extras = []
+    tmp = tempfile.TemporaryDirectory()
+    if base_atualizada and Path(base_atualizada).exists():
+        pasta = Path(tmp.name)
+        nomes = {
+            "base": "Vegetacao nativa da base",
+            "atualizada": "Base atualizada (verde = mantida, vermelho = perda)",
+        }
+        for modo, nome in nomes.items():
+            limites, png = _base_png(Path(base_atualizada), pasta / f"_camada_{modo}.png", modo)
+            extras.append((nome, png, limites))
+    for nome, caminho in (("Cor natural antes", rgb_antes), ("Cor natural depois", rgb_depois)):
+        if caminho and Path(caminho).exists():
+            png = Path(caminho).with_suffix(".png")
+            meta = Path(caminho).with_suffix(".json")
+            if png.exists() and meta.exists():
+                lim = json.loads(meta.read_text(encoding="utf-8"))[
+                    "limites_wgs84_sul_oeste_norte_leste"
+                ]
+                extras.append((nome, png, tuple(lim)))
+    for nome, png, (sul, oeste, norte, leste) in extras:
+        folium.raster_layers.ImageOverlay(
+            image=str(png), bounds=[[sul, oeste], [norte, leste]], name=nome, show=False,
+            opacity=1.0 if nome.startswith("Cor") else 0.8,
+        ).add_to(m)  # fmt: skip
+        adicionadas.append(nome)
+    tmp.cleanup()  # o folium ja embutiu as imagens (base64) no HTML
+    return adicionadas
+
+
+def _legenda(m, tem_base: bool) -> None:
+    linhas = [
+        f'<span style="background:{COR[n]}">&nbsp;&nbsp;&nbsp;</span> Imovel, prioridade {n}'
+        for n in COR
+    ]
+    linhas.append('<span style="background:#d7191c">&nbsp;&nbsp;&nbsp;</span> Perda detectada')
+    if tem_base:
+        linhas.append(
+            '<span style="background:rgb(46,139,87)">&nbsp;&nbsp;&nbsp;</span> Vegetacao nativa'
+        )
+    html = (
+        '<div style="position:fixed;bottom:24px;left:12px;z-index:9999;background:white;'
+        'padding:8px 10px;border:1px solid #888;font:12px sans-serif;line-height:1.5">'
+        "<b>Legenda</b><br>" + "<br>".join(linhas) + "</div>"
+    )
+    m.get_root().html.add_child(folium.Element(html))
 
 
 def mapa_html(
@@ -21,8 +104,17 @@ def mapa_html(
     imoveis: gpd.GeoDataFrame,
     caminho: Path,
     max_imoveis: int = 2000,
+    anonimizar: bool = True,
+    base_atualizada: Path | None = None,
+    rgb_antes: Path | None = None,
+    rgb_depois: Path | None = None,
 ) -> Path:
-    """Mapa interativo: limite, perda e imoveis com perda por prioridade."""
+    """Mapa interativo: limite, perda e imoveis com perda por prioridade.
+
+    `anonimizar=True` (padrao, mapa publico): sem codigo de imovel; os imoveis aparecem como
+    "Imovel 01..." pela ordem da fila. Com False (mapa interno) o codigo entra no tooltip.
+    Camadas opcionais (desligadas no seletor): base atualizada (valores 1 e 2) e RGB antes/depois.
+    """
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
     lim = limite.to_crs(4326)
@@ -33,24 +125,30 @@ def mapa_html(
         tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         attr="Esri World Imagery", name="Imagem de satelite", show=False,
     ).add_to(m)  # fmt: skip
+    adicionadas = _camadas_raster(m, caminho.parent, base_atualizada, rgb_antes, rgb_depois)
     folium.GeoJson(
         lim[["geometry"]], name="Limite municipal",
         style_function=lambda _: {"color": "#333", "weight": 2, "fill": False},
     ).add_to(m)  # fmt: skip
     if len(imoveis):
-        im = imoveis.head(max_imoveis).to_crs(4326)[
-            ["ordem", "perda_ha", "perda_pct", "prioridade", "geometry"]
-        ]
+        colunas = ["ordem", "perda_ha", "perda_pct", "prioridade", "geometry"]
+        im = imoveis.head(max_imoveis).to_crs(4326)[colunas].copy()
+        campos = ["ordem", "perda_ha", "perda_pct", "prioridade"]
+        rotulos = ["Posicao na lista", "Perda (ha)", "Perda (% do imovel)", "Prioridade"]
+        if anonimizar:
+            im.insert(0, "imovel", [f"Imovel {int(o):02d}" for o in im["ordem"]])
+            campos, rotulos = ["imovel"] + campos, ["Imovel"] + rotulos
+        elif "cod_imovel" in imoveis.columns:
+            im.insert(0, "cod_imovel", imoveis.head(max_imoveis)["cod_imovel"].astype(str).values)
+            campos, rotulos = ["cod_imovel"] + campos, ["Codigo do imovel (Sicar)"] + rotulos
         folium.GeoJson(
             im, name="Imoveis com perda (prioridade)",
             style_function=lambda f: {
                 "color": COR.get(f["properties"]["prioridade"], "#999"),
                 "weight": 1.5, "fillOpacity": 0.15,
             },
-            tooltip=folium.GeoJsonTooltip(
-                fields=["ordem", "perda_ha", "perda_pct", "prioridade"],
-                aliases=["Posicao na lista", "Perda (ha)", "Perda (% do imovel)", "Prioridade"],
-            ),
+            tooltip=folium.GeoJsonTooltip(fields=campos, aliases=rotulos),
+            popup=folium.GeoJsonPopup(fields=campos, aliases=rotulos),
         ).add_to(m)  # fmt: skip
     if len(perda):
         p = perda.to_crs(4326)[["area_ha", "geometry"]].copy()
@@ -60,6 +158,7 @@ def mapa_html(
             style_function=lambda _: {"color": "#d7191c", "weight": 0.5, "fillOpacity": 0.7},
             tooltip=folium.GeoJsonTooltip(fields=["area_ha"], aliases=["Area (ha)"]),
         ).add_to(m)  # fmt: skip
+    _legenda(m, any(n.startswith("Vegetacao") for n in adicionadas))
     folium.LayerControl().add_to(m)
     m.save(str(caminho))
     return caminho

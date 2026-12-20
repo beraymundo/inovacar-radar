@@ -22,7 +22,7 @@ from inovacar import relatorio as rl
 from inovacar.configuracao import Configuracao, carregar
 
 SUBCOMANDOS = (
-    "mosaico", "detectar", "cruzar", "acuracia", "mapa", "base", "relatorio", "executar",
+    "mosaico", "detectar", "cruzar", "acuracia", "mapa", "base", "relatorio", "executar", "rgb",
 )  # fmt: skip
 
 
@@ -60,6 +60,23 @@ def cmd_mosaico(cfg: Configuracao, epoca: str, args) -> None:
         )  # fmt: skip
         print(f"  {rel['n_cenas_usadas']} cenas, {rel['pct_pixels_sem_dado']}% sem dado, "
               f"{rel['tempo_s']} s")  # fmt: skip
+
+
+def cmd_rgb(cfg: Configuracao, epoca: str, args) -> None:
+    """Cor natural (base e final) para o mapa, com o mesmo estiramento nas duas epocas."""
+    ep = _epoca(cfg, epoca)
+    saida = cfg.saida(epoca)
+    limites = _limites(cfg, args.janela_km)
+    estir = None
+    for rotulo, (ini, fim) in (("base", ep.base), ("final", ep.final)):
+        print(f"RGB {rotulo} ({ini} a {fim}), {args.resolucao_rgb:g} m...")
+        rel = ms.montar_rgb(
+            limites, f"EPSG:{cfg.epsg}", ini, fim, saida / f"rgb_{rotulo}.tif",
+            args.resolucao_rgb, nuvem_max=args.nuvem_max, max_cenas=args.max_cenas,
+            estiramento=estir,
+        )  # fmt: skip
+        estir = tuple(rel["estiramento_reflectancia"])
+        print(f"  {rel['n_cenas_usadas']} cenas, {rel['pct_pixels_sem_dado']}% sem dado")
 
 
 def _limite_se_janela(cfg: Configuracao):
@@ -163,7 +180,12 @@ def cmd_mapa(cfg: Configuracao, epoca: str, args) -> None:
     limite = gpd.read_file(cfg.limite).to_crs(cfg.epsg)
     perda = gpd.read_file(saida / "perda.gpkg")
     imoveis = gpd.read_file(saida / "imoveis_prioridade.gpkg")
-    mp.mapa_html(limite, perda, imoveis, saida / "mapa.html")
+    extras = {}
+    for chave, nome in (("base_atualizada", "base_atualizada.tif"), ("rgb_antes", "rgb_base.tif"),
+                        ("rgb_depois", "rgb_final.tif")):  # fmt: skip
+        if (saida / nome).exists():
+            extras[chave] = saida / nome
+    mp.mapa_html(limite, perda, imoveis, saida / "mapa.html", anonimizar=args.anonimizar, **extras)
     mp.figura_png(limite, perda, imoveis, saida / "mapa.png")
     print(f"Mapa em {saida / 'mapa.html'}")
 
@@ -190,6 +212,8 @@ def cmd_relatorio(cfg: Configuracao, epoca: str, args) -> None:
 
 def cmd_executar(cfg: Configuracao, epoca: str, args) -> None:
     cmd_mosaico(cfg, epoca, args)
+    if args.com_rgb:
+        cmd_rgb(cfg, epoca, args)
     if args.calibrar:
         cmd_acuracia(cfg, epoca, args)
     elif args.limiares and cfg.prodes is not None and cfg.prodes.exists() and epoca == "validacao":
@@ -230,7 +254,11 @@ def _parser() -> argparse.ArgumentParser:
             action="store_true",
             help="na calibracao, nao testa a camada de manchas grandes pelo NBR",
         )
-        s.add_argument("--anonimizar", action="store_true", help="relatorio sem codigo de imovel")
+        s.add_argument(
+            "--anonimizar", action="store_true", help="relatorio e mapa sem codigo de imovel"
+        )
+        s.add_argument("--com-rgb", action="store_true", help="em 'executar': gera tambem o RGB")
+        s.add_argument("--resolucao-rgb", type=float, default=20.0, help="metros, comando 'rgb'")
         s.add_argument(
             "--calibrar",
             action="store_true",
