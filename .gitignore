@@ -1,0 +1,24 @@
+# Ambiente e caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Dados baixados e saídas geradas (grandes; refazem-se pelos scripts)
+dados/
+saidas/
+
+# Área de trabalho do agente e notas pessoais (não fazem parte do projeto)
+CLAUDE.md
+log.md
+.claude/
+docs/*
+!docs/decisoes.md
+!docs/dados.md
+!docs/arquitetura.md
+!docs/metodologia.md
+!docs/acuracia.md
