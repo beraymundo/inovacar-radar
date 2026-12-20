@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+dados
+saidas
+site
+video
+ferramentas
+tests
+docs
+log.md
+CLAUDE.md
+*.egg-info

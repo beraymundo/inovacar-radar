@@ -57,6 +57,25 @@ python -m ruff check .
 
 Ver `docs/decisoes.md` para o metodo e `docs/dados.md` para as fontes.
 
+## Rodar com Docker
+
+A imagem (`ghcr.io/beraymundo/inovacar-radar`, publicada a cada tag `v*`) dispensa instalar Python. A raiz do projeto dentro do contêiner é `/trabalho`: o código deduz a raiz como a pasta-mãe da pasta do YAML, então `config/`, `dados/` e `saidas/` precisam ser irmãs. Os caminhos do YAML são relativos a essa raiz.
+
+```bash
+docker pull ghcr.io/beraymundo/inovacar-radar:latest
+docker run --rm ghcr.io/beraymundo/inovacar-radar:latest --version
+
+# Em uma pasta com config/, dados/ e saidas/ (Linux/macOS; no PowerShell use ${PWD}):
+docker run --rm \
+  -v "$PWD/config:/trabalho/config:ro" \
+  -v "$PWD/dados:/trabalho/dados" \
+  -v "$PWD/saidas:/trabalho/saidas" \
+  ghcr.io/beraymundo/inovacar-radar:latest \
+  executar --config /trabalho/config/lagoa_do_mato.yaml --epoca validacao --calibrar
+```
+
+O contêiner roda como usuário comum (uid 1000); em Linux, a pasta `saidas/` precisa permitir escrita a esse usuário. Para construir localmente: `docker build -t inovacar .`.
+
 ## Licença
 
 Apache 2.0. Ver `LICENSE`.
