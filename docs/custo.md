@@ -14,7 +14,7 @@ Convenção: número com fonte e data é consultado; `[ESTIMATIVA]` é suposiç�
 - **O maior custo é gente:** implantar e manter uma ferramenta Python, não pagar infraestrutura.
 - **Custo total anual por estado, com pessoa (`[ESTIMATIVA]`):** para um estado do porte do Maranhão, com execução mensal e uma pessoa técnica em um quarto do tempo, cerca de **R$ 45 mil por ano** no cenário médio (faixa de R$ 38 mil a R$ 79 mil conforme o tempo medido), dos quais cerca de 80% é a pessoa. Conta na seção 5.
 - **Prêmio da Fase 2 (até R$ 50 mil):** desenvolvimento para um estado inteiro, amostra de pontos para medir acurácia sem depender do PRODES, e computação de um piloto. Seção 6.
-- Comparação: o Briefing do Desafio 2 diz que refazer um mapa de referência custa milhões e leva mais de dois anos (`docs\plano.md` seção 1, a partir do Briefing, p. 7 a 9; `[CONFERIR]` página exata).
+- Comparação: o Briefing do Desafio 2 diz "Milhões de reais gastos na elaboração de bases de referência que podem levar mais de 2 anos para estarem prontas e disponíveis para uso no sistema" (Briefing dos Desafios, caixa "Em Números" do Desafio 2, página 9 do PDF `docs\edital\61b61be7-bdfd-4ab6-b982-3c6661319b30.pdf`, conferido em 20/12/2026).
 
 ## 2. Preços consultados
 
@@ -110,4 +110,4 @@ Se o prêmio vier menor, corta-se nesta ordem: piloto presencial, computação (
 - Conferir a página de preços do S3 (transferência na mesma região) e o preço de disco.
 - Preencher `[CUSTO_MUNICÍPIO]`, `[CUSTO_ESTADO]`, `[CUSTO_ANUAL_ESTADO]` e `[DISCO_MUNICÍPIO]` de `docs\respostas_formulario.md` e `[CUSTO_ANUAL_ESTADO]` do pitch.
 - Conferir o custo mensal de pessoa técnica com fonte pública.
-- Conferir a página do Briefing com "milhões" e "mais de 2 anos" antes de gravar o pitch.
+- Página do Briefing com "milhões" e "mais de 2 anos": conferida em 20/12/2026 (página 9 do PDF).

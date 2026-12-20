@@ -1,20 +1,30 @@
 # InovaCAR: radar de mapa desatualizado
 
-Protótipo para o **Desafio 2 do InovaCAR** (Enap, MGI, FBDS): manter atual o mapa de referência de vegetação usado na análise do Cadastro Ambiental Rural (CAR).
+Protótipo para o **Desafio 2 do InovaCAR** (Enap, MGI, FBDS): apontar onde o mapa de referência de vegetação usado na análise do Cadastro Ambiental Rural (CAR) ficou desatualizado.
 
-O mapa de referência envelhece: vegetação é derrubada ou regenera, e a checagem automática do Sicar passa a errar. Esta ferramenta compara a base de vegetação nativa com imagens de satélite recentes e gratuitas, marca onde houve perda, cruza com os imóveis do CAR e entrega à equipe estadual uma **lista priorizada de imóveis para análise**, com a acurácia medida e declarada.
+O mapa de referência envelhece: vegetação é derrubada ou regenera, e a checagem automática do Sicar passa a errar. Esta ferramenta compara a base de vegetação nativa com imagens de satélite recentes e gratuitas, marca indícios de perda de vegetação nativa, cruza com os imóveis do CAR e entrega à equipe estadual uma **lista priorizada de imóveis para análise** e a **base de vegetação atualizada** (a base menos os indícios), com a concordância com o PRODES/INPE medida e declarada.
 
 Mudança vista por satélite não prova irregularidade: pode haver supressão autorizada. A lista serve para priorizar a análise, não para acusar.
 
 ## Como funciona
 
 1. **Mosaico sem nuvem**: junta as imagens Sentinel-2 de uma estação seca, descarta pixels com nuvem e fica com a mediana.
-2. **Detecção de perda**: compara dois mosaicos da mesma estação em anos diferentes, dentro da vegetação nativa da base de referência (MapBiomas).
-3. **Cruzamento com o CAR**: soma os hectares de perda por imóvel.
-4. **Saídas**: tabela priorizada (CSV), camadas (GeoPackage e GeoTIFF COG) e mapa interativo (HTML).
-5. **Acurácia**: comparação com o PRODES (INPE) em metade da área não usada para calibrar.
+2. **Detecção de indícios de perda**: compara mosaicos da mesma estação em anos diferentes, dentro da vegetação nativa da base de referência (MapBiomas 2024, sem o que o PRODES de anos anteriores já marcou). Duas camadas unidas: queda de NDVI (qualquer mancha de 1 ha ou mais) e queda de NBR (só manchas de 12 ha ou mais).
+3. **União das épocas**: o produto une as detecções 2024 x 2025 e 2024 x 2026, e cada mancha guarda a época em que apareceu.
+4. **Cruzamento com o CAR**: soma os hectares de indício por imóvel, sem contar duas vezes onde os imóveis se sobrepõem.
+5. **Saídas**: tabela priorizada (CSV), camadas (GeoPackage), base de vegetação atualizada (GeoTIFF COG) e mapa interativo (HTML).
+6. **Concordância com o PRODES/INPE**: limiares ajustados numa metade da área (xadrez de blocos de 5 km) e concordância medida na outra.
 
-Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, basta trocar o arquivo em `config/`.
+Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, basta trocar o arquivo em `config/`. Método completo em `docs/metodologia.md`.
+
+## Resultados (rodadas de 20/12/2026)
+
+- **Lagoa do Mato (MA), Cerrado, produto** (base MapBiomas 2024 contra 2025 e 2026): 7.454 ha com indício de perda de vegetação nativa em 419 manchas, 5.586 ha dentro de imóveis do CAR; 382 imóveis na fila de análise, 129 de prioridade alta; 3,4% da vegetação nativa da base com indício.
+- **Concordância com o PRODES/INPE, validação** (detecção 2024 x 2025, metade do município não usada no ajuste): precisão 0,75, revocação 0,74, F1 0,75. Sem os dois maiores polígonos do PRODES: F1 0,72. Em manchas do PRODES menores que 5 ha, a revocação cai para 0,31.
+- **Concordância do produto** com o PRODES 2025 mais o PRODES 2026 **preliminar** (município todo; o 2026 não entrou na calibração): precisão 0,78, revocação 0,70, F1 0,74.
+- **Santa Maria de Jetibá (ES), Mata Atlântica**, mesmos limiares, sem recalibrar: 25 ha com indício em 14 manchas; concordância baixa com o PRODES/INPE (F1 0,22), medida numa referência pequena (41,6 ha, quase toda em manchas menores que 5 ha). Outro bioma pede limiares próprios.
+
+O PRODES não é verdade de campo, e nenhuma mancha foi conferida em campo. Indício de perda não prova irregularidade.
 
 ## Instalação
 
@@ -34,17 +44,36 @@ inovacar executar --config config/santa_maria_de_jetiba.yaml --epoca validacao \
     --limiares saidas/lagoa_do_mato/validacao/limiares.json   # outra area, sem recalibrar
 ```
 
-Etapas separadas (todas aceitam `--config` e `--epoca validacao|atual`):
+Produto atual (uniao das epocas `validacao`, 2024 x 2025, e `atual`, 2024 x 2026), em `saidas/<area>/produto/`:
+
+```bash
+inovacar executar --config config/lagoa_do_mato.yaml --epoca atual \
+    --limiares saidas/lagoa_do_mato/validacao/limiares.json   # 2024 x 2026, sem recalibrar
+inovacar unir     --config config/lagoa_do_mato.yaml        # une validacao e atual (padrao de --epocas)
+inovacar cruzar   --config config/lagoa_do_mato.yaml --epoca produto
+inovacar base     --config config/lagoa_do_mato.yaml --epoca produto
+inovacar mapa     --config config/lagoa_do_mato.yaml --epoca produto --anonimizar
+inovacar relatorio --config config/lagoa_do_mato.yaml --epoca produto --anonimizar
+```
+
+Etapas separadas (todas aceitam `--config` e `--epoca validacao|atual|produto`):
 
 | Comando | O que faz | Saidas |
 |---|---|---|
 | `mosaico` | busca Sentinel-2 no Earth Search, mascara pelo SCL e grava a mediana das duas epocas | `mosaico_base.tif`, `mosaico_final.tif` (COG) e `.json` com o relatorio |
 | `acuracia` | calibra os limiares em metade da area (xadrez de blocos) e mede precisao, revocacao e F1 contra o PRODES na outra metade | `acuracia.json`, `limiares.json` |
-| `detectar` | perda de vegetacao nativa (queda de NDVI) com area minima de 1 ha; usa `limiares.json` se existir | `perda.gpkg`, `perda.tif` |
-| `cruzar` | hectares de perda por imovel do CAR, sem contar duas vezes no total | `imoveis_prioridade.csv`, `.gpkg`, `resumo.json` |
-| `mapa` | mapa interativo e figura | `mapa.html`, `mapa.png` |
+| `rgb` | mosaicos em cor natural (antes e depois), com o mesmo estiramento, para o mapa | `rgb_base.tif`, `rgb_final.tif` |
+| `detectar` | indicios de perda de vegetacao nativa: camada NDVI (area minima de 1 ha) unida a camada NBR (manchas de 12 ha ou mais, se calibrada); usa `limiares.json` se existir | `perda.gpkg`, `perda.tif`, `limiares_usados.json` |
+| `unir` | une as deteccoes de varias epocas (padrao: `validacao` e `atual`; outras com `--epocas`) num produto, com a epoca de deteccao de cada mancha; pasta de saida `produto` (ou `--saida-epoca`) | `perda.gpkg`, `perda.tif`, `uniao.json`, `limiares_usados.json` |
+| `cruzar` | hectares de indicio por imovel do CAR, sem contar duas vezes no total | `imoveis_prioridade.csv`, `.gpkg`, `resumo.json` |
+| `base` | base de vegetacao atualizada (base menos os indicios) e indice de defasagem | `base_atualizada.tif` (COG), `base_atualizada.json` |
+| `mapa` | mapa interativo e figura; com `--anonimizar`, sem codigo de imovel | `mapa.html` ou `mapa_anonimo.html`, `mapa.png` |
+| `relatorio` | relatorio HTML da rodada; com `--anonimizar`, sem codigo de imovel | `relatorio.html` |
+| `amostrar` | sorteia pontos estratificados (indicio de perda, vegetacao estavel, outros; tamanhos com `--n-perda`, `--n-estavel`, `--n-outros`, `--semente`) e gera imagens antes/depois para rotular a mao | `amostra/pontos.csv`, `amostra/pontos_estratos.json`, `amostra/png/` |
+| `acuracia-pontos` | le o CSV rotulado (`--rotulos`, coluna `rotulo`: perda, sem_perda ou incerto) e calcula a exatidao ajustada por area (estimador de Olofsson et al., 2014) | `acuracia_pontos.json` |
+| `executar` | `mosaico`, (`rgb` com `--com-rgb`), (`acuracia` com `--calibrar`), `detectar`, `cruzar`, `mapa`, `base` e `relatorio` em sequencia | as de cada etapa |
 
-Os limiares so sao calibrados com `acuracia` (ou `executar --calibrar`); `--limiares arquivo.json` aplica limiares de outra area ou epoca sem recalibrar, e `limiares_usados.json` registra o que foi usado. A acuracia e medida so dentro do municipio e onde ha dado, e o PRODES de anos anteriores ao de referencia sai da mascara de vegetacao.
+Os limiares so sao calibrados com `acuracia` (ou `executar --calibrar`), em duas etapas: limiares de NDVI e, com eles fixos, a camada NBR de manchas grandes, que so entra se melhorar o F1 da calibracao. `--limiares arquivo.json` aplica limiares de outra area ou epoca sem recalibrar (com `acuracia`, grava `acuracia_sem_recalibrar.json`), e `limiares_usados.json` registra o que foi usado. A concordancia e medida so dentro do municipio e onde ha dado, e o PRODES de anos anteriores ao de referencia sai da mascara de vegetacao. A amostra de pontos (`amostrar`, `acuracia-pontos`) esta pronta no codigo, mas a rotulagem ainda nao foi feita.
 
 Opcoes uteis: `--janela-km 10` (testa so um quadrado de 10 km no centro do municipio), `--max-cenas`, `--nuvem-max`, `--queda-ndvi`, `--ndvi-final`, `--area-min-ha`.
 
@@ -55,7 +84,7 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-Ver `docs/decisoes.md` para o metodo e `docs/dados.md` para as fontes.
+Ver `docs/metodologia.md` para o metodo, `docs/decisoes.md` para as decisoes e `docs/dados.md` para as fontes.
 
 ## Rodar com Docker
 

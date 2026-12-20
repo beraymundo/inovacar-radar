@@ -45,7 +45,7 @@ Motivo: ver `docs\plano.md`, seção 11 (mudança espalhada em muitos polígonos
 - Perda = pixel de vegetação nativa na base **e** queda de NDVI acima de um limiar **e** NDVI final abaixo de um limiar. Limiares calibrados em uma metade da área e medidos na outra metade (não medir acerto com os mesmos dados da calibração).
 - Área mínima: 1 ha (efeito de borda entre 30 m do MapBiomas e 10 m do Sentinel-2).
 - Processamento em blocos, para caber em cerca de 2 a 4 GB de RAM livre.
-- Acurácia: precisão e revocação por área contra o PRODES 2025 na metade de teste, mais amostra de pontos conferidos por imagem. Declarar os números como vierem.
+- Acurácia: precisão e revocação por área contra o PRODES 2025 na metade de teste (e, para o produto, contra o PRODES 2025 mais o 2026 preliminar, no município todo). A amostra de pontos conferidos por imagem tem código pronto (`amostrar`, `acuracia-pontos`), mas a rotulagem não foi feita; enquanto não for, não é prometida como resultado. Declarar os números como vierem.
 
 ## Engenharia
 

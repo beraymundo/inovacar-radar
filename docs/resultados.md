@@ -48,11 +48,11 @@ Revocação por classe de tamanho do polígono PRODES (área toda; teste entre p
 | 5 a 50 ha | 102 | 935,2 | 0,532 (0,490) |
 | maior que 50 ha | 21 | 4.879,0 | 0,832 (0,808) |
 
-Ou seja, o radar acerta bem as grandes áreas e perde boa parte das pequenas, justamente as comuns no pequeno produtor.
+Ou seja, o radar concorda bem com o PRODES nas áreas grandes e pouco nas pequenas.
 
 "Dentro da máscara": os números acima já são só dentro do município, onde há dado do Sentinel-2 e, para a revocação, dentro da vegetação da base (linha "revocação dentro da vegetação da base" acima). Não há outra máscara separada.
 
-Comparação com o código anterior (mesma rodada, antes de d335fe9, `acuracia_codigo_antigo.json`): F1 da calibração 0,7025 (precisão 0,775, revocação 0,642), limiares 0,30 e 0,50 sem camada NBR, 5.172 ha e 264 imóveis. A camada NBR subiu a revocação de 0,64 para 0,77 com precisão parecida.
+Comparação com o código anterior (mesma rodada, antes de d335fe9, `acuracia_codigo_antigo.json`, conferido em 20/12): no teste, F1 0,7025 (precisão 0,775, revocação 0,642); na calibração, F1 0,7634 (precisão 0,810, revocação 0,722); limiares 0,30 e 0,50 sem camada NBR, 5.172 ha e 264 imóveis. Na metade de teste, a camada NBR subiu a revocação de 0,64 para 0,74 e o F1 de 0,70 para 0,75, com precisão parecida (0,78 para 0,75). (Corrigido em 20/12: a versão anterior chamava o 0,7025 de F1 da calibração e comparava 0,64 do teste com 0,77 da área toda.)
 
 ### Lagoa do Mato, validação, base WorldCover (sensibilidade, mesmos limiares, sem recalibrar)
 
@@ -78,7 +78,7 @@ Interpretação: a taxa de alarme falso é o complemento da precisão, 70%, mas 
 
 ### Lagoa do Mato, atual
 
-Sem PRODES de referência para 2025-2026 na época atual (acurácia não se aplica). Só indícios: 3.510,0 ha em 136 polígonos; 2.850,3 ha dentro de imóveis do CAR e 659,7 ha fora; 195 imóveis com indício (68 alta, 57 média, 70 baixa).
+Contra o PRODES 2025 e o PRODES 2026 preliminar, ver a seção "Teste temporal contra o PRODES 2026 preliminar" abaixo. Indícios: 3.510,0 ha em 136 polígonos; 2.850,3 ha dentro de imóveis do CAR e 659,7 ha fora; 195 imóveis com indício (68 alta, 57 média, 70 baixa).
 
 **Por que a atual detecta menos (E2-02, investigado em 2026-12-20; contas minhas, aproximação em pixels de 10 m).** Os mosaicos base de validação e atual são idênticos (mesmas 18 cenas, mesmos valores nas bandas red, nir e swir22, diferença máxima 0), então a diferença vem do mosaico final. O de 2025 é escuro em todas as classes (NDVI médio da vegetação fora do PRODES 2025: 0,713 em 2024, 0,584 em 2025, 0,682 em 2026; pasto estável: 0,420, 0,334, 0,483), e o de 2026 volta ao nível de 2024. Nas áreas do PRODES 2025 com vegetação na base (5.883 ha), o NDVI vai de 0,776 (2024) a 0,363 (2025) e 0,557 (2026): 82% dos pixels ficam abaixo de 0,50 em 2025 e só 34% em 2026. Dos 5.964 ha da validação, 3.944 ha somem na atual, quase todos por falharem nas duas condições (queda de NDVI acima de 0,30 e NDVI final abaixo de 0,50). Dos hectares detectados, 77,6% caem no PRODES 2025 na validação e 55,6% na atual. Conclusão: a diferença é esperada num detector de duas datas (área limpa em 2025 que reverdece até 2026 sai do alerta) e não é defeito do mosaico; os 3.510 ha são "perda ainda não recuperada em 2026". Também há indício de que 2025 foi anômalo (escuro até em pasto), por razão não investigada. Recomendação: declarar a diferença, não recalibrar, e, se for preciso capturar limpezas revegetadas, usar uma época intermediária (2025) com união das detecções (7.454 ha), em vez de "mínimo do NDVI". Detalhes e números em `docs\bugs.md` (E2-02) e `saidas\exp_atual\comparacao_validacao_atual.json`.
 

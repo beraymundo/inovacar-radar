@@ -11,7 +11,7 @@
 <header class="topo"><div class="miolo">
 <div class="selo">InovaCAR · Desafio 2 · Enap, MGI e FBDS</div>
 <h1>Radar de mapa desatualizado</h1>
-<p class="sub">Mantém atual o mapa de referência de vegetação usado na análise do Cadastro Ambiental Rural, com imagens de satélite gratuitas e código aberto.</p>
+<p class="sub">Aponta onde o mapa de referência de vegetação usado na análise do Cadastro Ambiental Rural ficou desatualizado, com imagens de satélite gratuitas e código aberto.</p>
 <div class="botoes">
 <a class="botao" href="https://github.com/beraymundo/inovacar-radar">Repositório no GitHub</a>
 <a class="botao sec" href="mapa.html">Mapa de demonstração</a>
@@ -21,15 +21,15 @@
 <main class="miolo">
 <h2>O problema</h2>
 <p>O mapa de vegetação usado para checar o CAR envelhece: a vegetação é derrubada ou regenera, e a checagem automática do Sicar passa a errar. Sem um mapa atual, a equipe estadual não sabe onde olhar primeiro.</p>
-<p>O radar compara a base de vegetação nativa com imagens recentes, marca indícios de perda de vegetação nativa e entrega uma lista priorizada de imóveis para análise, com a concordância com o PRODES/INPE medida e declarada.</p>
+<p>O radar compara a base de vegetação nativa com imagens recentes, marca indícios de perda de vegetação nativa e entrega uma lista priorizada de imóveis para análise e a base de vegetação atualizada (a base menos os indícios), com a concordância com o PRODES/INPE medida e declarada.</p>
 <p class="aviso">Mudança vista por satélite não prova irregularidade: pode haver supressão autorizada. A lista serve para priorizar a análise, não para acusar ninguém.</p>
 
 <h2>Como funciona</h2>
 <ol class="passos">
 <li><strong>Mosaico sem nuvem.</strong> Junta imagens Sentinel-2 de uma estação seca, descarta pixels com nuvem e fica com a mediana.</li>
-<li><strong>Detecção de perda.</strong> Compara dois mosaicos da mesma estação em anos diferentes, dentro da vegetação nativa da base de referência (MapBiomas).</li>
-<li><strong>Cruzamento com o CAR.</strong> Soma os hectares de perda por imóvel cadastrado.</li>
-<li><strong>Saídas.</strong> Tabela priorizada (CSV), camadas (GeoPackage e GeoTIFF) e mapa interativo.</li>
+<li><strong>Detecção de indícios de perda.</strong> Compara mosaicos da mesma estação em anos diferentes, dentro da vegetação nativa da base de referência (MapBiomas).</li>
+<li><strong>Cruzamento com o CAR.</strong> Soma os hectares de indício por imóvel cadastrado.</li>
+<li><strong>Saídas.</strong> Tabela priorizada (CSV), camadas (GeoPackage), base de vegetação atualizada (GeoTIFF COG) e mapa interativo.</li>
 <li><strong>Concordância com o PRODES/INPE.</strong> Medida em metade da área, não usada para calibrar.</li>
 </ol>
 <p>Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, basta trocar um arquivo de configuração.</p>
@@ -37,8 +37,8 @@
 <h2>Primeiros resultados</h2>
 <ul class="resultados">
 <li><strong>Lagoa do Mato (MA), Cerrado.</strong> Comparando a base MapBiomas 2024 com imagens de 2025 e 2026: 7.454 ha com indício de perda de vegetação nativa, em 419 manchas (5.586 ha dentro de imóveis do CAR), e 382 imóveis na fila de análise, 129 de prioridade alta. Rodada de 20/12/2026; o número pode ser revisto.</li>
-<li><strong>Concordância com o PRODES/INPE</strong> (comparação 2024 x 2025, na metade do município não usada no ajuste): precisão 0,75 (da área marcada, quanto o PRODES também marca), revocação 0,74 (do que o PRODES marca, quanto o radar achou), F1 0,75. Em manchas menores que 5 ha, a revocação cai para 0,31. O PRODES não é verdade de campo.</li>
-<li><strong>Santa Maria de Jetibá (ES), Mata Atlântica.</strong> Mesmos limiares, sem reajuste: 25 ha com indício em 14 manchas, sem alarme em excesso, mas com concordância baixa com o PRODES/INPE (F1 0,22). Outro bioma pede limiares próprios.</li>
+<li><strong>Concordância com o PRODES/INPE</strong> (comparação 2024 x 2025, na metade do município não usada no ajuste): precisão 0,75 (da área marcada, quanto o PRODES também marca), revocação 0,74 (do que o PRODES marca, quanto o radar achou), F1 0,75. Em manchas menores que 5 ha, a revocação cai para 0,31. Para o resultado com 2025 e 2026, contra o PRODES 2025 mais o PRODES 2026 preliminar, no município todo: F1 0,74. O PRODES não é verdade de campo.</li>
+<li><strong>Santa Maria de Jetibá (ES), Mata Atlântica.</strong> Mesmos limiares, sem reajuste: 25 ha com indício em 14 manchas, sem alarme em excesso, mas com concordância baixa com o PRODES/INPE (F1 0,22, medida numa referência pequena: 41,6 ha, quase toda em manchas menores que 5 ha). Outro bioma pede limiares próprios.</li>
 </ul>
 <p class="aviso">Indício de perda não prova irregularidade; a fila prioriza análise, não acusa. Nenhum imóvel é identificado nesta página.</p>
 
