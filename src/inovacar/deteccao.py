@@ -24,6 +24,12 @@ class Limiares:
     queda_ndvi: float = 0.25  # NDVI_base - NDVI_final acima disso
     ndvi_final_max: float = 0.55  # NDVI_final abaixo disso
     queda_nbr: float | None = None  # opcional: dNBR acima disso (None = nao usa)
+    # Segunda camada, so para manchas GRANDES (ver docs/experimentos_deteccao.md): perda mais
+    # fraca em NDVI, mas marcada no NBR (dNBR alto e NBR final baixo) e extensa o bastante para
+    # nao ser ruido. Une-se a primeira camada. None = desligada.
+    queda_nbr_grande: float | None = None
+    nbr_final_grande: float | None = None
+    area_grande_ha: float = 5.0
 
     def dict(self) -> dict:
         return asdict(self)
@@ -91,22 +97,48 @@ def detectar_perda(
 ) -> np.ndarray:
     """Mascara booleana de perda de vegetacao nativa."""
     lim = limiares or Limiares()
+    tem_nbr = nbr_base is not None and nbr_final is not None
     with np.errstate(invalid="ignore"):
         queda = ndvi_base - ndvi_final
         perda = vegetacao & (queda > lim.queda_ndvi) & (ndvi_final < lim.ndvi_final_max)
-        if lim.queda_nbr is not None and nbr_base is not None and nbr_final is not None:
+        if lim.queda_nbr is not None and tem_nbr:
             perda &= (nbr_base - nbr_final) > lim.queda_nbr
-    perda &= np.isfinite(ndvi_base) & np.isfinite(ndvi_final)
-    return limpar_ruido(perda, area_min_ha, resolucao) if limpar else perda
+        grande = None
+        if lim.queda_nbr_grande is not None and lim.nbr_final_grande is not None and tem_nbr:
+            grande = (
+                vegetacao
+                & ((nbr_base - nbr_final) > lim.queda_nbr_grande)
+                & (nbr_final < lim.nbr_final_grande)
+            )
+    ok = np.isfinite(ndvi_base) & np.isfinite(ndvi_final)
+    perda &= ok
+    if grande is not None:
+        grande &= ok
+    if not limpar:
+        return perda | grande if grande is not None else perda
+    perda = limpar_ruido(perda, area_min_ha, resolucao)
+    if grande is not None:
+        perda |= limpar_ruido(grande, max(lim.area_grande_ha, area_min_ha), resolucao)
+    return perda
+
+
+def _crs_metrico(crs) -> bool:
+    from pyproj import CRS
+
+    return not CRS.from_user_input(crs).is_geographic
 
 
 def vetorizar(
     mascara: np.ndarray, transform, crs, area_min_ha: float = AREA_MIN_HA
 ) -> gpd.GeoDataFrame:
     """Poligonos da mascara; descarta os menores que area_min_ha (CRS metrico)."""
+    if not _crs_metrico(crs):
+        raise ValueError(f"vetorizar precisa de CRS metrico (area em hectares); recebeu {crs}.")
+    # 8-conectado, igual a limpar_ruido: manchas ligadas so na diagonal formam um poligono
     geoms = [
-        shape(g) for g, v in shapes(mascara.astype(np.uint8), mask=mascara, transform=transform)
-        if v == 1
+        shape(g) for g, v in shapes(
+            mascara.astype(np.uint8), mask=mascara, transform=transform, connectivity=8
+        ) if v == 1
     ]  # fmt: skip
     gdf = gpd.GeoDataFrame({"geometry": geoms}, geometry="geometry", crs=crs)
     gdf["area_ha"] = gdf.geometry.area / 10_000
@@ -136,7 +168,9 @@ def preparar_entradas(
 ) -> dict:
     """Le mosaicos e cobertura e devolve as matrizes na grade comum (NDVI, NBR, vegetacao)."""
     base, transform, crs = ler_mosaico(mosaico_base)
-    final, transform2, _ = ler_mosaico(mosaico_final)
+    final, transform2, crs2 = ler_mosaico(mosaico_final)
+    if crs != crs2:
+        raise ValueError("Os mosaicos de base e final precisam estar no mesmo CRS.")
     if transform != transform2 or base.shape != final.shape:
         raise ValueError("Os mosaicos de base e final precisam estar na mesma grade.")
     ndvi_b, nbr_b = indices(base)

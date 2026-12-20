@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 import time
@@ -12,13 +13,17 @@ import geopandas as gpd
 
 from inovacar import __version__
 from inovacar import acuracia as ac
+from inovacar import base_atualizada as ba
 from inovacar import cruzamento as cz
 from inovacar import deteccao as dt
 from inovacar import mapa as mp
 from inovacar import mosaico as ms
+from inovacar import relatorio as rl
 from inovacar.configuracao import Configuracao, carregar
 
-SUBCOMANDOS = ("mosaico", "detectar", "cruzar", "acuracia", "mapa", "executar")
+SUBCOMANDOS = (
+    "mosaico", "detectar", "cruzar", "acuracia", "mapa", "base", "relatorio", "executar",
+)  # fmt: skip
 
 
 def _epoca(cfg: Configuracao, nome: str):
@@ -74,8 +79,8 @@ def _entradas(cfg: Configuracao, saida: Path):
 
 def _ler_limiares(caminho: Path) -> dt.Limiares:
     dados = json.loads(caminho.read_text(encoding="utf-8"))
-    chaves = ("queda_ndvi", "ndvi_final_max", "queda_nbr")
-    return dt.Limiares(**{k: dados[k] for k in chaves if k in dados})
+    chaves = {f.name for f in dataclasses.fields(dt.Limiares)}
+    return dt.Limiares(**{k: v for k, v in dados.items() if k in chaves})
 
 
 def _limiares_para_usar(args, saida: Path) -> tuple[dt.Limiares, str]:
@@ -131,8 +136,11 @@ def cmd_acuracia(cfg: Configuracao, epoca: str, args) -> None:
     ref = ac.rasterizar_referencia(
         prodes, ent["transform"], ent["crs"], ent["ndvi_base"].shape, cfg.prodes_ano
     )
-    dados = dict(resolucao=cfg.resolucao, bloco_m=args.bloco_m, dentro=ent["dentro"],
-                 prodes_ref=ref_gdf, crs=ent["crs"])  # fmt: skip
+    dados = dict(
+        resolucao=cfg.resolucao, bloco_m=args.bloco_m, dentro=ent["dentro"], prodes_ref=ref_gdf,
+        crs=ent["crs"], nbr_base=ent["nbr_base"], nbr_final=ent["nbr_final"],
+        area_min_ha=args.area_min_ha, camada_nbr=not args.sem_camada_nbr,
+    )  # fmt: skip
     if args.limiares:
         lim, rel, _ = ac.avaliar(
             ent["ndvi_base"], ent["ndvi_final"], ent["vegetacao"], ref, ent["transform"],
@@ -160,6 +168,26 @@ def cmd_mapa(cfg: Configuracao, epoca: str, args) -> None:
     print(f"Mapa em {saida / 'mapa.html'}")
 
 
+def cmd_base(cfg: Configuracao, epoca: str, args) -> None:
+    saida = cfg.saida(epoca)
+    resumo = ba.gerar_base_atualizada(
+        cfg.cobertura, saida / "perda.tif", cfg.classes_nativas, saida / "base_atualizada.tif"
+    )
+    resumo["fonte_base"] = cfg.cobertura_fonte
+    _gravar_json(saida / "base_atualizada.json", resumo)
+    print(f"Indice de defasagem: {resumo['indice_defasagem_pct']}% da vegetacao nativa da base")
+
+
+def cmd_relatorio(cfg: Configuracao, epoca: str, args) -> None:
+    ep = _epoca(cfg, epoca)
+    epocas = f"{ep.base[0]} a {ep.base[1]} contra {ep.final[0]} a {ep.final[1]}"
+    caminho = rl.gerar_relatorio(
+        cfg.saida(epoca), cfg.nome, epocas, cfg.cobertura_fonte or "base de cobertura da area",
+        anonimizar=args.anonimizar,
+    )  # fmt: skip
+    print(f"Relatorio em {caminho}")
+
+
 def cmd_executar(cfg: Configuracao, epoca: str, args) -> None:
     cmd_mosaico(cfg, epoca, args)
     if args.calibrar:
@@ -169,6 +197,8 @@ def cmd_executar(cfg: Configuracao, epoca: str, args) -> None:
     cmd_detectar(cfg, epoca, args)
     cmd_cruzar(cfg, epoca, args)
     cmd_mapa(cfg, epoca, args)
+    cmd_base(cfg, epoca, args)
+    cmd_relatorio(cfg, epoca, args)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -195,6 +225,12 @@ def _parser() -> argparse.ArgumentParser:
             default=None,
             help="limiares.json calibrado em outra area/epoca (nao recalibra)",
         )
+        s.add_argument(
+            "--sem-camada-nbr",
+            action="store_true",
+            help="na calibracao, nao testa a camada de manchas grandes pelo NBR",
+        )
+        s.add_argument("--anonimizar", action="store_true", help="relatorio sem codigo de imovel")
         s.add_argument(
             "--calibrar",
             action="store_true",

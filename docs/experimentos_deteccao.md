@@ -1,0 +1,52 @@
+# Experimentos de detecção: subir a revocação (2026-12-19)
+
+Janela de 10 km de Lagoa do Mato (1001 x 1001 px), época 2024 x 2025, referência PRODES 2025 (82,8 ha na janela; 7377 px dentro da vegetação da base). Xadrez de blocos de 2500 m (o mesmo da rodada anterior): calibração = metade A, teste = metade B (63,5 ha de referência; contém o polígono de 40 ha). Os scripts dos experimentos ficam em `saidas\exp_revocacao\` (não versionados).
+
+Ponto de partida (rodada anterior, limiares 0,35 / 0,40): teste precisão 0,964, revocação 0,439, F1 0,604.
+
+## Diagnóstico
+
+- Com limiares frouxos (queda de NDVI > 0,15, NDVI final < 0,60) a revocação bruta chega a 0,92, mas a precisão bruta cai a 3,5%: há muita mudança que não é PRODES (cultivo, sazonalidade, ruído). Os polígonos de referência que o método perde têm sinal fraco: mediana de queda de NDVI 0,20 a 0,28 e NDVI final 0,53 a 0,60 (polígonos de 13,9 ha, 10,6 ha, 6,1 ha, 2,5 ha), contra queda 0,45 a 0,50 e NDVI final ~0,33 nos detectados. Não é efeito da limpeza morfológica (4904 px de referência antes, 4627 depois) nem da mediana.
+- Teto realista nesta janela e com mosaico sazonal: revocação em torno de 0,45 a 0,55 com precisão >= 0,85.
+
+## Tabela de experimentos
+
+Protocolo "A": escolher na calibração (F1 máximo ou, onde indicado, maior revocação com precisão >= piso), medir no teste. Quando o piso de precisão não foi atingível na calibração, está marcado "-". Número só de uma janela e de 83 ha de referência: diferenças de 0,02 a 0,03 são ruído.
+
+| Experimento | Limiares escolhidos (calibração) | Teste: precisão | Teste: revocação | Teste: F1 |
+|---|---|---|---|---|
+| Linha de base: NDVI (queda e final), F1 máx | 0,35 / 0,40 | 0,964 | 0,439 | 0,604 |
+| NDVI, piso de precisão 0,85 na calibração | 0,25 / 0,35 | 0,94 | 0,30 | 0,45 |
+| NBR sozinho (dNBR, NBR final) | 0,40 / 0,05 | 0,988 | 0,395 | 0,564 |
+| NDVI "OU" NBR | 0,30 0,35 0,35 0,00 | 0,986 | 0,321 | 0,484 |
+| dNBR + NDVI final | 0,45 / 0,40 | 0,976 | 0,390 | 0,557 |
+| NDVI e NBR juntos ("E") | sem configuração com precisão >= 0,85 | - | - | - |
+| Soma dNDVI + dNBR | sem configuração com precisão >= 0,85 | - | - | - |
+| NDVI, área mínima 0,5 ha | sem configuração com precisão >= 0,85 | - | - | - |
+| NDVI sem abertura morfológica | 0,45 / 0,35 | 0,991 | 0,297 | 0,457 |
+| NBR sem abertura morfológica | 0,45 / 0,05 | 0,973 | 0,409 | 0,576 |
+| Percentil 25 (NDVI e NBR por cena) em vez da mediana (janela refeita com mosaico de 5 bandas), NDVI p25 | 0,40 / 0,40 (metades de 5 km) | 0,66 | 0,53 | 0,59 |
+| Idem, NBR p25 | 0,35 / 0,10 (metades de 5 km) | 0,50 | 0,57 | 0,53 |
+| Idem, NDVI p25 "OU" NBR p25 | (metades de 5 km) | 0,55 | 0,53 | 0,54 |
+| **Escolhido: NDVI (0,35 / 0,40) + camada de manchas grandes pelo NBR (dNBR > 0,40, NBR final < 0,10, >= 5 ha)** | calibrado em 2 etapas | **0,955** | **0,464** | **0,625** |
+
+Notas:
+- As linhas de percentil foram medidas na primeira partição (blocos de 5 km, 2 x 2 blocos), por engano de partição do experimento; os números não são comparáveis linha a linha com o resto da tabela, mas na mesma partição a mediana ficou em precisão 0,81 e revocação 0,53 contra 0,66 e 0,53 do percentil: o percentil 25 não ajudou (piorou a precisão sem subir a revocação). O mosaico passou a gravar as 2 bandas extras mesmo assim (compatível, custo baixo), mas a detecção não as usa.
+- Histerese (sementes fortes, crescimento em limiares frouxos) e suavização 3x3 ou 5x5 do NDVI não passaram do patamar da linha de base na calibração e perderam precisão no teste (precisão 0,58 a 0,64 na partição de 5 km); descartadas.
+- Validação cruzada com papéis trocados (calibrar na B, medir na A): linha de base precisão 0,837 / revocação 0,756; com a camada, 0,822 / 0,779 (a revocação sobe, a precisão cai 0,015).
+- Selecionando em grade ampla com piso de precisão 0,85 na calibração, o teste ficou em 0,96 / 0,463, equivalente à escolha acima; sem ganho adicional.
+
+## Escolha e resultado
+
+Duas camadas, calibradas só na metade de calibração:
+
+1. Camada principal (como antes): queda de NDVI > q e NDVI final < f, abertura 3x3 e área mínima 1 ha. Grade de 30 combinações, F1 máximo.
+2. Camada de manchas grandes: com a camada 1 fixa, grade de (dNBR, NBR final, área mínima de 3, 5, 8 ou 12 ha). Entra no resultado só se subir o F1 da calibração em pelo menos 0,005. Une-se à camada 1.
+
+Medido na metade de teste: precisão 0,955, revocação 0,464, F1 0,625 (antes 0,964 / 0,439 / 0,604). Ganho de revocação de 2,5 pontos percentuais, com precisão acima de 0,85. É um ganho pequeno e dentro do que o ruído de uma janela com 83 ha de referência permite: não afirmar mais do que "pequena melhora, sem perda relevante de precisão". Meta de revocação alta não foi alcançada: o limite está no sinal (mudanças fracas e extensas não se distinguem de mudança sem relação com o PRODES), não na limpeza nem nos limiares.
+
+Para subir mais seria preciso informação nova, não mais ajuste de limiares: série temporal (mais de duas épocas, p. ex. máscara de mudança persistente em várias cenas) ou radar Sentinel-1.
+
+## Correções de defeitos feitas junto
+
+BUG-06 (vetorização 8-conectada), BUG-07 (CRS métrico obrigatório em `vetorizar`), BUG-08 (CRS dos dois mosaicos conferido), BUG-01 (reflectância fora do int16 vira sem dado), BUG-02 (`max_cenas` por tile), BUG-09 (calibração sem referência: erro), BUG-10 e BUG-11 (PRODES sem coluna de ano: erro; ano nulo ignorado), BUG-12 (a acurácia usa o NBR e a área mínima da CLI) e E501 em `mosaico.py`. Os `xfail` correspondentes foram removidos.

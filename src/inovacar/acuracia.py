@@ -7,12 +7,14 @@ outra metade para medir o acerto (teste), sem reaproveitar os mesmos dados.
 from __future__ import annotations
 
 import itertools
+from dataclasses import replace
 
 import geopandas as gpd
 import numpy as np
+import pandas as pd
 from rasterio.features import rasterize
 
-from inovacar.deteccao import Limiares, detectar_perda
+from inovacar.deteccao import AREA_MIN_HA, Limiares, detectar_perda
 
 GRADE_QUEDA = (0.15, 0.2, 0.25, 0.3, 0.35, 0.4)
 GRADE_NDVI_FINAL = (0.4, 0.5, 0.55, 0.6, 0.65)
@@ -26,14 +28,28 @@ def mascara_xadrez(forma: tuple[int, int], resolucao: float = 10.0, bloco_m: flo
     return (linhas + colunas) % 2 == 0
 
 
+COLUNAS_ANO = ("year", "ano", "ano_prodes", "YEAR")
+
+
+def _anos(prodes: gpd.GeoDataFrame) -> pd.Series:
+    """Ano de cada poligono (NaN onde vazio); erro claro se a tabela nao tem coluna de ano."""
+    for coluna in COLUNAS_ANO:
+        if coluna in prodes.columns:
+            return pd.to_numeric(prodes[coluna], errors="coerce")
+    raise ValueError(
+        f"O PRODES nao tem coluna de ano ({', '.join(COLUNAS_ANO)}): "
+        "nao da para separar o ano de referencia dos demais."
+    )
+
+
 def filtrar_ano(prodes: gpd.GeoDataFrame, ano: int | None) -> gpd.GeoDataFrame:
-    """Se a tabela tem coluna de ano, fica so com o ano de referencia."""
+    """Fica so com o ano de referencia (linhas sem ano sao ignoradas).
+
+    Com `ano=None` devolve tudo (o chamador escolheu nao filtrar). Sem coluna de ano, erro.
+    """
     if ano is None:
         return prodes
-    for coluna in ("year", "ano", "ano_prodes", "YEAR"):
-        if coluna in prodes.columns:
-            return prodes[prodes[coluna].astype(int) == int(ano)]
-    return prodes
+    return prodes[_anos(prodes) == int(ano)]
 
 
 def rasterizar_referencia(
@@ -77,21 +93,60 @@ def _num(x: float):
     return None if x != x else round(float(x), 4)
 
 
+GRADE_QUEDA_NBR_GRANDE = (0.25, 0.3, 0.35, 0.4)
+GRADE_NBR_FINAL_GRANDE = (0.05, 0.1, 0.15, 0.2, 0.3)
+GRADE_AREA_GRANDE_HA = (3.0, 5.0, 8.0, 12.0)
+GANHO_MINIMO_F1 = 0.005  # a camada extra so entra se o F1 da calibracao subir isto
+
+
 def escolher_limiares(
     ndvi_base, ndvi_final, vegetacao, referencia, calibracao,
     nbr_base=None, nbr_final=None, resolucao: float = 10.0,
     grade_queda=GRADE_QUEDA, grade_ndvi_final=GRADE_NDVI_FINAL,
+    area_min_ha: float = AREA_MIN_HA, camada_nbr: bool = True,
 ):  # fmt: skip
-    """Escolhe, so na parte de calibracao, a combinacao de limiares com maior F1."""
+    """Escolhe, so na parte de calibracao, os limiares com maior F1.
+
+    Etapa 1: grade de (queda de NDVI, NDVI final). Etapa 2 (se houver NBR e `camada_nbr`): com a
+    etapa 1 fixa, grade da camada de manchas grandes (dNBR, NBR final, area); ela so entra se
+    melhorar o F1. Sem nenhum poligono de referencia na calibracao nao ha o que calibrar: erro.
+    """
+    if not (referencia & calibracao).any():
+        raise ValueError(
+            "Nao ha referencia (PRODES) na parte de calibracao: nao da para escolher limiares. "
+            "Use uma area maior ou passe limiares ja calibrados (--limiares)."
+        )
+
+    def f1_de(lim: Limiares):
+        pred = detectar_perda(
+            ndvi_base, ndvi_final, vegetacao, lim, nbr_base, nbr_final,
+            area_min_ha=area_min_ha, resolucao=resolucao,
+        )  # fmt: skip
+        m = metricas(pred, referencia, calibracao, resolucao)
+        return (m["f1"] if m["f1"] is not None else 0.0), m
+
     melhor, melhor_f1, tabela = None, -1.0, []
     for q, nf in itertools.product(grade_queda, grade_ndvi_final):
         lim = Limiares(queda_ndvi=q, ndvi_final_max=nf)
-        pred = detectar_perda(ndvi_base, ndvi_final, vegetacao, lim, resolucao=resolucao)
-        m = metricas(pred, referencia, calibracao, resolucao)
-        f1 = m["f1"] if m["f1"] is not None else 0.0
+        f1, m = f1_de(lim)
         tabela.append({"queda_ndvi": q, "ndvi_final_max": nf, **m})
         if f1 > melhor_f1:
             melhor, melhor_f1 = lim, f1
+    if camada_nbr and nbr_base is not None and nbr_final is not None:
+        base_f1, escolhido = melhor_f1, melhor
+        for q, nf, area in itertools.product(
+            GRADE_QUEDA_NBR_GRANDE, GRADE_NBR_FINAL_GRANDE, GRADE_AREA_GRANDE_HA
+        ):
+            lim = replace(melhor, queda_nbr_grande=q, nbr_final_grande=nf, area_grande_ha=area)
+            f1, m = f1_de(lim)
+            tabela.append({
+                "queda_ndvi": melhor.queda_ndvi, "ndvi_final_max": melhor.ndvi_final_max,
+                "queda_nbr_grande": q, "nbr_final_grande": nf, "area_grande_ha": area, **m,
+            })  # fmt: skip
+            if f1 > melhor_f1:
+                escolhido, melhor_f1 = lim, f1
+        if melhor_f1 >= base_f1 + GANHO_MINIMO_F1:
+            melhor = escolhido
     return melhor, tabela
 
 
@@ -99,10 +154,7 @@ def anteriores(prodes: gpd.GeoDataFrame, ano: int | None) -> gpd.GeoDataFrame:
     """Poligonos do PRODES de anos anteriores ao de referencia (ja desmatados na base)."""
     if ano is None:
         return prodes.iloc[0:0]
-    for coluna in ("year", "ano", "ano_prodes", "YEAR"):
-        if coluna in prodes.columns:
-            return prodes[prodes[coluna].astype(int) < int(ano)]
-    return prodes.iloc[0:0]
+    return prodes[_anos(prodes) < int(ano)]
 
 
 def _mascara_poligonos(poligonos, transform, crs, forma) -> np.ndarray:
@@ -154,6 +206,7 @@ def avaliar(
     ndvi_base, ndvi_final, vegetacao, referencia, transform,
     nbr_base=None, nbr_final=None, resolucao: float = 10.0, bloco_m: float = 5000.0,
     dentro=None, prodes_ref=None, crs=None, limiares: Limiares | None = None,
+    area_min_ha: float = AREA_MIN_HA, camada_nbr: bool = True,
 ):  # fmt: skip
     """Mede a concordancia com a referencia so dentro do municipio (`dentro`) e onde ha dado.
 
@@ -167,11 +220,15 @@ def avaliar(
     if limiares is None:
         lim, tabela = escolher_limiares(
             ndvi_base, ndvi_final, vegetacao, referencia, xadrez & area, nbr_base, nbr_final,
-            resolucao,
+            resolucao, area_min_ha=area_min_ha, camada_nbr=camada_nbr,
         )  # fmt: skip
     else:
         lim = limiares
-    previsao = detectar_perda(ndvi_base, ndvi_final, vegetacao, lim, resolucao=resolucao)
+    # mesma chamada de 'detectar' (NBR e area minima incluidos): o numero declarado e o do vetor
+    previsao = detectar_perda(
+        ndvi_base, ndvi_final, vegetacao, lim, nbr_base, nbr_final,
+        area_min_ha=area_min_ha, resolucao=resolucao,
+    )  # fmt: skip
 
     def _bloco(regiao):
         if prodes_ref is None or crs is None:

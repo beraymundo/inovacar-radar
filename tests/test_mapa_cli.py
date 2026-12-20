@@ -49,6 +49,8 @@ epocas:
   validacao:
     base: [2024-06-01, 2024-08-31]
     final: [2025-06-01, 2025-08-31]
+cobertura:
+  fonte: Cobertura sintetica de teste
 classes_vegetacao_nativa: [3]
 prodes_ano: 2025
 """,
@@ -61,6 +63,12 @@ prodes_ano: 2025
     assert main(["detectar", *base]) == 0
     assert main(["cruzar", *base]) == 0
     assert main(["mapa", *base]) == 0
+    assert main(["base", *base]) == 0
+    b = json.loads((saida / "base_atualizada.json").read_text(encoding="utf-8"))
+    assert (saida / "base_atualizada.tif").exists() and b["vegetacao_removida_ha"] > 0
+    assert main(["relatorio", *base, "--anonimizar"]) == 0
+    assert (saida / "relatorio.html").exists()
+    assert (saida / "imoveis_prioridade_anonimizado.csv").exists()
     resumo = json.loads((saida / "resumo.json").read_text(encoding="utf-8"))
     assert resumo["perda_total_ha"] == pytest.approx(17.0, abs=0.5)
     assert (saida / "imoveis_prioridade.csv").exists() and (saida / "mapa.html").exists()

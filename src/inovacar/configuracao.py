@@ -29,6 +29,7 @@ class Configuracao:
     classes_nativas: list[int] = field(default_factory=list)
     prodes_ano: int | None = None
     resolucao: float = 10.0
+    cobertura_fonte: str = ""
     raiz: Path = Path()
 
     def saida(self, epoca: str) -> Path:
@@ -87,5 +88,6 @@ def carregar(caminho: Path, raiz: Path | None = None) -> Configuracao:
         classes_nativas=[int(c) for c in classes],
         prodes_ano=int(ano) if ano else None,
         resolucao=float(dados.get("resolucao", 10.0)),
+        cobertura_fonte=str(sec_cob.get("fonte") or ""),
         raiz=raiz,
     )
