@@ -144,6 +144,36 @@ Nenhuma época cai em PRODES de 2020 a 2024 (a base já os tirou). Pergunta do i
 
 Ressalvas: (1) PRODES 2026 preliminar; (2) "só 2025" significa não detectado em 2024 x 2026, não prova de seca; (3) F1 por pixel contra PRODES mede concordância, não desmatamento real; (4) o PRODES 2025 tem dois polígonos que somam 42% da sua área (`docs\dados.md`), e esta medida não os removeu; (5) as metades em xadrez não são independentes do PRODES 2025 para o produto.
 
+## Acurácia por pontos (Olofsson)
+
+Medida independente do PRODES, feita em 20/12/2026 (tarefa E3). Lagoa do Mato, época validação (2024 x 2025), estimador de Olofsson et al. (2014) estratificado pelo mapa de perda do radar.
+
+**Como foi feito.** `amostrar` sorteou 100 pontos (semente 42): 50 no estrato "indício de perda", 30 em vegetação estável, 20 em "outros". Cada ponto virou um painel antes (2024) x depois (2025), 600 m de lado, em **falsa-cor** (SWIR2, NIR, vermelho; os mosaicos em cor natural não ficaram prontos em 1 h, o `rgb` estava lento com outras rodadas em paralelo). A rotulagem foi **às cegas**: os painéis foram regerados sem o estrato no título, com nomes de uma permutação aleatória; o mapa da permutação só foi aberto depois de gravar os 100 rótulos. Não consultei PRODES nem o mapa de perda durante a rotulagem. Rótulos: perda (vegetação nativa que virou solo exposto, lavoura ou pasto), sem_perda, incerto (mudança difusa de tom, sem contorno claro). Arquivos: `saidas\lagoa_do_mato\validacao\amostra\rotulos.csv`, `acuracia_pontos.json`.
+
+**Rótulos:** 38 perda, 51 sem_perda, 11 incerto. Os incertos (10 no estrato perda, 1 em outros) são **excluídos** do cálculo pelo código.
+
+| Medida | Valor | IC 95% |
+|---|---|---|
+| Exatidão global | 0,998 | 0,995 a 1,000 |
+| Exatidão do usuário, perda (precisão) | 0,95 (38 de 40) | 0,88 a 1,00 |
+| Exatidão do produtor, perda (revocação) | 1,00 | 1,00 a 1,00 |
+| Área de perda estimada | 5.666 ha (EP 208 ha) | 5.258 a 6.074 ha |
+| Área de perda no mapa | 5.964 ha | |
+| Área total do município na amostra | 151.276 ha | |
+
+**Leitura honesta.** A exatidão global e a do produtor são otimistas por construção: os estratos "estável" e "outros" são enormes e nenhum dos 49 pontos neles teve perda (revocação 1,00 vem de zero omissões em 49 pontos, o que com tamanho de amostra pequeno não exclui omissões raras, e o IC calculado pelo código é degenerado em 1,00). O número informativo é a precisão do estrato de perda. Sensibilidade (conta minha, aproximação): se os 10 incertos do estrato perda fossem sem_perda, a precisão cairia para 0,76 (38 de 50) e a área de perda para cerca de 4.530 ha; se fossem perda, subiria para cerca de 0,96 e cerca de 5.725 ha. Ou seja, a escolha de excluir os incertos pesa na precisão; mostrar o intervalo 0,76 a 0,95.
+
+**Comparação com o PRODES 2025 nos mesmos pontos** (aqui só concordância no ponto, sem peso por área, nos 89 pontos não incertos):
+
+| Rótulo (minha leitura) | PRODES 2025 sim | PRODES 2025 não |
+|---|---|---|
+| perda (38) | 32 | 6 |
+| sem_perda (51) | 0 | 51 |
+
+Concordância 83 de 89 (93%). Os 6 pontos que rotulei como perda e o PRODES 2025 não tem: possível desmatamento após julho/2025, abaixo da área mínima do PRODES, ou erro meu; não separei. Dos 11 incertos, 4 estão em polígono do PRODES 2025. Nenhum ponto de estável ou outros está em PRODES 2025.
+
+**Ressalva obrigatória.** Rotulador único: um agente de IA (modelo de linguagem) olhando imagens Sentinel-2 de 10 m, falsa-cor, uma data por época. Não é verdade de campo, nem imagem de alta resolução, nem fotointérprete humano; o rótulo pode errar em borda de talhão, em pasto que já estava aberto e em mudança sazonal. Não houve segundo rotulador nem medida de concordância entre rotuladores. O mapa de perda e o PRODES não foram usados na rotulagem, mas o agente sabia que o objetivo era perda de vegetação entre 2024 e 2025. Dizer "conferência por amostra de pontos por um rotulador único", nunca "verificação de campo".
+
 ## Pendências e observações
 
 - Rodada atual com 41% menos hectares que a validação: investigado, ver parágrafo "Por que a atual detecta menos". Falta só decidir se entra a época intermediária 2025.
