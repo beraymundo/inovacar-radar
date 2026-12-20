@@ -92,3 +92,69 @@ def test_cli_unir_sem_perda_da_erro(tmp_path):
         "    depois: ['2025-06-01','2025-08-31']\n", encoding="utf-8")  # fmt: skip
     with pytest.raises(SystemExit, match="detectar"):
         main(["unir", "--config", str(tmp_path / "config" / "area.yaml"), "--epocas", "validacao"])
+
+
+def test_cruzar_com_epoca_deteccao_gera_colunas_por_epoca(cenario):
+    from inovacar.cruzamento import cruzar
+    from tests.conftest import EPSG
+
+    perda = gpd.GeoDataFrame(
+        {"id_perda": [1, 2], "area_ha": [16.0, 1.0],
+         "epoca_deteccao": ["2025", "2026"]},
+        geometry=[cenario["caixa"](20, 60, 20, 60), cenario["caixa"](100, 110, 100, 110)],
+        crs=CRS,
+    )  # fmt: skip
+    res, resumo = cruzar(perda, cenario["imoveis"], EPSG)
+    a = res[res["cod_imovel"] == "A"].iloc[0]
+    assert a["epocas"] == "2025" and a["ha_2025"] == pytest.approx(16.0)
+    assert "perda_por_epoca_deteccao_ha" in resumo
+
+
+def test_limiares_herdados_pelo_produto(tmp_path):
+    from inovacar.cli import _herdar_limiares
+    from inovacar.configuracao import Epoca, carregar  # noqa: F401
+
+    (tmp_path / "config").mkdir()
+    yml = tmp_path / "config" / "a.yaml"
+    yml.write_text(
+        "nome: A\nepsg: 31983\nepocas:\n  validacao:\n    antes: ['2024-06-01','2024-08-31']\n"
+        "    depois: ['2025-06-01','2025-08-31']\n  atual:\n"
+        "    antes: ['2024-06-01','2024-08-31']\n"
+        "    depois: ['2026-06-01','2026-08-31']\n", encoding="utf-8")  # fmt: skip
+    cfg = carregar(yml)
+    for ep, q in (("validacao", 0.25), ("atual", 0.25)):
+        d = cfg.saida(ep)
+        d.mkdir(parents=True)
+        (d / "limiares_usados.json").write_text(
+            json.dumps({"queda_ndvi": q, "origem": ep}), encoding="utf-8")
+    _herdar_limiares(cfg, ["validacao", "atual"], cfg.saida("produto"))
+    g = json.loads((cfg.saida("produto") / "limiares_usados.json").read_text(encoding="utf-8"))
+    assert g["queda_ndvi"] == 0.25 and "por_epoca" not in g
+    (cfg.saida("atual") / "limiares_usados.json").write_text(
+        json.dumps({"queda_ndvi": 0.3}), encoding="utf-8")
+    _herdar_limiares(cfg, ["validacao", "atual"], cfg.saida("produto"))
+    g = json.loads((cfg.saida("produto") / "limiares_usados.json").read_text(encoding="utf-8"))
+    assert set(g["por_epoca"]) == {"2025", "2026"}
+
+
+def test_mapa_e_relatorio_do_produto(cenario, tmp_path):
+    from inovacar.cruzamento import cruzar, gravar
+    from inovacar.mapa import mapa_html
+    from inovacar.relatorio import gerar_relatorio
+    from tests.conftest import EPSG
+
+    perda = gpd.GeoDataFrame(
+        {"id_perda": [1, 2], "area_ha": [16.0, 1.0],
+         "epoca_deteccao": ["2025", "2025 e 2026"]},
+        geometry=[cenario["caixa"](20, 60, 20, 60), cenario["caixa"](100, 110, 100, 110)],
+        crs=CRS,
+    )  # fmt: skip
+    res, _ = cruzar(perda, cenario["imoveis"], EPSG)
+    gravar(res, tmp_path)
+    uniao = {"por_epoca_deteccao": {"2025": {"n_poligonos": 1, "area_ha": 16.0}}}
+    (tmp_path / "uniao.json").write_text(json.dumps(uniao), encoding="utf-8")
+    limite = gpd.GeoDataFrame(geometry=[cenario["caixa"](0, 200, 0, 200)], crs=CRS)
+    html = mapa_html(limite, perda, res, tmp_path / "m.html").read_text(encoding="utf-8")
+    assert "Perda detectada em 2025 e 2026" in html
+    rel = gerar_relatorio(tmp_path, "Area", "x", "y", anonimizar=True).read_text(encoding="utf-8")
+    assert "rebrota" in rel and "Epoca de deteccao" in rel and "Perda por epoca" in rel

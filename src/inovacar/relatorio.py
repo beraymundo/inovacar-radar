@@ -20,6 +20,18 @@ METODOLOGIA = [
     "Poligonos de perda sao cruzados com os imoveis do CAR; a fila ordena por hectares perdidos.",
     "Base atualizada = vegetacao nativa da base menos a perda detectada (indice de defasagem).",
 ]
+METODOLOGIA_PRODUTO = [
+    "Produto = uniao (OU) de duas deteccoes que partem da mesma epoca base (2024): base contra "
+    "2025 e base contra 2026, na mesma estacao seca, em mosaicos Sentinel-2 de 10 m.",
+    "Por que duas: area limpa em 2025 que reverdece (rebrota) em 2026 some da comparacao "
+    "2024 x 2026; a uniao a mantem. Cada poligono traz epoca_deteccao (2025, 2026 ou 2025 e 2026).",
+    "Perda = queda de NDVI em pixel que era vegetacao nativa na base (MapBiomas), com a mesma "
+    "limpeza (abertura e area minima) aplicada a uniao.",
+    "Limiares calibrados em Lagoa do Mato (validacao) e aplicados sem recalibrar; nao ha PRODES "
+    "2026, entao o produto nao tem medida de concordancia propria.",
+    "Poligonos sao cruzados com os imoveis do CAR; a fila ordena por hectares perdidos.",
+    "Base atualizada = vegetacao nativa da base menos a perda detectada (indice de defasagem).",
+]
 ATRIBUICAO = (
     "Dados: contem dados modificados do Copernicus Sentinel-2 (via Earth Search); MapBiomas "
     "Project - Collection 10 of the Annual Land Use Land Cover Maps of Brazil (CC BY-SA 4.0); "
@@ -35,6 +47,7 @@ COLUNAS = [
     ("perda_ha", "Perda (ha)"),
     ("perda_pct", "Perda (%)"),
     ("prioridade", "Prioridade"),
+    ("epocas", "Epoca de deteccao"),
 ]
 
 
@@ -77,10 +90,11 @@ def _bloco_acuracia(acuracia: dict | None) -> str:
 
 
 def _tabela(linhas: list[dict], limite: int) -> str:
-    cab = "".join(f"<th>{html.escape(r)}</th>" for _, r in COLUNAS)
+    cols = [(c, r) for c, r in COLUNAS if not linhas or c in linhas[0]]
+    cab = "".join(f"<th>{html.escape(r)}</th>" for _, r in cols)
     corpo = []
     for linha in linhas[:limite]:
-        celulas = "".join(f"<td>{html.escape(str(linha.get(c, '')))}</td>" for c, _ in COLUNAS)
+        celulas = "".join(f"<td>{html.escape(str(linha.get(c, '')))}</td>" for c, _ in cols)
         corpo.append(
             f"<tr class='p-{html.escape(str(linha.get('prioridade', '')))}'>{celulas}</tr>"
         )
@@ -135,7 +149,17 @@ def gerar_relatorio(
         mapa = f"<img alt='Mapa da perda' style='max-width:100%' src='data:image/png;base64,{b64}'>"
 
     e = html.escape
-    metodo = "".join(f"<li>{e(m)}</li>" for m in METODOLOGIA)
+    uniao = None
+    if (pasta / "uniao.json").exists():
+        uniao = json.loads((pasta / "uniao.json").read_text(encoding="utf-8"))
+    metodo = "".join(f"<li>{e(m)}</li>" for m in (METODOLOGIA_PRODUTO if uniao else METODOLOGIA))
+    bloco_epoca = ""
+    if uniao:
+        itens = "".join(
+            f"<li>{e(k)}: {v['n_poligonos']} poligonos, {v['area_ha']} ha</li>"
+            for k, v in uniao["por_epoca_deteccao"].items()
+        )
+        bloco_epoca = f"<h2>Perda por epoca de deteccao</h2><ul>{itens}</ul>"
     doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>InovaCAR - {e(municipio)}</title>
@@ -147,7 +171,7 @@ text-align:left}}.p-alta td{{background:#f4c7c3}}.p-media td{{background:#fce5cd
 <h1>Relatorio de perda de vegetacao nativa - {e(municipio)}</h1>
 <p>Epocas: {e(epocas)} | Base: {e(base)} | Gerado em {e(data or date.today().isoformat())}</p>
 <p class="aviso">{e(AVISO)}</p>
-<h2>Base de referencia</h2>{defasagem}{_bloco_acuracia(acuracia)}
+<h2>Base de referencia</h2>{defasagem}{_bloco_acuracia(acuracia)}{bloco_epoca}
 <h2>Fila priorizada de imoveis</h2>{_tabela(linhas, max_linhas)}
 <h2>Mapa</h2>{mapa or "<p>Mapa nao disponivel.</p>"}
 <h2>Metodologia</h2><ol>{metodo}</ol>

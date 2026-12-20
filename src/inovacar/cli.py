@@ -188,6 +188,8 @@ def cmd_mapa(cfg: Configuracao, epoca: str, args) -> None:
                         ("rgb_depois", "rgb_final.tif")):  # fmt: skip
         if (saida / nome).exists():
             extras[chave] = saida / nome
+        elif epoca == EPOCA_PRODUTO and (cfg.saida("atual") / nome).exists():
+            extras[chave] = cfg.saida("atual") / nome  # RGB da epoca atual (2024 x 2026)
     nome = "mapa_anonimo.html" if args.anonimizar else "mapa.html"
     mp.mapa_html(limite, perda, imoveis, saida / nome, anonimizar=args.anonimizar, **extras)
     mp.figura_png(limite, perda, imoveis, saida / "mapa.png")
@@ -202,6 +204,24 @@ def cmd_base(cfg: Configuracao, epoca: str, args) -> None:
     resumo["fonte_base"] = cfg.cobertura_fonte
     _gravar_json(saida / "base_atualizada.json", resumo)
     print(f"Indice de defasagem: {resumo['indice_defasagem_pct']}% da vegetacao nativa da base")
+
+
+def _herdar_limiares(cfg: Configuracao, nomes: list[str], destino: Path) -> None:
+    """Produto herda limiares_usados.json das origens; se diferirem, registra os dois."""
+    lidos = {}
+    for n in nomes:
+        arq = cfg.saida(n) / "limiares_usados.json"
+        if arq.exists():
+            lidos[cfg.rotulo_epoca(n)] = json.loads(arq.read_text(encoding="utf-8"))
+    if not lidos:
+        return
+    sem_origem = [{k: v for k, v in d.items() if k != "origem"} for d in lidos.values()]
+    if all(d == sem_origem[0] for d in sem_origem):
+        _gravar_json(destino / "limiares_usados.json", {
+            **sem_origem[0], "origem": "iguais nas epocas de origem: " + ", ".join(lidos)
+        })  # fmt: skip
+    else:
+        _gravar_json(destino / "limiares_usados.json", {"por_epoca": lidos})
 
 
 def cmd_unir(cfg: Configuracao, epoca: str, args) -> None:
@@ -220,6 +240,7 @@ def cmd_unir(cfg: Configuracao, epoca: str, args) -> None:
     except ValueError as erro:
         raise SystemExit(f"Nao foi possivel unir: {erro}") from erro
     res["epocas_origem"] = nomes
+    _herdar_limiares(cfg, nomes, cfg.saida(destino))
     _gravar_json(cfg.saida(destino) / "uniao.json", res)
     print(f"Produto '{destino}': {res['n_poligonos']} poligonos, {res['area_ha']} ha")
     for r, v in res["por_epoca_deteccao"].items():

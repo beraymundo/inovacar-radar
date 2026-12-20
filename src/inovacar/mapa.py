@@ -22,6 +22,7 @@ ATRIBUICAO = (
     "Collection 10 | INPE PRODES/DETER (CC BY-SA 4.0), Assis et al. 2019 | "
     "ESA WorldCover 2021 (CC BY 4.0) | IBGE | SFB/MGI Sicar"
 )
+COR_EPOCA = {"2025": "#d7191c", "2026": "#2c7bb6", "2025 e 2026": "#7b3294"}
 COR = {"alta": "#b2182b", "media": "#ef8a62", "baixa": "#fddbc7"}
 
 
@@ -85,12 +86,19 @@ def _camadas_raster(m, saida: Path | None, base_atualizada, rgb_antes, rgb_depoi
     return adicionadas
 
 
-def _legenda(m, tem_base: bool) -> None:
+def _legenda(m, tem_base: bool, epocas: list[str] | None = None) -> None:
     linhas = [
         f'<span style="background:{COR[n]}">&nbsp;&nbsp;&nbsp;</span> Imovel, prioridade {n}'
         for n in COR
     ]
-    linhas.append('<span style="background:#d7191c">&nbsp;&nbsp;&nbsp;</span> Perda detectada')
+    if epocas:
+        for e in epocas:
+            cor = COR_EPOCA.get(e, "#d7191c")
+            linhas.append(
+                f'<span style="background:{cor}">&nbsp;&nbsp;&nbsp;</span> Perda detectada em {e}'
+            )
+    else:
+        linhas.append('<span style="background:#d7191c">&nbsp;&nbsp;&nbsp;</span> Perda detectada')
     if tem_base:
         linhas.append(
             '<span style="background:rgb(46,139,87)">&nbsp;&nbsp;&nbsp;</span> Vegetacao nativa'
@@ -138,6 +146,7 @@ def mapa_html(
         tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         attr="Esri World Imagery", name="Imagem de satelite", show=False,
     ).add_to(m)  # fmt: skip
+    epocas: list[str] | None = None
     adicionadas = _camadas_raster(m, caminho.parent, base_atualizada, rgb_antes, rgb_depois)
     folium.GeoJson(
         lim[["geometry"]], name="Limite municipal",
@@ -164,14 +173,24 @@ def mapa_html(
             popup=folium.GeoJsonPopup(fields=campos, aliases=rotulos),
         ).add_to(m)  # fmt: skip
     if len(perda):
-        p = perda.to_crs(4326)[["area_ha", "geometry"]].copy()
+        por_epoca = "epoca_deteccao" in perda.columns
+        p = perda.to_crs(4326)[["area_ha", *(["epoca_deteccao"] if por_epoca else []), "geometry"]]
+        p = p.copy()
         p["geometry"] = p.geometry.simplify(0.00003)
+        campos_p, rot_p = ["area_ha"], ["Area (ha)"]
+        if por_epoca:
+            campos_p, rot_p = ["epoca_deteccao", "area_ha"], ["Detectada em", "Area (ha)"]
+            epocas = sorted(p["epoca_deteccao"].unique())
         folium.GeoJson(
             p, name="Perda detectada",
-            style_function=lambda _: {"color": "#d7191c", "weight": 0.5, "fillOpacity": 0.7},
-            tooltip=folium.GeoJsonTooltip(fields=["area_ha"], aliases=["Area (ha)"]),
+            style_function=lambda f: {
+                "color": COR_EPOCA.get(f["properties"].get("epoca_deteccao"), "#d7191c"),
+                "weight": 0.5, "fillOpacity": 0.7,
+                "fillColor": COR_EPOCA.get(f["properties"].get("epoca_deteccao"), "#d7191c"),
+            },
+            tooltip=folium.GeoJsonTooltip(fields=campos_p, aliases=rot_p),
         ).add_to(m)  # fmt: skip
-    _legenda(m, any(n.startswith("Vegetacao") for n in adicionadas))
+    _legenda(m, any(n.startswith("Vegetacao") for n in adicionadas), epocas)
     _rodape_atribuicao(m)
     folium.LayerControl().add_to(m)
     m.save(str(caminho))
@@ -195,15 +214,22 @@ def figura_png(
             sub.to_crs(limite.crs).plot(
                 ax=ax, facecolor="none", edgecolor=COR[nivel], linewidth=1.2
             )
-    if len(perda):
+    perda_itens = []
+    if len(perda) and "epoca_deteccao" in perda.columns:
+        for e, sub in perda.to_crs(limite.crs).groupby("epoca_deteccao"):
+            cor = COR_EPOCA.get(e, "#d7191c")
+            sub.plot(ax=ax, color=cor)
+            perda_itens.append(Patch(facecolor=cor, label=f"Perda detectada em {e}"))
+    elif len(perda):
         perda.to_crs(limite.crs).plot(ax=ax, color="#d7191c", label="Perda detectada")
+        perda_itens.append(Patch(facecolor="#d7191c", label="Perda detectada"))
     ax.set_title(titulo)
     ax.set_axis_off()
     itens = [
         Patch(edgecolor=c, facecolor="none", label=f"Imovel, prioridade {n}")
         for n, c in COR.items()
     ]
-    itens.append(Patch(facecolor="#d7191c", label="Perda detectada"))
+    itens.extend(perda_itens)
     ax.legend(handles=itens, loc="lower left", fontsize=8)
     fig.savefig(caminho, bbox_inches="tight")
     plt.close(fig)

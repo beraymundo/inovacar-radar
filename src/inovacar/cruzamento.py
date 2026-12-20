@@ -87,14 +87,29 @@ def cruzar(
         vazio = gpd.GeoDataFrame(columns=colunas, geometry="geometry", crs=crs)
         return vazio, resumo
 
+    tem_epoca = "epoca_deteccao" in perda.columns
     inter = gpd.overlay(
-        imoveis[["_idx", "geometry"]], perda[["id_perda", "geometry"]],
+        imoveis[["_idx", "geometry"]],
+        perda[["id_perda", "geometry"] + (["epoca_deteccao"] if tem_epoca else [])],
         how="intersection", keep_geom_type=True,
     )  # fmt: skip
     inter["ha"] = inter.geometry.area / 10_000
     por_imovel = inter.groupby("_idx").agg(
         perda_ha=("ha", "sum"), n_poligonos=("id_perda", "nunique")
     )
+    colunas_epoca: list[str] = []
+    if tem_epoca:
+        # hectares por epoca_deteccao ("2025", "2026", "2025 e 2026") e epocas que tocam o imovel
+        ha_ep = inter.pivot_table(
+            index="_idx", columns="epoca_deteccao", values="ha", aggfunc="sum", fill_value=0.0
+        )
+        ha_ep.columns = ["ha_" + str(c).replace(" ", "_") for c in ha_ep.columns]
+        por_imovel = por_imovel.join(ha_ep)
+        epocas_imovel = inter.groupby("_idx")["epoca_deteccao"].agg(
+            lambda s: ", ".join(sorted({a for v in s for a in str(v).split(" e ")}))
+        )
+        por_imovel["epocas"] = epocas_imovel
+        colunas_epoca = ["epocas", *ha_ep.columns]
     resultado = imoveis.join(por_imovel, on="_idx", how="inner")
     resultado["perda_pct"] = resultado["perda_ha"] / resultado["area_imovel_ha"] * 100
     resultado["prioridade"] = [
@@ -102,8 +117,9 @@ def cruzar(
     ]
     resultado = resultado.sort_values("perda_ha", ascending=False).reset_index(drop=True)
     resultado.insert(0, "ordem", resultado.index + 1)
-    resultado = resultado[["ordem", *colunas]]
-    for c in ("area_imovel_ha", "perda_ha", "perda_pct"):
+    resultado = resultado[["ordem", *colunas[:-1], *colunas_epoca, "geometry"]]
+    numericas = [c for c in colunas_epoca if c != "epocas"]
+    for c in ("area_imovel_ha", "perda_ha", "perda_pct", *numericas):
         resultado[c] = resultado[c].round(3)
 
     uniao_imoveis = imoveis.geometry.union_all()
@@ -117,6 +133,12 @@ def cruzar(
         nota_sobreposicao=(
             "A soma por imovel pode passar de perda_em_imoveis_ha porque imoveis do CAR se "
             "sobrepoem; o total geral usa a uniao dos imoveis, sem contar duas vezes."
+        ),
+        **(
+            {"perda_por_epoca_deteccao_ha": {
+                c[3:].replace("_", " "): round(float(resultado[c].sum()), 2)
+                for c in colunas_epoca if c != "epocas"
+            }} if colunas_epoca else {}
         ),
         contagem_prioridade={k: int(v) for k, v in resultado["prioridade"].value_counts().items()},
     )
