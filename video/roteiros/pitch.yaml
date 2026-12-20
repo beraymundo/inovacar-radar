@@ -15,8 +15,8 @@ cenas:
   - html: ../slides/pitch/s05.html
     texto: "E já funciona, de ponta a ponta, num notebook comum. Em Lagoa do Mato, apontou 382 imóveis com indício de perda a analisar. Numa metade do município não usada no ajuste, três quartos do que o radar marcou coincidem com o mapa do INPE, e ele achou três quartos do que o INPE mapeou; nas manchas pequenas, bem menos."
   - html: ../slides/pitch/s06.html
-    texto: "Os dados cobrem o país inteiro, e cada município é só um arquivo de configuração. Na Mata Atlântica, sem reajuste, o radar não alarmou em excesso, mas achou pouco: cada bioma pede limites próprios. O Maranhão inteiro levaria, por estimativa, de 550 a 730 horas de máquina, divididas entre processos paralelos. Na Fase 2: execução mensal e integração com o Sicar."
+    texto: "Os dados cobrem o país inteiro, e cada município é só um arquivo de configuração. Na Mata Atlântica, sem reajuste, o radar não alarmou em excesso, mas achou pouco: cada bioma pede limites próprios. O Maranhão inteiro levaria, por estimativa, cerca de mil horas de máquina, divididas entre processos paralelos. Na Fase 2: execução mensal e integração com o Sicar."
   - html: ../slides/pitch/s07.html
-    texto: "E custa pouco. Sem licença, operar um estado por um ano, com execução mensal e uma pessoa técnica em tempo parcial, custa cerca de quarenta e cinco mil reais, por estimativa nossa. O prêmio da Fase 2 vai para desenvolvimento e um piloto com um estado. A sustentação vem de implantação e suporte como serviço, pago por projeto."
+    texto: "E custa pouco. Sem licença, operar um estado por um ano, com execução mensal e uma pessoa técnica em tempo parcial, custa cerca de quarenta e oito mil reais, por estimativa nossa. O prêmio da Fase 2 vai para desenvolvimento e um piloto com um estado. A sustentação vem de implantação e suporte como serviço, pago por projeto."
   - html: ../slides/pitch/s08.html
     texto: "Radar de Mapa Desatualizado: o mapa do Cadastro em dia onde mais importa, com custo baixo e código de todos."
