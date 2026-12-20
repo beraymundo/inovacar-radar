@@ -1,0 +1,145 @@
+"""Relatorio HTML unico e autocontido para a analista estadual (abre offline, sem servidor)."""
+
+from __future__ import annotations
+
+import base64
+import csv
+import html
+import json
+from datetime import date
+from pathlib import Path
+
+AVISO = (
+    "Indicio de perda de vegetacao nao prova irregularidade: pode haver supressao autorizada. "
+    "A fila serve para priorizar a conferencia, nao para autuar."
+)
+METODOLOGIA = [
+    "Mosaicos Sentinel-2 (mediana de cenas sem nuvem) da epoca base e da epoca final, em 10 m.",
+    "Perda = queda de NDVI entre as epocas em pixel que era vegetacao nativa na base (MapBiomas).",
+    "Limiares calibrados em blocos de teste separados e medidos contra o PRODES/INPE.",
+    "Poligonos de perda sao cruzados com os imoveis do CAR; a fila ordena por hectares perdidos.",
+    "Base atualizada = vegetacao nativa da base menos a perda detectada (indice de defasagem).",
+]
+COLUNAS = [
+    ("ordem", "#"),
+    ("cod_imovel", "Imovel"),
+    ("area_imovel_ha", "Area (ha)"),
+    ("perda_ha", "Perda (ha)"),
+    ("perda_pct", "Perda (%)"),
+    ("prioridade", "Prioridade"),
+]
+
+
+def _ler_tabela(csv_path: Path) -> list[dict]:
+    with open(csv_path, encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def anonimizar_linhas(linhas: list[dict]) -> list[dict]:
+    """Troca o codigo do imovel por 'Imovel 01, 02...' (na ordem da fila)."""
+    largura = max(2, len(str(len(linhas))))
+    saida = []
+    for i, linha in enumerate(linhas, start=1):
+        nova = dict(linha)
+        nova["cod_imovel"] = f"Imovel {i:0{largura}d}"
+        saida.append(nova)
+    return saida
+
+
+def gravar_csv_anonimizado(linhas: list[dict], caminho: Path) -> Path:
+    caminho = Path(caminho)
+    campos = [c for c, _ in COLUNAS if linhas and c in linhas[0]] or [c for c, _ in COLUNAS]
+    with open(caminho, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=campos, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(linhas)
+    return caminho
+
+
+def _bloco_acuracia(acuracia: dict | None) -> str:
+    if not acuracia:
+        return "<p>Concordancia com o PRODES/INPE: nao medida nesta execucao.</p>"
+    t = acuracia.get("teste_resumo") or (acuracia.get("area_toda") or {}).get("geral") or {}
+    if not t:
+        return "<p>Concordancia com o PRODES/INPE: indisponivel no arquivo de acuracia.</p>"
+    return (
+        "<p>Concordancia com o PRODES/INPE (por area, em blocos de teste): "
+        f"precisao {t.get('precisao')}, revocacao {t.get('revocacao')}, F1 {t.get('f1')}.</p>"
+    )
+
+
+def _tabela(linhas: list[dict], limite: int) -> str:
+    cab = "".join(f"<th>{html.escape(r)}</th>" for _, r in COLUNAS)
+    corpo = []
+    for linha in linhas[:limite]:
+        celulas = "".join(f"<td>{html.escape(str(linha.get(c, '')))}</td>" for c, _ in COLUNAS)
+        corpo.append(
+            f"<tr class='p-{html.escape(str(linha.get('prioridade', '')))}'>{celulas}</tr>"
+        )
+    resto = len(linhas) - limite
+    nota = f"<p>Mostrando os {limite} primeiros de {len(linhas)}.</p>" if resto > 0 else ""
+    return f"<table><thead><tr>{cab}</tr></thead><tbody>{''.join(corpo)}</tbody></table>{nota}"
+
+
+def gerar_relatorio(
+    pasta: Path,
+    municipio: str,
+    epocas: str,
+    base: str,
+    saida_html: Path | None = None,
+    anonimizar: bool = False,
+    resumo_base: dict | None = None,
+    max_linhas: int = 50,
+    data: str | None = None,
+) -> Path:
+    """Monta relatorio.html a partir dos arquivos da pasta de saida do pipeline.
+
+    Le imoveis_prioridade.csv (obrigatorio), acuracia.json, mapa.png e
+    base_atualizada.json (opcionais). Com anonimizar=True o codigo do imovel vira
+    'Imovel NN' e grava imoveis_prioridade_anonimizado.csv ao lado.
+    """
+    pasta = Path(pasta)
+    saida_html = Path(saida_html) if saida_html else pasta / "relatorio.html"
+    linhas = _ler_tabela(pasta / "imoveis_prioridade.csv")
+    if anonimizar:
+        linhas = anonimizar_linhas(linhas)
+        gravar_csv_anonimizado(linhas, pasta / "imoveis_prioridade_anonimizado.csv")
+    acuracia = None
+    if (pasta / "acuracia.json").exists():
+        acuracia = json.loads((pasta / "acuracia.json").read_text(encoding="utf-8"))
+    if resumo_base is None and (pasta / "base_atualizada.json").exists():
+        resumo_base = json.loads((pasta / "base_atualizada.json").read_text(encoding="utf-8"))
+
+    if resumo_base:
+        defasagem = (
+            f"<p><b>Indice de defasagem da base: {resumo_base['indice_defasagem_pct']} %</b> "
+            f"({resumo_base['vegetacao_removida_ha']} ha de {resumo_base['vegetacao_base_ha']} ha "
+            "de vegetacao nativa da base ja nao sao vegetacao).</p>"
+        )
+    else:
+        defasagem = "<p>Indice de defasagem da base: nao calculado nesta execucao.</p>"
+
+    mapa = ""
+    if (pasta / "mapa.png").exists():
+        b64 = base64.b64encode((pasta / "mapa.png").read_bytes()).decode("ascii")
+        mapa = f"<img alt='Mapa da perda' style='max-width:100%' src='data:image/png;base64,{b64}'>"
+
+    e = html.escape
+    metodo = "".join(f"<li>{e(m)}</li>" for m in METODOLOGIA)
+    doc = f"""<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>InovaCAR - {e(municipio)}</title>
+<style>body{{font-family:sans-serif;max-width:960px;margin:2em auto;padding:0 1em;color:#222}}
+table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #ccc;padding:4px 8px;
+text-align:left}}.p-alta td{{background:#f4c7c3}}.p-media td{{background:#fce5cd}}
+.aviso{{background:#fff3cd;border:1px solid #e0c060;padding:.6em 1em}}</style></head><body>
+<h1>Relatorio de perda de vegetacao nativa - {e(municipio)}</h1>
+<p>Epocas: {e(epocas)} | Base: {e(base)} | Gerado em {e(data or date.today().isoformat())}</p>
+<p class="aviso">{e(AVISO)}</p>
+<h2>Base de referencia</h2>{defasagem}{_bloco_acuracia(acuracia)}
+<h2>Fila priorizada de imoveis</h2>{_tabela(linhas, max_linhas)}
+<h2>Mapa</h2>{mapa or "<p>Mapa nao disponivel.</p>"}
+<h2>Metodologia</h2><ol>{metodo}</ol>
+</body></html>"""
+    saida_html.write_text(doc, encoding="utf-8")
+    return saida_html
