@@ -28,10 +28,12 @@ URL_WORLDCOVER = (
     "https://esa-worldcover.s3.eu-central-1.amazonaws.com/{versao}/{ano}/map/"
     "ESA_WorldCover_10m_{ano}_{versao}_{tile}_Map.tif"
 )
-# Caminho histórico do MapBiomas (acesso anônimo fechado em 2026-12; ver docs/dados.md).
+# MapBiomas Brasil, Coleção 10 (2019-2024), COG de 30 m em espelho público no Source Cooperative
+# (terceiros: WRI; não é o canal oficial do MapBiomas). O acesso anônimo ao bucket oficial
+# (storage.googleapis.com/mapbiomas-public) devolve 403. Ver docs/dados.md.
 URL_MAPBIOMAS = (
-    "https://storage.googleapis.com/mapbiomas-public/initiatives/brasil/"
-    "collection_{colecao}/lclu/coverage/brasil_coverage_{ano}.tif"
+    "https://data.source.coop/tristangruppwri/mapbiomas/mapbiomas-brazil/"
+    "mapbiomas_brazil_{ano}/mapbiomas_brazil_{ano}.tif"
 )
 
 CRS_GEOGRAFICO = "EPSG:4674"  # SIRGAS 2000
@@ -44,6 +46,11 @@ BIOMA_PRODES = {
     "cerrado": "prodes-cerrado-nb",
     "mata_atlantica": "prodes-mata-atlantica-nb",
 }
+
+# Classes MapBiomas Coleção 10 consideradas vegetação nativa: 3 formação florestal, 4 formação
+# savânica, 5 mangue, 6 floresta alagável, 11 área úmida, 12 formação campestre, 49 restinga
+# arbórea, 50 restinga herbácea. Fora: 9 silvicultura, 15 pastagem, 21 mosaico de usos, agricultura.
+CLASSES_NATIVAS_MAPBIOMAS = [3, 4, 5, 6, 11, 12, 49, 50]
 
 # Classes ESA WorldCover consideradas vegetação nativa (10 árvores, 20 arbustos,
 # 90 áreas úmidas herbáceas, 95 mangue). A classe 30 (campo) mistura pasto e campo nativo.
@@ -276,36 +283,50 @@ def baixar_worldcover(
 
 
 def baixar_mapbiomas(
-    bbox: tuple[float, float, float, float], saida: Path, colecao: str, ano: int, sessao=None
+    bbox: tuple[float, float, float, float],
+    saida: Path,
+    ano: int = 2024,
+    url: str | None = None,
+    margem: float = 0.005,
 ) -> Path:
-    """Tenta o GeoTIFF anual do MapBiomas em armazenamento público; falha com clareza."""
+    """Recorta o MapBiomas Brasil (Coleção 10, 30 m) para o retângulo (lon/lat).
+
+    Lê só a janela do COG (espelho público do Source Cooperative, sem conta). O valor dos
+    pixels é o código nacional da legenda do MapBiomas. `url` permite apontar outro COG.
+    """
     import rasterio
+    from rasterio.errors import RasterioIOError
     from rasterio.windows import from_bounds
 
-    sessao = sessao or sessao_http()
-    url = URL_MAPBIOMAS.format(colecao=colecao, ano=ano)
-    r = sessao.get(url, headers={"Range": "bytes=0-3"}, timeout=TIMEOUT)
-    if r.status_code not in (200, 206):
-        raise FonteIndisponivel(
-            f"MapBiomas coleção {colecao} {ano}: HTTP {r.status_code} sem conta em {url}. "
-            "Baixar pela plataforma (exige login) ou usar baixar_worldcover()."
-        )
-    with rasterio.open(url) as src:
-        janela = from_bounds(*bbox, transform=src.transform).round_offsets().round_lengths()
-        dados = src.read(1, window=janela)
-        perfil = src.profile
-        transform = src.window_transform(janela)
+    url = url or URL_MAPBIOMAS.format(ano=ano)
+    x0, y0, x1, y1 = bbox
+    area = (x0 - margem, y0 - margem, x1 + margem, y1 + margem)
+    try:
+        with rasterio.open(url) as src:
+            janela = from_bounds(*area, transform=src.transform).round_offsets().round_lengths()
+            dados = src.read(1, window=janela, boundless=False)
+            perfil = src.profile
+            transform = src.window_transform(janela)
+            tags = src.tags()
+    except RasterioIOError as e:
+        raise FonteIndisponivel(f"MapBiomas {ano}: não foi possível ler {url}: {e}") from e
     perfil.update(
+        driver="GTiff",
         height=dados.shape[0],
         width=dados.shape[1],
         transform=transform,
         count=1,
         compress="deflate",
+        tiled=True,
+        blockxsize=256,
+        blockysize=256,
     )
-    Path(saida).parent.mkdir(parents=True, exist_ok=True)
+    saida = Path(saida)
+    saida.parent.mkdir(parents=True, exist_ok=True)
     with rasterio.open(saida, "w", **perfil) as dst:
         dst.write(np.asarray(dados), 1)
-    return Path(saida)
+        dst.update_tags(**{k: v for k, v in tags.items() if k.startswith(("CLASS_", "MAPBIOMAS"))})
+    return saida
 
 
 # --------------------------------------------------------------------------- orquestração
@@ -328,6 +349,10 @@ def baixar_area(
         bioma, bbox, pasta / "prodes.gpkg", sessao, ano_minimo=ano_prodes_minimo
     )
     out["cobertura"] = baixar_worldcover(bbox, pasta / "cobertura.tif")
+    try:
+        out["mapbiomas"] = baixar_mapbiomas(bbox, pasta / "mapbiomas.tif")
+    except FonteIndisponivel as e:  # opcional: o WorldCover basta para seguir
+        print("aviso:", e)
     return out
 
 

@@ -152,13 +152,42 @@ def test_hectares_dentro_com_geometria_invalida():
     assert fontes.hectares_dentro(gdf.iloc[0:0], limite, 31983) == 0.0
 
 
-def test_mapbiomas_sem_acesso_levanta(monkeypatch):
-    class S:
-        def get(self, url, headers=None, timeout=None):
-            return RespostaFalsa({}, status=403)
+def test_mapbiomas_arquivo_inexistente_levanta(tmp_path):
+    with pytest.raises(fontes.FonteIndisponivel):
+        fontes.baixar_mapbiomas(
+            (-43.7, -6.3, -43.3, -5.7), tmp_path / "x.tif", url=str(tmp_path / "nao_existe.tif")
+        )
 
-    with pytest.raises(fontes.FonteIndisponivel, match="403"):
-        fontes.baixar_mapbiomas((-43.7, -6.3, -43.3, -5.7), "x.tif", "11", 2025, S())
+
+def test_mapbiomas_recorte_local(tmp_path):
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    origem = tmp_path / "mb.tif"
+    dados = (np.arange(200 * 200, dtype="uint8").reshape(200, 200) % 5) + 1
+    with rasterio.open(
+        origem,
+        "w",
+        driver="GTiff",
+        height=200,
+        width=200,
+        count=1,
+        dtype="uint8",
+        crs="EPSG:4326",
+        transform=from_origin(-44.0, -5.0, 0.01, 0.01),
+        nodata=0,
+    ) as dst:
+        dst.write(dados, 1)
+        dst.update_tags(CLASS_3="Forest Formation", MAPBIOMAS_YEAR="2024", OUTRA="x")
+    saida = fontes.baixar_mapbiomas(
+        (-43.5, -5.9, -43.2, -5.6), tmp_path / "saida" / "mapbiomas.tif", url=str(origem)
+    )
+    with rasterio.open(saida) as r:
+        assert r.count == 1 and r.dtypes[0] == "uint8"
+        assert 30 <= r.width <= 33 and 30 <= r.height <= 33
+        assert r.tags()["CLASS_3"] == "Forest Formation" and "OUTRA" not in r.tags()
+        assert r.bounds.left <= -43.5 and r.bounds.right >= -43.2
 
 
 def test_worldcover_recorte_local(tmp_path, monkeypatch):

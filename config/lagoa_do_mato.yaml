@@ -9,15 +9,16 @@ dados:
   limite: dados/lagoa_do_mato/limite.gpkg
   imoveis: dados/lagoa_do_mato/imoveis.gpkg
   prodes: dados/lagoa_do_mato/prodes.gpkg
-  cobertura: dados/lagoa_do_mato/cobertura.tif
+  cobertura: dados/lagoa_do_mato/mapbiomas.tif
 
-# Base de vegetação nativa: ESA WorldCover v200 (2021), 10 m. O MapBiomas não tem acesso
-# anônimo (ver docs/dados.md). Classes nativas: 10 árvores, 20 arbustos, 90 áreas úmidas
-# herbáceas, 95 mangue. A classe 30 (campo) fica fora: mistura pasto e campo nativo.
+# Base de vegetação nativa (decisão de 2026-12-19): MapBiomas Brasil Coleção 10, 2024, 30 m
+# (espelho público no Source Cooperative; ver docs/dados.md). Classes nativas: 3 formação
+# florestal, 4 savânica, 5 mangue, 6 floresta alagável, 11 área úmida, 12 formação campestre,
+# 49 e 50 restinga. Fora: 9 silvicultura, 15 pastagem, 21 mosaico de usos e agricultura.
+# Teste de sensibilidade com ESA WorldCover: config/lagoa_do_mato_worldcover.yaml.
 cobertura:
-  fonte: ESA WorldCover v200 2021
-  classes_nativas: [10, 20, 90, 95]
-
+  fonte: MapBiomas Brasil Colecao 10 2024
+  classes_nativas: [3, 4, 5, 6, 11, 12, 49, 50]
 epocas:
   validacao:
     antes: ["2024-06-01", "2024-08-31"]
