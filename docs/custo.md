@@ -1,6 +1,6 @@
-# Custo de implantação, operação e manutenção (versão 0)
+# Custo de implantação, operação e manutenção (versão 0.1)
 
-Escrito em 2026-12-19 pelo planejador (tarefa C1 de `docs\backlog.md`; o backlog chama o arquivo de `custos.md`, o pedido do orquestrador fixou `custo.md`). Versão 0 = estimativa sem tempo medido; a versão 1 (C2) troca os cenários pelo tempo medido em `execucao.json` (D2) nas rodadas E2 e E5.
+Escrito em 2026-12-19 pelo planejador (tarefa C1 de `docs\backlog.md`; o backlog chama o arquivo de `custos.md`, o pedido do orquestrador fixou `custo.md`). Revisado no mesmo dia conforme `docs\revisao_R0.md` (item 9: custo anual por estado com pessoa e uso do prêmio da Fase 2; resumo coerente com a tabela; base MapBiomas); versão anterior em `docs\copias\custo_2026-12-19_antes_R0.md`. Versão 0 = estimativa sem tempo medido; a versão 1 (C2) troca os cenários pelo tempo medido em `execucao.json` (D2) nas rodadas E2 e E5.
 
 Responde ao critério 5 do edital (7.10), "Viabilidade financeira": custo-benefício sustentável, clareza e razoabilidade nos custos de implantação, operação e manutenção, compatível com o orçamento público e sem custos recorrentes abusivos.
 
@@ -9,9 +9,11 @@ Convenção: número com fonte e data é consultado; `[ESTIMATIVA]` é suposiç�
 ## 1. Resumo para a banca
 
 - **Licenças: R$ 0.** Python, rasterio, geopandas, numpy, folium e o próprio código (Apache 2.0) são livres. Não há cobrança por usuário, por estado nem por área.
-- **Dados: R$ 0.** Sentinel-2, base de vegetação (ESA WorldCover, usada hoje na configuração; MapBiomas ou a base oficial do estado na implantação), PRODES, WFS do Sicar e malhas do IBGE são públicos e gratuitos.
-- **Computação: centenas de reais por estado, não milhões.** Nos cenários da seção 4, processar o Maranhão inteiro custa de R$ 180 a R$ 5.730 em nuvem pública, conforme o tempo que vier medido; o país inteiro, de R$ 4,6 mil a R$ 148 mil por passada. Ou zero de nuvem, em servidor que o estado já tem.
+- **Dados: R$ 0.** Sentinel-2, base de vegetação (MapBiomas Coleção 10, 2024, lida de espelho público não oficial; ESA WorldCover 2021 como teste de sensibilidade; na implantação, a base oficial do estado), PRODES, WFS do Sicar e malhas do IBGE são públicos e gratuitos.
+- **Computação: de centenas a poucos milhares de reais por estado por passada, não milhões.** Nos cenários da seção 4, processar o Maranhão inteiro custa de R$ 180 a R$ 5.730 em nuvem pública, conforme o tempo que vier medido; o país inteiro, de R$ 4,6 mil a R$ 148 mil por passada. Ou zero de nuvem, em servidor que o estado já tem.
 - **O maior custo é gente:** implantar e manter uma ferramenta Python, não pagar infraestrutura.
+- **Custo total anual por estado, com pessoa (`[ESTIMATIVA]`):** para um estado do porte do Maranhão, com execução mensal e uma pessoa técnica em um quarto do tempo, cerca de **R$ 45 mil por ano** no cenário médio (faixa de R$ 38 mil a R$ 79 mil conforme o tempo medido), dos quais cerca de 80% é a pessoa. Conta na seção 5.
+- **Prêmio da Fase 2 (até R$ 50 mil):** desenvolvimento para um estado inteiro, amostra de pontos para medir acurácia sem depender do PRODES, e computação de um piloto. Seção 6.
 - Comparação: o Briefing do Desafio 2 diz que refazer um mapa de referência custa milhões e leva mais de dois anos (`docs\plano.md` seção 1, a partir do Briefing, p. 7 a 9; `[CONFERIR]` página exata).
 
 ## 2. Preços consultados
@@ -57,7 +59,7 @@ Três hipóteses de tempo, sem nenhum valor medido: rápido (0,5 h por 1.000 km�
 
 Contas (19/12/2026): horas = área / 1.000 x cenário; R$ = horas x preço por hora x 5,6801. Refazer com o valor medido. Com máquinas spot o custo cai cerca de 60% (us-west-2), ao preço de o trabalho poder ser interrompido e retomado.
 
-Leitura: mesmo no cenário lento, uma passada no país inteiro em São Paulo fica abaixo de R$ 150 mil, enquanto um mapa novo custa milhões (Briefing). Com execução mensal num estado do tamanho do Maranhão, o cenário médio dá cerca de R$ 720 por mês (R$ 8,6 mil por ano) em us-west-2.
+Leitura: mesmo no cenário lento, uma passada no país inteiro em São Paulo fica abaixo de R$ 150 mil, enquanto um mapa novo custa milhões (Briefing). Com execução mensal num estado do tamanho do Maranhão, o cenário médio dá cerca de R$ 720 por mês (R$ 8,6 mil por ano) em us-west-2, só de computação; com a pessoa, ver seção 5.
 
 ## 5. Implantação, operação e manutenção
 
@@ -69,17 +71,43 @@ Leitura: mesmo no cenário lento, uma passada no país inteiro em São Paulo fic
 
 Os esforços acima são suposição do planejador, para dar ordem de grandeza; não entram no vídeo como número medido. Se entrarem no formulário, vão com "estimativa".
 
-## 6. Por que não há custo recorrente abusivo
+### Custo total anual de um estado, com pessoa (`[ESTIMATIVA]`, 19/12/2026)
+
+Hipóteses: estado do porte do Maranhão (329.651 km²); execução mensal (12 passadas por ano) em us-west-2 sob demanda (seção 4); uma pessoa técnica que programe em Python, com custo total para o empregador (salário mais encargos) de R$ 12 mil por mês em tempo integral `[ESTIMATIVA]`, dedicando um quarto do tempo à operação e manutenção (R$ 3 mil por mês). O valor de R$ 12 mil é ordem de grandeza de profissional de TI pleno no setor público ou terceirizado, não vem de tabela consultada; `[CONFERIR]` com uma tabela salarial pública antes de citar o número exato.
+
+| Cenário de tempo | Computação por ano (12 x passada) | Pessoa por ano | Total por ano | Parte da pessoa |
+|---|---|---|---|---|
+| Rápido (0,5 h por 1.000 km²) | R$ 2.160 | R$ 36.000 | R$ 38.160 | 94% |
+| Médio (2 h) | R$ 8.628 | R$ 36.000 | R$ 44.628 | 81% |
+| Lento (10 h) | R$ 43.140 | R$ 36.000 | R$ 79.140 | 45% |
+
+Contas: computação = custo da passada no Maranhão (seção 4: R$ 180, R$ 719, R$ 3.595) x 12; pessoa = R$ 3.000 x 12. Sem disco e armazenamento (centavos por GB por mês, irrelevante nesta ordem de grandeza). Em servidor que o estado já tem, a computação cai para perto de zero e o custo é quase só a pessoa. A implantação inicial soma, uma vez, 2 a 4 semanas de uma pessoa (R$ 6 mil a R$ 12 mil na mesma hipótese) mais 1 a 2 dias de treinamento. Este total vira `[CUSTO_ANUAL_ESTADO]` no formulário e no pitch; refazer com o tempo medido (C2).
+
+## 6. Uso do prêmio da Fase 2
+
+O edital prevê até R$ 50 mil por solução acelerada, pagos conforme presença e entregas (Manual v3, `docs\formulario.md`); o valor pode ser menor. Plano `[ESTIMATIVA]`, em ordem de prioridade, ligado às entregas de `docs\escala.md` seção 3:
+
+| Parte | Valor | Para quê |
+|---|---|---|
+| Desenvolvimento | cerca de R$ 30 mil (60%) | horas do participante para processar um estado inteiro por quadrícula, execução mensal automática, publicação por serviço OGC e pacote de implantação |
+| Acurácia independente | cerca de R$ 10 mil (20%) | conferência de uma amostra de pontos em imagem de alta resolução, por pessoa contratada por horas, com protocolo de amostragem estratificada; mede a acurácia sem depender do PRODES |
+| Computação do piloto | cerca de R$ 5 mil (10%) | várias passadas no estado-piloto em nuvem pública (seção 4: R$ 719 por passada no cenário médio) e armazenamento |
+| Piloto com a equipe estadual | cerca de R$ 5 mil (10%) | treinamento, material para a analista e deslocamento, se houver |
+
+Se o prêmio vier menor, corta-se nesta ordem: piloto presencial, computação (usar máquina própria), acurácia independente; o desenvolvimento fica. `[CONFERIR]` tributação do prêmio para pessoa física antes de fechar os valores.
+
+## 7. Por que não há custo recorrente abusivo
 
 - Nenhuma licença, assinatura ou cobrança por usuário, por imóvel ou por área.
 - Nenhum serviço exclusivo de nuvem: roda em qualquer máquina Linux ou Windows com Python, inclusive no data center do próprio governo.
 - Saídas em formatos abertos (GeoTIFF COG, GeoPackage, CSV, HTML), lidas por QGIS e GeoServer, que o governo já usa (o Sicar publica WFS em GeoServer, `geoserver.car.gov.br`).
 - Se o fornecedor da implantação sair, o estado fica com o código, os dados e a documentação.
 
-## 7. O que muda na versão 1 (C2)
+## 8. O que muda na versão 1 (C2)
 
 - Trocar os três cenários pelo `H_POR_1000KM2` medido em Lagoa do Mato e Santa Maria de Jetibá (e dizer em qual máquina).
 - Medir `GB_POR_1000KM2` e o pico de memória.
 - Conferir a página de preços do S3 (transferência na mesma região) e o preço de disco.
-- Preencher `[CUSTO_MUNICÍPIO]`, `[CUSTO_ESTADO]` e `[DISCO_MUNICÍPIO]` de `docs\respostas_formulario.md` e `[CUSTO_ESTADO]` do pitch.
-- Conferir a página do Briefing com "milhões" e "mais de 2 anos".
+- Preencher `[CUSTO_MUNICÍPIO]`, `[CUSTO_ESTADO]`, `[CUSTO_ANUAL_ESTADO]` e `[DISCO_MUNICÍPIO]` de `docs\respostas_formulario.md` e `[CUSTO_ANUAL_ESTADO]` do pitch.
+- Conferir o custo mensal de pessoa técnica com fonte pública.
+- Conferir a página do Briefing com "milhões" e "mais de 2 anos" antes de gravar o pitch.

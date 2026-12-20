@@ -1,6 +1,6 @@
-# Plano de escala (versão 0)
+# Plano de escala (versão 0.1)
 
-Escrito em 2026-12-19 pelo planejador (tarefa S1 de `docs\backlog.md`). Base: `docs\decisoes.md`, `docs\plano.md`, `docs\formulario.md` (Fase 2), `docs\custo.md` e o código em `src\inovacar\` e `config\` como estava em 19/12. A versão 1 (S2) entra com o tempo medido em E2 e E5.
+Escrito em 2026-12-19 pelo planejador (tarefa S1 de `docs\backlog.md`). Revisado no mesmo dia conforme `docs\revisao_R0.md` (base MapBiomas, números de imóveis, custo com pessoa, mapa público sem código de imóvel); versão anterior em `docs\copias\escala_2026-12-19_antes_R0.md`. Base: `docs\decisoes.md`, `docs\plano.md`, `docs\formulario.md` (Fase 2), `docs\custo.md` e o código em `src\inovacar\` e `config\` como estava em 19/12. A versão 1 (S2) entra com o tempo medido em E2 e E5.
 
 Responde ao critério 4 do edital (7.10), "Potencial de escala", e prepara a conversa da Fase 2 (aceleração, que foca modelo de negócio e sustentabilidade).
 
@@ -13,7 +13,7 @@ Só entra em "pronto hoje" o que está no código em 19/12/2026. O protótipo ai
 | Capacidade | Pronto hoje (código em 19/12) | Fase 2 (mar a jun/2027) | Depois |
 |---|---|---|---|
 | Trocar de área sem reescrever | sim: `config\lagoa_do_mato.yaml` e `config\santa_maria_de_jetiba.yaml`, lidas por `configuracao.py` | modelo de configuração por estado e por bioma | catálogo nacional de configurações |
-| Buscar e baixar dados por programa | sim: STAC do Sentinel-2 (`mosaico.py`), IBGE, Sicar WFS, PRODES WFS e ESA WorldCover (`fontes.py`) | base oficial de vegetação do estado como fonte | MapBiomas e alertas como fontes adicionais, se houver acesso |
+| Buscar e baixar dados por programa | sim: STAC do Sentinel-2 (`mosaico.py`), IBGE, Sicar WFS, PRODES WFS, MapBiomas Coleção 10 (espelho público não oficial) e ESA WorldCover (`fontes.py`) | base oficial de vegetação do estado como fonte; MapBiomas pelo canal oficial, se houver acesso aberto | alertas (DETER, MapBiomas Alerta) como fontes adicionais |
 | Memória limitada | sim: leitura e mediana em blocos de 512 x 512 pixels (`mosaico.py`, `blocos`) | – | – |
 | Saídas abertas | sim: COG (`gravar_cog`), GeoPackage, CSV, HTML | publicar por serviço OGC | – |
 | Acurácia declarada | sim: divisão calibração/teste em xadrez e métricas contra PRODES (`acuracia.py`) | acurácia por pontos com intervalo de confiança (D3, D4) em cada bioma | painel de acurácia por estado e por ano |
@@ -30,13 +30,13 @@ Só entra em "pronto hoje" o que está no código em 19/12/2026. O protótipo ai
 
 | Escala | Área (km²) | Imóveis no CAR | Quadrículas Sentinel-2, mínimo teórico |
 |---|---|---|---|
-| Lagoa do Mato (MA) | 1.513 (retângulo processado 2.760) | 1.538 | 1 |
-| Santa Maria de Jetibá (ES) | 735 | 5.104 | 1 |
+| Lagoa do Mato (MA, IBGE 2105922) | 1.513 (retângulo processado 2.760) | 1.544 | 1 |
+| Santa Maria de Jetibá (ES, IBGE 3204559) | 735 | 5.113 | 1 |
 | Espírito Santo | 46.074 | 131.426 | 5 |
 | Maranhão | 329.651 | 420.908 | 33 |
 | Brasil | 8.510.418 | mais de 5,4 milhões | 851 |
 
-Fontes: áreas da API de malhas do IBGE v3 (`servicodados.ibge.gov.br/api/v3/malhas/.../metadados`, consultada em 19/12/2026; municípios em `docs\plano.md` 11, 26/11/2026). Imóveis por estado: WFS do Sicar, `resultType=hits`, camadas `sicar:sicar_imoveis_ma` e `_es`, 19/12/2026, todas as situações de cadastro. Brasil: Briefing (`docs\plano.md` seção 1). Quadrículas: área dividida por 10.000 km² (a quadrícula MGRS do Sentinel-2 tem 109,8 km de lado, com cerca de 10 km de sobreposição); é limite inferior, o número real é maior por causa das bordas. `[CONFERIR]` contando por script as quadrículas que tocam cada área, com a grade MGRS oficial do Sentinel-2.
+Fontes: áreas da API de malhas do IBGE v3 (`servicodados.ibge.gov.br/api/v3/malhas/.../metadados`, consultada em 19/12/2026; municípios em `docs\plano.md` 11, 26/11/2026). Imóveis por município: `docs\dados.md`, WFS do Sicar, contagem de 19/12/2026, todas as situações (a contagem de 26/11 dava 1.538 e 5.104). Imóveis por estado: WFS do Sicar, `resultType=hits`, camadas `sicar:sicar_imoveis_ma` e `_es`, 19/12/2026, todas as situações de cadastro. Brasil: Briefing (`docs\plano.md` seção 1). Quadrículas: área dividida por 10.000 km² (a quadrícula MGRS do Sentinel-2 tem 109,8 km de lado, com cerca de 10 km de sobreposição); é limite inferior, o número real é maior por causa das bordas. `[CONFERIR]` contando por script as quadrículas que tocam cada área, com a grade MGRS oficial do Sentinel-2.
 
 ### Como cresce
 
@@ -55,7 +55,7 @@ Objetivo: sair de "funciona em dois municípios" para "um estado roda todo mês 
 | Mês | Entrega | Marco verificável |
 |---|---|---|
 | 1 | Processamento por quadrícula e em paralelo; registro de tempo e custo por execução | Maranhão inteiro processado uma vez, com tempo e custo reais |
-| 2 | Base oficial de vegetação do estado-piloto no lugar da base global; limiares por bioma | acurácia declarada por bioma no estado-piloto |
+| 2 | Base oficial de vegetação do estado-piloto no lugar do MapBiomas de espelho; limiares por bioma; amostra de pontos conferidos em imagem, para medir a acurácia sem depender do PRODES | acurácia declarada por bioma no estado-piloto |
 | 3 | Execução mensal automática; camadas publicadas por serviço OGC (WMS para ver, OGC API Features ou WFS para baixar), em GeoServer, o mesmo programa que o Sicar já usa para seus serviços públicos | a camada do mês abre no QGIS por URL, sem baixar arquivo |
 | 3 a 4 | Teste com uma equipe estadual de análise: a fila priorizada usada numa rotina real | relatório de uso: quantos imóveis analisados a partir da fila, tempo por análise `[MEDIR]` |
 | 4 | Pacote de implantação: imagem Docker, guia de instalação, manual da analista, modelo de contrato de serviço | outro estado consegue instalar seguindo só o guia |
@@ -66,18 +66,19 @@ Quem opera: o próprio estado (órgão ambiental estadual), em servidor próprio
 
 - **Sem retrabalho:** o radar não substitui a base de referência nem o sistema do estado. Ele publica duas coisas que se encaixam no que já existe: uma camada "onde a base ficou velha" e uma fila de imóveis priorizados.
 - **Formatos abertos:** GeoTIFF COG e GeoPackage para arquivos; CSV para a fila; WMS e OGC API Features ou WFS para serviço. O Sicar já publica WFS (`geoserver.car.gov.br`), então o caminho técnico existe.
-- **Chave de ligação:** o código do imóvel do CAR (o mesmo do WFS do Sicar). Nos vídeos e em material público, o código é escondido.
+- **Chave de ligação:** o código do imóvel do CAR (o mesmo do WFS do Sicar). Nos vídeos e em material público, o código é escondido: o mapa de demonstração no GitHub Pages não traz `cod_imovel` (imóveis como "Imóvel 01, 02..." ou só as áreas de indício de perda), porque associar um imóvel identificável a "perda" em página pública é um risco para o produtor, mesmo sendo o código público no Sicar.
 - **O que depende do governo:** em que ponto do fluxo de análise a fila entra, e se a camada de defasagem dispara reanálise automática. Isso é definido com o MGI e os estados na Fase 2; não é vendido como pronto.
 
 ## 5. Depois da aceleração: sustentabilidade
 
 Modelo: **código aberto e gratuito + serviço pago de implantação, suporte e evolução.**
 
-- O software segue Apache 2.0, gratuito para qualquer estado, universidade ou órgão. Ninguém paga licença, e quem implantar não prende o cliente.
+- O software segue Apache 2.0, gratuito para qualquer estado, universidade ou órgão. Ninguém paga licença, e quem implantar não prende o cliente. A licença garante que o código publicado continua disponível a quem já o tem; não é promessa de manutenção eterna por uma pessoa.
 - Receita: contratos de implantação por estado (configuração, calibração, treinamento), suporte e operação mensal, e evolução sob encomenda (nova fonte de dados, novo bioma, integração). Preço por projeto ou por mês de operação, nunca por usuário ou por imóvel.
 - Instrumentos de contratação pública a avaliar com o MGI: Contrato Público para Solução Inovadora (Marco Legal das Startups, Lei Complementar 182/2021) e encomenda tecnológica (Lei 10.973/2004, art. 20). `[CONFERIR]` com quem conhece compras públicas antes de citar no pitch; hoje o pitch só diz "implantação e suporte como serviço".
 - Outras fontes possíveis: fundos e programas ambientais que financiam monitoramento e o CAR, e parceria com universidades para calibração por bioma. `[CONFERIR]` nomes e regras antes de citar.
-- Custo para o governo continuar sozinho, se quiser: computação da ordem de centenas a poucos milhares de reais por estado por passada (`docs\custo.md`) e uma pessoa técnica em tempo parcial.
+- Custo para o governo continuar sozinho, se quiser: computação de centenas a poucos milhares de reais por estado por passada e uma pessoa técnica em tempo parcial. Somados, para um estado do porte do Maranhão com execução mensal, ordem de R$ 45 mil por ano no cenário médio, dos quais cerca de 80% é a pessoa (`docs\custo.md`, seção 5; `[ESTIMATIVA]`).
+- Uso do prêmio da Fase 2 (até R$ 50 mil, condicionado a presença e entregas, Manual v3): `docs\custo.md`, seção 6.
 
 ## 6. Riscos
 
@@ -85,10 +86,10 @@ Modelo: **código aberto e gratuito + serviço pago de implantação, suporte e 
 |---|---|---|
 | Acurácia cai em biomas não testados (Amazônia, Caatinga, Pampa, Pantanal) | muito alarme falso ou perda não detectada | limiares por bioma e acurácia declarada por bioma; não prometer país inteiro antes disso |
 | Cerrado na seca e queimadas parecem desmatamento | falso alarme | mesma estação nas duas épocas, área mínima, e no futuro uma terceira data para confirmar |
-| Base global (ESA WorldCover 2021) diferente da base oficial do estado | o radar mede a defasagem da base errada | usar a base oficial do estado na implantação; dizer qual base foi usada |
-| Fonte de dados muda de acesso (como o MapBiomas fechou o acesso anônimo em 12/2026, `docs\dados.md`) | etapa de download quebra | fontes isoladas em `fontes.py`; mais de uma fonte de Sentinel-2 (Earth Search, Copernicus Data Space, Planetary Computer) |
+| Base usada (MapBiomas 2024, de espelho não oficial; WorldCover 2021 como sensibilidade) diferente da base oficial do estado | o radar mede a defasagem de uma base que não é a do Sicar | usar a base oficial do estado na implantação; dizer qual base foi usada; o teste de sensibilidade mostra quanto o resultado depende da base |
+| Fonte de dados muda de acesso ou some (em 12/2026 não conseguimos acesso oficial sem login ao MapBiomas, e o espelho usado é de terceiros, `docs\dados.md`) | etapa de download quebra | fontes isoladas em `fontes.py`; base alternativa já configurada (WorldCover); mais de uma fonte de Sentinel-2 (Earth Search, Copernicus Data Space, Planetary Computer) |
 | WFS do Sicar lento ou fora do ar para estados grandes | cruzamento atrasa | baixar uma vez por mês e guardar; cruzar com arquivo local |
-| Lista lida como acusação | dano a produtores, resistência ao uso | a fila prioriza análise, não acusa; frase fixa em todas as telas; ninguém é nomeado |
+| Lista lida como acusação | dano a produtores, resistência ao uso | a fila prioriza análise, não acusa ("indício de perda"); frase fixa em todas as telas; ninguém é nomeado; material público sem código de imóvel |
 | Dependência de uma pessoa só (trabalho individual) | continuidade | código documentado, testes, decisões registradas; modelo de serviço permite equipe na Fase 2 |
 
 ## 7. O que muda na versão 1 (S2)

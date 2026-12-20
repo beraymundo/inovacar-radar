@@ -1,6 +1,6 @@
-# Metodologia do radar de mapa desatualizado (versão 0)
+# Metodologia do radar de mapa desatualizado (versão 0.1)
 
-Estado: versão 0, escrita em 2026-12-19 a partir de `docs\decisoes.md` e do código em `src\inovacar\`. Números que ainda não existem aparecem como `[[NUMERO: descrição]]`. Itens a confirmar aparecem como `[[CONFERIR: o quê]]`. Cada afirmação técnica indica o arquivo de código que a implementa ou o documento de onde vem.
+Estado: versão 0, escrita em 2026-12-19 a partir de `docs\decisoes.md` e do código em `src\inovacar\`; versão 0.1, no mesmo dia, corrigida conforme `docs\revisao_R0.md` (base MapBiomas, linguagem de acurácia, área da medição, generalização sem recalibrar). Versão anterior em `docs\copias\metodologia_2026-12-19_antes_R0.md`. Onde o texto descreve algo decidido mas ainda não implementado, diz isso. Números que ainda não existem aparecem como `[[NUMERO: descrição]]`. Itens a confirmar aparecem como `[[CONFERIR: o quê]]`. Cada afirmação técnica indica o arquivo de código que a implementa ou o documento de onde vem.
 
 ## 1. Pergunta que o radar responde
 
@@ -15,7 +15,9 @@ Fonte: `docs\decisoes.md`, seção "Áreas".
 | Papel | Município | Código IBGE | Projeção métrica |
 |---|---|---|---|
 | Principal (Cerrado) | Lagoa do Mato (MA) | 2105922 | SIRGAS 2000 / UTM 23S, EPSG:31983 |
-| Generalização (Mata Atlântica) | Santa Maria de Jetibá (ES) | [[CONFERIR: código IBGE no site do IBGE]] | SIRGAS 2000 / UTM 24S, EPSG:31984 |
+| Generalização (Mata Atlântica) | Santa Maria de Jetibá (ES) | 3204559 (conferido na API do IBGE, `docs\dados.md`) | SIRGAS 2000 / UTM 24S, EPSG:31984 |
+
+Imóveis do CAR no WFS do Sicar, contagem de 19/12/2026 (`docs\dados.md`): 1.544 em Lagoa do Mato e 5.113 em Santa Maria de Jetibá, todas as situações de cadastro.
 
 Motivo da escolha: o principal tem mudança espalhada em muitos polígonos e muitos imóveis numa só cena de satélite; o segundo tem muita vegetação e serve para medir alarme falso e mostrar que o método vale em outro bioma. Para usar outra área, basta um novo arquivo em `config\<area>.yaml` (lido por `src\inovacar\configuracao.py`), sem mudar o código.
 
@@ -28,9 +30,11 @@ Fonte da lista: `docs\decisoes.md`, seção "Dados". O registro detalhado de cad
 | Dado | Fonte | Uso | Licença ou termos |
 |---|---|---|---|
 | Imagens Sentinel-2 L2A (reflectância de superfície, 10 m) | Earth Search (catálogo STAC, `https://earth-search.aws.element84.com/v1`, coleção `sentinel-2-l2a`) | Mosaicos das duas épocas | [[CONFERIR: termos do Sentinel-2/Copernicus e do Earth Search, ver docs\dados.md]] |
-| Base de vegetação nativa | MapBiomas, coleção mais recente, último ano publicado | Define onde havia vegetação nativa | [[CONFERIR: licença MapBiomas, ver docs\dados.md]] |
+| Base de vegetação nativa (principal) | MapBiomas Brasil Coleção 10, ano 2024, 30 m, lida de um **espelho público não oficial** no Source Cooperative (mantido pelo WRI, `docs\dados.md` seção 4a). Não conseguimos acesso oficial sem login: o armazenamento público do MapBiomas respondeu 403, e a Coleção 11 oficial (até 2025) exige login na plataforma | Define onde havia vegetação nativa | o espelho declara CC BY-SA 4.0 (o catálogo do Earth Engine lista CC BY 4.0 para o oficial); usamos a mais restritiva. Não foi comparado byte a byte com o arquivo oficial |
+| Base de vegetação (teste de sensibilidade) | ESA WorldCover 2021, 10 m (`config\*_worldcover.yaml`) | Rodar o mesmo método com outra base, para ver quanto o resultado depende dela | CC BY 4.0 |
+| Desmatamento já mapeado | PRODES 2020 a 2024 (INPE, WFS) | Tirar da base o que já foi desmatado e que o MapBiomas 2024 ainda possa chamar de vegetação (decidido em 19/12; [[CONFERIR: implementado no código]]) | CC BY-SA 4.0 (`docs\dados.md`) |
 | Imóveis do CAR | WFS público do Sicar (`geoserver.car.gov.br`) | Só geometria, código do imóvel, área e situação | [[CONFERIR: termos do Sicar, ver docs\dados.md]] |
-| Referência de acurácia | PRODES (INPE, WFS) | Medir acerto | [[CONFERIR: termos do INPE, ver docs\dados.md]] |
+| Referência de acurácia | PRODES 2025 (INPE, WFS); PRODES 2026, preliminar, para o teste temporal, se for feito (seção 10) | Medir a concordância | CC BY-SA 4.0 (`docs\dados.md`) |
 | Conferência auxiliar | DETER (INPE) e MapBiomas Alerta | Só conferência visual, não entram na nota | idem |
 | Limite municipal | API de malhas do IBGE | Recorte da área | [[CONFERIR: termos do IBGE, ver docs\dados.md]] |
 
@@ -42,8 +46,9 @@ O WFS (Web Feature Service) é um serviço que entrega geometrias vetoriais por 
 
 Fonte: `docs\decisoes.md`, seção "Épocas"; leitura em `src\inovacar\configuracao.py` (classe `Epoca`: um período base e um período final).
 
-- **Validação:** junho a agosto de 2024 (base) contra junho a agosto de 2025 (final). Corresponde aproximadamente ao ano PRODES 2025 (agosto/2024 a julho/2025). A correspondência é aproximada: o PRODES usa agosto a julho e as imagens vão até agosto de 2025.
-- **Produto atual:** junho a agosto de 2025 contra junho a agosto de 2026.
+- **Produto atual:** junho a agosto de 2025 contra junho a agosto de 2026. É o que vai para o mapa e para a fila de imóveis, porque o Briefing pede mapas atuais.
+- **Validação:** junho a agosto de 2024 (base) contra junho a agosto de 2025 (final). Serve para calibrar os limiares e medir a concordância com o PRODES 2025 (agosto/2024 a julho/2025). A correspondência é aproximada: todos os polígonos do PRODES 2025 em Lagoa do Mato trazem a mesma data de referência (2025-08-28), não a data do evento, então um corte feito entre junho e agosto de 2024 pode já estar no mosaico base, e um feito depois do mosaico final escapa (`docs\dados.md`). [[NUMERO: parte do PRODES 2025 com data fora da janela, se medida]]
+- Os limiares calibrados na validação são aplicados, sem recalibrar, à época atual e ao ES (`docs\decisoes.md`). [[CONFERIR: em 19/12 o código grava `limiares.json` só na pasta da validação e `executar` recalibra no ES; precisa de opção para passar os limiares de Lagoa do Mato]]
 
 As duas épocas são sempre da mesma estação do ano. Motivo: no Cerrado a vegetação seca naturalmente na estiagem, e comparar seca com chuva faria a seca parecer desmatamento. Junho a agosto é estação seca nas duas áreas? [[CONFERIR: regime de chuvas de Santa Maria de Jetibá (ES); a escolha vale para o Cerrado maranhense, a conferir para o ES]].
 
@@ -75,7 +80,7 @@ Implementado em `detectar_perda`, `src\inovacar\deteccao.py`.
 
 Um pixel é marcado como perda de vegetação nativa quando as três condições valem ao mesmo tempo:
 
-1. Está em classe de vegetação nativa na base de referência (MapBiomas), segundo a lista `classes_nativas` da configuração: floresta, savana, campo e outras formações naturais não florestais (`mascara_vegetacao`). O raster de classes (30 m) é levado à grade de 10 m por vizinho mais próximo (`classes_na_grade`).
+1. Está em classe de vegetação nativa na base de referência (MapBiomas 2024), segundo a lista `mapbiomas.classes_nativas` da configuração: 3 formação florestal, 4 formação savânica, 5 mangue, 6 floresta alagável, 11 campo alagado, 12 formação campestre, 49 restinga arbórea e 50 restinga herbácea (`mascara_vegetacao`). Campo nativo (12) entra; pastagem (15), silvicultura (9) e mosaico de usos (21) ficam fora. O raster de classes (30 m) é levado à grade de 10 m por vizinho mais próximo (`classes_na_grade`). Da vegetação da base tira-se o que o PRODES 2020 a 2024 já marcou como desmatado (decidido; [[CONFERIR: implementado no código]]). No teste de sensibilidade com o WorldCover, as classes são 10, 20, 90 e 95, sem o campo (30), que ali mistura pasto.
 2. O NDVI caiu mais que um limiar entre as duas épocas (NDVI base menos NDVI final).
 3. O NDVI final está abaixo de outro limiar (a vegetação não se recuperou nem é densa).
 
@@ -91,7 +96,7 @@ Implementado em `limpar_ruido` e `vetorizar`, `src\inovacar\deteccao.py`.
 - Rotulagem das manchas conectadas (incluindo diagonais) e descarte das menores que 1 ha (`AREA_MIN_HA`), isto é, 100 pixels de 10 m.
 - Ao vetorizar, polígonos abaixo de 1 ha são descartados de novo, com área calculada em CRS métrico.
 
-Motivo do 1 ha: a base de vegetação tem pixel de 30 m e as imagens, 10 m. A diferença de resolução cria faixas de borda que seriam lidas como perda. Perdas menores que 1 ha ficam fora do radar. Isso é uma escolha de projeto: [[NUMERO: hectares de perda abaixo de 1 ha que ficaram de fora, se medido]].
+Motivo do 1 ha: a base de vegetação (MapBiomas) tem pixel de 30 m e as imagens, 10 m. Cada pixel de 30 m vira 9 de 10 m, e na borda de uma mancha parte desses 9 cai fora da vegetação real; essa faixa de borda seria lida como perda. 1 ha (100 pixels de 10 m, cerca de 11 pixels de 30 m) também fica perto da área mínima que o PRODES consegue mapear (cerca de 1 ha, `docs\dados.md`). Perdas menores que 1 ha ficam fora do radar. Isso é uma escolha de projeto: [[NUMERO: hectares de perda abaixo de 1 ha que ficaram de fora, se medido]].
 
 ## 9. Cruzamento com o CAR e priorização
 
@@ -111,26 +116,30 @@ Perda fora de qualquer imóvel cadastrado também é reportada: pode indicar ár
 
 Implementado em `src\inovacar\acuracia.py`.
 
-**Divisão em xadrez.** A área é dividida em blocos quadrados de 5 km de lado, alternados como um tabuleiro: os "brancos" servem para escolher os limiares (calibração) e os "pretos" para medir o acerto (teste) (`mascara_xadrez`). O objetivo é não medir o acerto com os mesmos dados usados para ajustar o método, o que inflaria o resultado. Blocos vizinhos são parecidos, então a separação não é perfeita; blocos de 5 km reduzem essa vizinhança [[CONFERIR: se o tamanho de bloco foi alterado no código final]].
+**Divisão em xadrez.** A área é dividida em blocos quadrados de 5 km de lado, alternados como um tabuleiro: os "brancos" servem para escolher os limiares (calibração) e os "pretos" para medir a concordância (teste) (`mascara_xadrez`). O que a divisão garante: a concordância é medida em pixels que não foram usados para escolher os limiares. O que ela não garante: independência total. Blocos vizinhos são parecidos, e um polígono do PRODES pode cruzar a fronteira entre blocos, com uma parte na calibração e outra no teste. Com só dois parâmetros e 30 combinações, o risco de sobreajuste é baixo, mas não zero. Também não é uma fonte independente: o PRODES escolhe os limiares e mede o resultado; a separação é só espacial. [[CONFERIR: se o tamanho de bloco foi alterado no código final]]
 
 **Calibração.** Testa-se uma grade de limiares (queda de NDVI: 0,15 a 0,40; NDVI final: 0,40 a 0,65) e escolhe-se a combinação de maior F1 só na metade de calibração (`escolher_limiares`). F1 é a média harmônica entre precisão e revocação.
 
-**Referência.** PRODES do ano correspondente (`prodes_ano` na configuração), rasterizado na grade de 10 m (`rasterizar_referencia`).
+**Referência.** PRODES do ano correspondente (`prodes_ano` na configuração), rasterizado na grade de 10 m (`rasterizar_referencia`). A medição vale só dentro do limite do município e onde há dado nas duas épocas, para a previsão e a referência cobrirem a mesma área (`docs\decisoes.md`; [[CONFERIR: em 19/12 o código media no retângulo inteiro, o que baixa a revocação; correção pedida ao desenvolvedor]]).
 
 **Métricas por área** (`metricas`), em pixels de 10 m:
 - **Precisão:** da área que o radar marcou, quanto o PRODES também marca. Baixa precisão significa muito alarme falso.
 - **Revocação:** da área que o PRODES marca, quanto o radar encontrou. Baixa revocação significa muita perda não detectada.
 - **F1:** resumo das duas.
 
-Valores a preencher, sempre os da metade de teste: [[NUMERO: precisão no teste]], [[NUMERO: revocação no teste]], [[NUMERO: F1 no teste]], [[NUMERO: ha previsto, ha de referência e ha de acerto]]. Os valores da metade de calibração também são reportados, para mostrar a diferença entre eles e os de teste.
+Valores a preencher, sempre os da metade de teste: [[NUMERO: precisão no teste]], [[NUMERO: revocação no teste]], [[NUMERO: F1 no teste]], [[NUMERO: ha previsto, ha de referência e ha em comum]]. Os valores da metade de calibração também são reportados, para mostrar a diferença entre eles e os de teste.
 
-**Amostra de pontos conferidos por imagem.** Além da medida por área, um conjunto de pontos é conferido visualmente em imagem de satélite, para estimar a acurácia do radar também onde o PRODES não cobre. Este procedimento ainda não está implementado no código. [[NUMERO: tamanho da amostra]] [[NUMERO: acerto nos pontos, com intervalo de confiança]] [[CONFERIR: protocolo de amostragem e quem confere]]
+**Recortes do resultado.** Em Lagoa do Mato, os dois maiores polígonos do PRODES 2025 somam 42% da área de referência (`docs\dados.md`), e a métrica por área pode depender quase só deles. Por isso também se reportam: o resultado sem esses dois polígonos; o resultado por classe de tamanho de polígono; a revocação só dentro da máscara de vegetação da base, para separar "o detector não viu" de "a base não cobria". [[NUMERO: métricas sem os dois maiores polígonos]] [[NUMERO: métricas por classe de tamanho]] [[NUMERO: revocação dentro da máscara]]
 
-**Generalização.** O método é aplicado em Santa Maria de Jetibá com os limiares escolhidos em Lagoa do Mato, sem recalibrar, e o resultado é reportado separado. [[NUMERO: acurácia no ES]] [[CONFERIR: se o PRODES cobre o ES; ver limitação abaixo]]
+**Teste temporal (se houver tempo).** Aplicar os limiares calibrados em 2024 x 2025 ao par 2025 x 2026 e comparar com o PRODES 2026, que em 19/12 é preliminar (`docs\dados.md`). Seria validação independente no tempo; se for feito, o número vem com a palavra "preliminar".
+
+**Amostra de pontos conferidos por imagem.** Não implementada no protótipo e fora do cronograma até o envio. Por isso a única medida declarada é a concordância com o PRODES. A amostra de pontos, que mediria a acurácia sem depender do PRODES, é proposta para a Fase 2 (`docs\custo.md`, uso do prêmio).
+
+**Generalização.** O método é aplicado em Santa Maria de Jetibá com os limiares escolhidos em Lagoa do Mato, sem recalibrar, e o resultado é reportado separado. O ES tem só 42 ha de PRODES 2025 em 24 polígonos, o que não sustenta um F1; o teste ali mede alarme falso, não acurácia. [[NUMERO: área marcada no ES e parte fora do PRODES]]
 
 ## 11. O que a acurácia significa e não significa
 
-O número reportado é a concordância com o PRODES, não a "verdade". Em particular:
+O número reportado é a concordância com o PRODES/INPE, não a "verdade". Nos textos e vídeos ele é dito assim ("coincidiam com o mapa do INPE", "concordância de X% com o INPE"), nunca como "acerto", "eram desmatamento" ou "desmatamento real". Cada área marcada é um indício de perda, não perda comprovada. Em particular:
 
 - O PRODES mapeia corte raso em vegetação primária e tem área mínima própria. Perdas menores, degradação e vegetação secundária ficam fora da referência e contam como falso positivo, mesmo quando o radar acertou (aviso gravado no relatório, `acuracia.py`). A precisão medida tende, então, a ser menor que a real.
 - Do mesmo modo, a revocação mede quanto do PRODES o radar achou, não quanto da perda real.
@@ -139,20 +148,22 @@ O número reportado é a concordância com o PRODES, não a "verdade". Em partic
 
 ## 12. Limitações
 
-1. **30 m contra 10 m.** A base de vegetação (30 m) e as imagens (10 m) têm resoluções diferentes; bordas de manchas podem gerar falsos positivos ou negativos. A área mínima de 1 ha mitiga, não elimina.
-2. **Defasagem da base.** A base de vegetação é do último ano publicado e pode já estar atrás da época base; perdas entre os dois momentos podem aparecer ou não. [[CONFERIR: ano exato da coleção MapBiomas usada]]
-3. **Cerrado na seca.** Em savanas e campos, a vegetação perde folhas na estiagem e o NDVI cai naturalmente. Mesmo comparando a mesma estação, seca excepcional, fogo natural ou manejo de pasto podem ser lidos como perda. Há risco de falso positivo em fisionomias abertas.
-4. **Perda não é desmatamento ilegal.** O radar detecta remoção ou queda de vegetação. Não distingue desmatamento autorizado (com autorização de supressão), manejo permitido, queimada, corte de pastagem natural ou supressão irregular. Essa distinção exige cruzar com autorizações, que este protótipo não faz. [[CONFERIR: se há base pública de autorizações de supressão utilizável]]
-5. **Nuvens persistentes.** Onde nenhuma cena é válida no período, o pixel fica sem dado e a perda ali não é vista. [[NUMERO: % da área sem dado]]
-6. **Imóveis do CAR são declaratórios.** Limites podem estar errados, sobrepostos ou incompletos. A atribuição da perda a um imóvel herda esses erros.
-7. **Um par de épocas.** Detecta mudança entre duas imagens-síntese, não a data da perda.
-8. **Limiares ajustados em uma área.** Podem não servir em outro bioma sem recalibração.
-9. **Dependência de serviços externos** (Earth Search, Sicar, INPE, IBGE), que podem mudar ou ficar fora do ar. O código separa a rede do cálculo para permitir testes offline.
+1. **30 m contra 10 m.** A base de vegetação (MapBiomas, 30 m) e as imagens (10 m) têm resoluções diferentes; bordas de manchas podem gerar falsos positivos ou negativos. A área mínima de 1 ha mitiga, não elimina.
+2. **Base de 2024, de espelho não oficial.** A base é a Coleção 10 do MapBiomas, ano 2024, lida de um espelho de terceiros, sem garantia de ser idêntica ao arquivo oficial. No produto atual (2025 x 2026), uma perda ocorrida entre o mapa de 2024 e o mosaico de junho a agosto de 2025 não aparece como queda de NDVI (a área já está aberta nas duas épocas), e a base continua errada ali sem alerta; o PRODES 2020 a 2024 limpa o atraso anterior, não esse. A rodada de validação (2024 x 2025) cobre esse intervalo, e as duas saídas juntas dão o quadro completo. A Coleção 11 oficial (até 2025) exige login e não foi usada.
+3. **Dependência da base.** O resultado muda com a base escolhida: com o WorldCover 2021, 80,5% do retângulo de Lagoa do Mato é vegetação nativa; com o MapBiomas 2024, 78,1%; no ES, 67,8% contra 42,8% (`docs\dados.md`). O teste de sensibilidade mostra quanto. [[NUMERO: diferença de área marcada entre as duas bases]]
+4. **Silvicultura e café.** O MapBiomas separa silvicultura (9) e mosaico de usos (21), que ficam fora da máscara; o WorldCover não separa, e no teste de sensibilidade colheita de eucalipto e café sombreado podem aparecer como indício de perda, sobretudo no ES.
+5. **Cerrado na seca.** Em savanas e campos, a vegetação perde folhas na estiagem e o NDVI cai naturalmente. Mesmo comparando a mesma estação, seca excepcional, fogo natural ou manejo de pasto podem ser lidos como perda. Há risco de falso positivo em fisionomias abertas.
+6. **Perda não é desmatamento ilegal.** O radar detecta remoção ou queda de vegetação. Não distingue desmatamento autorizado (com autorização de supressão), manejo permitido, queimada, corte de pastagem natural ou supressão irregular. Essa distinção exige cruzar com autorizações, que este protótipo não faz. [[CONFERIR: se há base pública de autorizações de supressão utilizável]]
+7. **Nuvens persistentes.** Onde nenhuma cena é válida no período, o pixel fica sem dado e a perda ali não é vista. [[NUMERO: % da área sem dado]]
+8. **Imóveis do CAR são declaratórios.** Limites podem estar errados, sobrepostos ou incompletos. A atribuição da perda a um imóvel herda esses erros.
+9. **Um par de épocas.** Detecta mudança entre duas imagens-síntese, não a data da perda.
+10. **Limiares ajustados em uma área.** Podem não servir em outro bioma sem recalibração.
+11. **Dependência de serviços externos** (Earth Search, Sicar, INPE, IBGE), que podem mudar ou ficar fora do ar. O código separa a rede do cálculo para permitir testes offline.
 
 ## 13. Cuidados éticos
 
-- Só dados abertos e gratuitos, sem conta pessoal nem aceite de termos em nome de terceiros.
-- Sem nome, CPF ou telefone de proprietários. Os resultados identificam imóveis só pelo código do CAR.
+- Só dados abertos e gratuitos, sem conta pessoal nem aceite de termos em nome de terceiros. O MapBiomas foi lido de espelho público sem login; se um dia for usada a Coleção 11 baixada com conta pessoal, isso será dito junto com a licença.
+- Sem nome, CPF ou telefone de proprietários. Os resultados de trabalho identificam imóveis só pelo código do CAR, porque é a chave que a analista usa. **Material público (mapa de demonstração, vídeos, capturas) não mostra o código do imóvel**: os imóveis aparecem como "Imóvel 01, 02..." ou não aparecem.
 - A lista é de **priorização para análise**, não de acusação. Um imóvel na lista não é infrator até apuração pelo órgão competente. Saídas e mapas devem trazer esse aviso.
 - Falsos positivos têm custo para quem for fiscalizado sem motivo; por isso a acurácia é declarada com os números como vierem, inclusive os ruins, e a precisão é exibida junto com a lista.
 - Código aberto sob Apache 2.0 e metodologia pública, para que o método possa ser auditado.
@@ -163,6 +174,6 @@ Etapas e arquivos: mosaico (`mosaico.py`), detecção (`deteccao.py`), cruzament
 
 ## Lista de marcadores pendentes
 
-Números: cenas por época; pixels sem dado e cenas válidas por pixel; limiares escolhidos; perda abaixo de 1 ha descartada; resultados do cruzamento (polígonos, ha, imóveis, prioridades); precisão, revocação, F1 e hectares no teste; tamanho e acerto da amostra de pontos; acurácia no ES; % da área sem dado.
+Números: cenas por época; pixels sem dado e cenas válidas por pixel; limiares escolhidos; perda abaixo de 1 ha descartada; resultados do cruzamento (polígonos, ha, imóveis, prioridades); precisão, revocação, F1 e hectares no teste; métricas sem os dois maiores polígonos, por classe de tamanho e dentro da máscara; parte do PRODES 2025 fora da janela; área marcada e alarme falso no ES; diferença entre as bases MapBiomas e WorldCover; % da área sem dado.
 
-A conferir: código IBGE de Santa Maria de Jetibá; licenças e termos de cada fonte (via `docs\dados.md`); estação seca no ES; NBR na regra final; cortes de prioridade; tamanho do bloco do xadrez; protocolo da amostra de pontos; ano da coleção MapBiomas; cobertura do PRODES no ES; base de autorizações de supressão.
+A conferir: termos do Sentinel-2, do IBGE e do Sicar (via `docs\dados.md`); estação seca no ES; NBR na regra final; cortes de prioridade; tamanho do bloco do xadrez; base de autorizações de supressão; no código: limpeza da base pelo PRODES 2020 a 2024, medição só dentro do limite do município, limiares da validação aplicados à época atual e ao ES.

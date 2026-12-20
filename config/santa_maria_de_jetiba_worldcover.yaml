@@ -21,8 +21,8 @@ epocas:
   validacao:
     antes: ["2024-06-01", "2024-08-31"]
     depois: ["2025-06-01", "2025-08-31"]
-  atual:
-    antes: ["2025-06-01", "2025-08-31"]
+  atual:  # desde o ano da base (MapBiomas 2024) ate hoje: cobre toda a defasagem
+    antes: ["2024-06-01", "2024-08-31"]
     depois: ["2026-06-01", "2026-08-31"]
 
 prodes:
