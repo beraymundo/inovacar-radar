@@ -4,20 +4,26 @@ Revisao do testador em 2026-12-19, so com dados sinteticos. Cada defeito tem um 
 
 ## Resumo
 
-| Id | Gravidade | Onde | Efeito |
-|---|---|---|---|
-| BUG-06 | MEDIA | deteccao.py:71 x :108 | perda ligada so na diagonal some na vetorizacao |
-| BUG-03 (CORRIGIDO 2026-12-19) | MEDIA | cruzamento.py:45 e :68 | imovel sem geometria derruba o cruzamento |
-| BUG-04 (CORRIGIDO 2026-12-19) | MEDIA | cruzamento.py:45 e :68 | imovel com espinho vira GeometryCollection e derruba o cruzamento |
-| BUG-02 | MEDIA | mosaico.py:149-150 | cenas de uma tile nublada podem ser cortadas por completo |
-| BUG-10 | MEDIA | acuracia.py:36 | sem coluna de ano, "ano de referencia" vira todos os anos |
-| BUG-09 | MEDIA | acuracia.py:93 | sem sinal na calibracao escolhe o canto da grade em silencio |
-| BUG-12 | MEDIA | acuracia.py:174 | acuracia ignora queda_nbr, `detectar` aplica |
-| BUG-11 | BAIXA | acuracia.py:35 e :104 | ano nulo no PRODES derruba a acuracia |
-| BUG-01 | BAIXA | mosaico.py:97-99 | reflectancia > 3,2767 da a volta no int16 |
-| BUG-07 | BAIXA | deteccao.py:112 | `vetorizar` com CRS em graus devolve vazio sem erro |
-| BUG-08 | BAIXA | deteccao.py:139-140 | CRS do mosaico final nao e conferido |
-| BUG-05 (CORRIGIDO 2026-12-19) | BAIXA | cruzamento.py:23 | prioridade "alta" por fragmento minusculo em imovel pequeno |
+Conferido em 2026-12-20 contra `git log`, e `pytest -q` (164 passed, 1 deselected; nenhum `xfail` restante em `tests\`). Defeitos em aberto: nenhum. Os numeros de linha abaixo valem para 47dff2c.
+
+| Id | Gravidade | Onde | Efeito | Estado | Commit |
+|---|---|---|---|---|---|
+| BUG-01 | BAIXA | mosaico.py:97-99 | reflectancia > 3,2767 da a volta no int16 | corrigido | d335fe9 |
+| BUG-02 | MEDIA | mosaico.py:149-150 | cenas de uma tile nublada cortadas por completo | corrigido | d335fe9 |
+| BUG-03 | MEDIA | cruzamento.py:45 e :68 | imovel sem geometria derruba o cruzamento | corrigido | 911a2d8 |
+| BUG-04 | MEDIA | cruzamento.py:45 e :68 | imovel com espinho vira GeometryCollection | corrigido | 911a2d8 |
+| BUG-05 | BAIXA | cruzamento.py:23 | prioridade alta por fragmento minusculo | corrigido (piso em hectares) | 911a2d8 |
+| BUG-06 | MEDIA | deteccao.py:71 x :108 | perda ligada so na diagonal some na vetorizacao | corrigido | d335fe9 |
+| BUG-07 | BAIXA | deteccao.py:112 | `vetorizar` com CRS em graus devolve vazio | corrigido | d335fe9 |
+| BUG-08 | BAIXA | deteccao.py:139-140 | CRS do mosaico final nao conferido | corrigido | d335fe9 |
+| BUG-09 | MEDIA | acuracia.py:93 | calibracao sem sinal escolhe o canto da grade | corrigido (erro) | d335fe9 |
+| BUG-10 | MEDIA | acuracia.py:36 | sem coluna de ano, referencia vira todos os anos | corrigido (erro) | d335fe9 |
+| BUG-11 | BAIXA | acuracia.py:35 e :104 | ano nulo no PRODES derruba a acuracia | corrigido | d335fe9 |
+| BUG-12 | MEDIA | acuracia.py:174 | acuracia ignora queda_nbr e area minima | corrigido | d335fe9 |
+| E2-01 | BAIXA | relatorio/mapa `--anonimizar` | sobrescrevia relatorio.html e mapa.html | corrigido (relatorio_anonimo.html, mapa_anonimo.html) | 144ebe0 |
+| E2-02 | observacao | rodada atual x validacao | atual detecta menos (3.510 contra 5.964 ha) | explicado, nao e defeito; decisao: uniao das epocas | 5bd8968, f662c2a |
+| E2-03 | observacao | mosaico de 2025 | escuro em todas as classes | explicado: sinal real (ano seco); opcao `--ajuste-controle` e aviso de ano atipico | b352065, ed33bfa |
+| T3-1 a T3-7 | ALTA a BAIXA | README, cli.py, relatorio.py | falhas da reproducao em clone limpo (download no README, erro claro sem dados, janela pequena, caminho local, anonimizacao, contagem de imoveis) | corrigidos | ebbe09a |
 
 ## ALTA
 
