@@ -107,3 +107,20 @@ Tarefa A1 de `docs\backlog.md`, 20/12/2026. Arquivos em `saidas\escala\` (`log_*
 - Quatro quartos em sequência (cada um um processo, cerca de 0,6 GB de matriz, RAM livre estável perto de 2,3 GB) estavam rodando bem, mas interrompi aos 155 s do primeiro quarto por mudança de plano; nenhum quarto terminou. Não há `tempo_s`, cenas nem % sem dado de quadrícula.
 - `montar_mosaico` guarda a matriz inteira da área em memória (5 bandas x 4 bytes x pixels) e `gravar_cog` copia parte dela; por isso a RAM cresce com a área, e uma quadrícula pede cerca de 3 a 4 GB só do processo, além do sistema. Em blocos de 512 x 512, como diz a seção 1, vale para a leitura, não para a matriz de saída. Isso é limite de implementação (Fase 2: gravar por faixas), não do método.
 - Comparação com `docs\numeros.md` seção 6 (média de 1,06 h por 1.000 km² por mosaico, medida em rodadas em paralelo): ainda **não comparável**, sem tempo medido. Só como conta minha, a 1,06 h por 1.000 km² uma quadrícula de 12.056 km² levaria cerca de 12,8 h, e esse número é teto estimado, não medição. A seção 6 não foi alterada (é a tarefa A2).
+
+## 9. Mosaico por blocos com gravação incremental (20/12/2026)
+
+Resposta ao limite da seção 8. `montar_mosaico` não guarda mais a matriz da área: cada bloco (padrão 512 x 512 px, opção `--bloco-px`) é lido, mascarado pelo SCL, reduzido a mediana e percentil e gravado direto num GeoTIFF temporário em disco (`GravadorCOG`); no fim, o temporário vira COG (a conversão lê do disco, em blocos). A contagem de cenas válidas passa a ser um histograma acumulado (`ContagemCenas`), não um raster de uint16.
+
+- **Memória:** cerca de cenas x 3 bandas x bloco² x 4 bytes (mais cópias do cálculo), constante em relação à área. Com 18 cenas e blocos de 512 foram cerca de 600 MB de pico. Bloco maior gasta mais RAM (2048 px com 40 cenas pediria mais de 2 GB só para as bandas); por isso o padrão ficou em 512 e não em 2048. Para máquina com mais RAM, `--bloco-px 1024` reduz o número de leituras.
+- **Resultado:** idêntico bit a bit ao anterior (mesma quantização `quantizar`, mesmas medianas). Conferido em Lagoa do Mato, época de validação (base, 2024-06-01 a 08-31, 18 cenas), janelas de 5 km (501 x 501 px) e de 20 km (2.001 x 2.001 px): zero pixels diferentes, mesma grade, mesmas estatísticas do JSON (18 cenas, 0,0% sem dado, mediana de 18 cenas válidas). Teste offline com cenas sintéticas compara blocos de 32, 50 e 4.096 px com o cálculo da área inteira.
+- **Pico de RAM do processo (RSS, amostrado a cada 0,5 s com `scripts\medir_ram_mosaico.py`, mosaico único, notebook de 10 GB):**
+
+| Janela | Antes | Depois | Tempo (antes / depois) |
+|---|---|---|---|
+| 5 km | 603 MB | 608 MB | 60 s / 62 s |
+| 20 km | 790 MB | 696 MB | 1.447 s / 1.286 s |
+
+- **Leitura honesta:** nessas janelas a matriz de saída era pequena (cerca de 80 MB aos 20 km), então o ganho medido é pequeno (cerca de 94 MB aos 20 km); o pico é dominado pelo bloco e pelo cache do GDAL. O ganho de verdade está na escala: o que crescia com a área (cerca de 2,4 GB e mais a cópia na gravação, numa quadrícula de 12 mil km²) agora é constante. **A quadrícula inteira não foi rodada** (instrução do trabalho); a premissa de pico constante está sustentada pelo código e pelas duas janelas (área 16 vezes maior, pico não cresceu), e a confirmação numa quadrícula fica para a máquina mais forte. O tempo é praticamente o mesmo (a diferença entre as rodadas é ruído de rede).
+- **Pendente:** `montar_rgb` (cor natural, 20 m) ainda guarda a área inteira (3 bandas); cabe a mesma troca se a área RGB crescer.
+

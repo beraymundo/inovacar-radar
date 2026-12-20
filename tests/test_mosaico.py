@@ -67,3 +67,118 @@ def test_cog_ida_e_volta(tmp_path):
     assert np.allclose(lido[:, 1:, 1:], dados[:, 1:, 1:], atol=1e-4)
     with rasterio.open(destino) as src:
         assert src.profile["driver"] == "GTiff" and src.profile["tiled"]
+
+
+# ---------------------------------------------------------------- mosaico por blocos (offline)
+
+
+class _CenaFalsa:
+    """Cena sintetica: valores determinados pela posicao global (igual em qualquer bloco)."""
+
+    def __init__(self, item, crs, transform, largura, altura, bandas=("red", "nir", "swir22")):
+        self.id = item
+        self.k = int(item.split("_")[1])
+        self.h, self.w = altura, largura
+
+    def _campos(self):
+        rng = np.random.default_rng(100 + self.k)
+        refl = rng.uniform(0.0, 0.6, (3, self.h, self.w)).astype(np.float32)
+        refl[:, rng.random((self.h, self.w)) < 0.03] = np.nan  # DN 0
+        scl = rng.choice([4, 5, 6, 8, 9, 3], (self.h, self.w), p=[0.4, 0.2, 0.1, 0.1, 0.1, 0.1])
+        return refl, scl.astype(np.uint8)
+
+    def ler(self, janela):
+        r0, r1, c0, c1 = janela
+        refl, scl = self._campos()
+        return refl[:, r0:r1, c0:c1], scl[r0:r1, c0:c1]
+
+    def fechar(self):
+        pass
+
+
+def _montar_falso(monkeypatch, destino, bloco, n_cenas=5):
+    from inovacar import mosaico as ms
+
+    monkeypatch.setattr(ms, "buscar_cenas", lambda *a, **k: [f"S2_{i}" for i in range(n_cenas)])
+    monkeypatch.setattr(ms, "_Cena", _CenaFalsa)
+    # 130 x 90 px de 10 m: nenhum tamanho de bloco testado divide a grade
+    limites = (500000.0, 8999100.0, 500900.0, 9000400.0)
+    return ms.montar_mosaico(
+        limites, "EPSG:31983", "2024-06-01", "2024-08-31", destino, 10.0, tamanho_bloco=bloco
+    )
+
+
+def _referencia_antiga(n_cenas, h, w):
+    """Calculo da versao anterior: area inteira de uma vez, quantizacao e gravacao em COG."""
+    cenas = [_CenaFalsa(f"S2_{i}", None, None, w, h) for i in range(n_cenas)]
+    partes = [c.ler((0, h, 0, w)) for c in cenas]
+    b = np.stack([p[0] for p in partes])
+    s = np.stack([p[1] for p in partes])
+    m, n = mediana_mascarada(b, s)
+    from inovacar.mosaico import percentil_indices
+
+    return np.concatenate([m, percentil_indices(b, s)]), n
+
+
+def test_mosaico_por_blocos_identico_ao_calculo_inteiro(tmp_path, monkeypatch):
+    from inovacar.mosaico import quantizar
+
+    h, w = 130, 90
+    esperado, n = _referencia_antiga(5, h, w)
+    esperado = quantizar(esperado)
+    for bloco in (32, 50, 4096):  # varios blocos, bloco que nao divide a grade, bloco unico
+        destino = tmp_path / f"m{bloco}.tif"
+        rel = _montar_falso(monkeypatch, destino, bloco)
+        assert rel["grade"]["altura"] == h and rel["grade"]["largura"] == w
+        with rasterio.open(destino) as src:
+            assert src.count == 5 and src.dtypes[0] == "int16" and src.nodata == -32768
+            assert src.profile["tiled"]
+            assert src.descriptions[0] == "red" and src.descriptions[4] == "nbr_p"
+            assert np.array_equal(src.read(), esperado)  # identico bit a bit
+        assert rel["pct_pixels_sem_dado"] == round(float(np.mean(n == 0) * 100), 3)
+        assert rel["mediana_cenas_validas_por_pixel"] == float(np.median(n[n > 0]))
+        assert not (tmp_path / f"m{bloco}.tmp.tif").exists()
+
+
+def test_gravador_cog_igual_a_gravar_cog(tmp_path):
+    from inovacar.mosaico import GravadorCOG
+
+    t = rasterio.transform.from_origin(500000, 9000000, 10, 10)
+    dados = np.random.default_rng(1).uniform(-0.2, 3.9, (3, 70, 50)).astype(np.float32)
+    dados[:, 3, 3] = np.nan
+    gravar_cog(tmp_path / "a.tif", dados, t, "EPSG:31983")
+    with GravadorCOG(tmp_path / "b.tif", 3, 70, 50, t, "EPSG:31983") as g:
+        for r0 in range(0, 70, 25):
+            g.escrever((r0, min(r0 + 25, 70), 0, 50), dados[:, r0 : r0 + 25])
+    with rasterio.open(tmp_path / "a.tif") as a, rasterio.open(tmp_path / "b.tif") as b:
+        assert np.array_equal(a.read(), b.read())
+        assert (a.read(1)[3, 3]) == -32768 and (a.read() == 32767).sum() == 0
+
+
+def test_gravador_cog_com_erro_apaga_temporario(tmp_path):
+    from inovacar.mosaico import GravadorCOG
+
+    t = rasterio.transform.from_origin(0, 100, 10, 10)
+    try:
+        with GravadorCOG(tmp_path / "x.tif", 1, 10, 10, t, "EPSG:31983", ("red",)):
+            raise ValueError("falha simulada")
+    except ValueError:
+        pass
+    assert not (tmp_path / "x.tif").exists() and not (tmp_path / "x.tmp.tif").exists()
+
+
+def test_contagem_cenas_acumulada_igual_a_direta():
+    from inovacar.mosaico import ContagemCenas
+
+    rng = np.random.default_rng(3)
+    for n_cenas in (4, 5):  # numero par e impar de contagens positivas
+        c = rng.integers(0, n_cenas + 1, (17, 23)).astype(np.uint16)
+        c[0, 0] = 1
+        acc = ContagemCenas()
+        for r in range(0, 17, 5):
+            acc.somar(c[r : r + 5])
+        assert acc.pct_sem_dado == float(np.mean(c == 0) * 100)
+        assert acc.mediana_positiva == float(np.median(c[c > 0]))
+    vazio = ContagemCenas()
+    vazio.somar(np.zeros((2, 2), np.uint16))
+    assert vazio.mediana_positiva == 0.0 and vazio.pct_sem_dado == 100.0

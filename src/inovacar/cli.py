@@ -85,6 +85,7 @@ def cmd_mosaico(cfg: Configuracao, epoca: str, args) -> None:
         rel = ms.montar_mosaico(
             limites, f"EPSG:{cfg.epsg}", ini, fim, destino, cfg.resolucao,
             nuvem_max=args.nuvem_max, max_cenas=args.max_cenas,
+            tamanho_bloco=args.bloco_px,
         )  # fmt: skip
         print(f"  {rel['n_cenas_usadas']} cenas, {rel['pct_pixels_sem_dado']}% sem dado, "
               f"{rel['tempo_s']} s")  # fmt: skip
@@ -476,6 +477,10 @@ def _parser() -> argparse.ArgumentParser:
         s.add_argument("--janela-km", type=float, default=None, help="recorta NxN km no centro")
         s.add_argument("--nuvem-max", type=float, default=60.0)
         s.add_argument("--max-cenas", type=int, default=40)
+        s.add_argument(
+            "--bloco-px", type=int, default=512,
+            help="lado (px) do bloco do mosaico; a RAM cresce com cenas x bloco^2, nao com a area",
+        )
         s.add_argument("--queda-ndvi", type=float, default=0.25)
         s.add_argument("--ndvi-final", type=float, default=0.55)
         s.add_argument("--area-min-ha", type=float, default=1.0)

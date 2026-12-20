@@ -113,6 +113,69 @@ def reflectancia(dn: np.ndarray, escala: float = 0.0001, deslocamento: float = -
     return saida
 
 
+def quantizar(mediana: np.ndarray) -> np.ndarray:
+    """Reflectancia float -> int16 (x 10000); NaN e fora do intervalo do int16 viram sem dado."""
+    escalado = np.round(mediana * ESCALA_SAIDA)
+    # fora do intervalo do int16 vira sem dado (em vez de dar a volta e virar valor negativo)
+    ok = np.isfinite(escalado) & (np.abs(escalado) <= 32767)
+    return np.where(ok, escalado, NODATA_SAIDA).astype(np.int16)
+
+
+def _perfil_temporario(n_bandas: int, altura: int, largura: int, transform, crs) -> dict:
+    return dict(
+        driver="GTiff", dtype="int16", count=n_bandas, height=altura, width=largura,
+        crs=crs, transform=transform, nodata=NODATA_SAIDA,
+        tiled=True, blockxsize=256, blockysize=256, compress="deflate",
+    )  # fmt: skip
+
+
+def _converter_para_cog(temporario: Path, caminho: Path) -> None:
+    """Converte o GeoTIFF temporario em COG (le do disco, em blocos) e apaga o temporario."""
+    try:
+        rio_copy(temporario, caminho, driver="COG", compress="deflate")
+    finally:
+        temporario.unlink(missing_ok=True)
+
+
+class GravadorCOG:
+    """Grava o mosaico por janelas, sem guardar a area inteira em memoria.
+
+    Uso: `with GravadorCOG(...) as g: g.escrever((r0, r1, c0, c1), reflectancia)`. Ao sair do
+    bloco `with` (sem erro) o GeoTIFF temporario vira COG. O resultado e identico ao de
+    `gravar_cog` (mesma quantizacao, `quantizar`).
+    """
+
+    def __init__(self, caminho, n_bandas, altura, largura, transform, crs, descricoes=BANDAS):
+        self.caminho = Path(caminho)
+        self.caminho.parent.mkdir(parents=True, exist_ok=True)
+        self.temporario = self.caminho.with_suffix(".tmp.tif")
+        self._perfil = _perfil_temporario(n_bandas, altura, largura, transform, crs)
+        self._descricoes = descricoes
+        self._dst = None
+
+    def __enter__(self):
+        self._dst = rasterio.open(self.temporario, "w", **self._perfil)
+        for i, d in enumerate(self._descricoes, start=1):
+            self._dst.set_band_description(i, d)
+        self._dst.update_tags(ESCALA=str(ESCALA_SAIDA))
+        return self
+
+    def escrever(self, janela: tuple[int, int, int, int], mediana: np.ndarray) -> None:
+        """Grava (n_bandas, h, w) em reflectancia na janela (linha0, linha1, col0, col1)."""
+        r0, r1, c0, c1 = janela
+        win = rasterio.windows.Window(c0, r0, c1 - c0, r1 - r0)
+        self._dst.write(quantizar(mediana), window=win)
+
+    def __exit__(self, tipo, valor, tb):
+        self._dst.close()
+        self._dst = None
+        if tipo is None:
+            _converter_para_cog(self.temporario, self.caminho)
+        else:
+            self.temporario.unlink(missing_ok=True)
+        return False
+
+
 def gravar_cog(
     caminho: Path,
     mediana: np.ndarray,
@@ -121,27 +184,42 @@ def gravar_cog(
     descricoes: tuple[str, ...] = BANDAS,
 ) -> None:
     """Grava (n_bandas, h, w) em reflectancia como COG int16 (x 10000)."""
-    caminho = Path(caminho)
-    caminho.parent.mkdir(parents=True, exist_ok=True)
-    escalado = np.round(mediana * ESCALA_SAIDA)
-    # fora do intervalo do int16 vira sem dado (em vez de dar a volta e virar valor negativo)
-    ok = np.isfinite(escalado) & (np.abs(escalado) <= 32767)
-    inteiro = np.where(ok, escalado, NODATA_SAIDA).astype(np.int16)
-    temporario = caminho.with_suffix(".tmp.tif")
-    perfil = dict(
-        driver="GTiff", dtype="int16", count=inteiro.shape[0], height=inteiro.shape[1],
-        width=inteiro.shape[2], crs=crs, transform=transform, nodata=NODATA_SAIDA,
-        tiled=True, blockxsize=256, blockysize=256, compress="deflate",
-    )  # fmt: skip
-    with rasterio.open(temporario, "w", **perfil) as dst:
-        dst.write(inteiro)
-        for i, d in enumerate(descricoes, start=1):
-            dst.set_band_description(i, d)
-        dst.update_tags(ESCALA=str(ESCALA_SAIDA))
-    try:
-        rio_copy(temporario, caminho, driver="COG", compress="deflate")
-    finally:
-        temporario.unlink(missing_ok=True)
+    n, h, w = mediana.shape
+    with GravadorCOG(caminho, n, h, w, transform, crs, descricoes) as g:
+        g.escrever((0, h, 0, w), mediana)
+
+
+class ContagemCenas:
+    """Acumula, bloco a bloco, a contagem de cenas validas (sem guardar o raster inteiro)."""
+
+    def __init__(self):
+        self.total = 0
+        self.zeros = 0
+        self.hist: np.ndarray = np.zeros(1, np.int64)  # hist[k] = pixels com k cenas validas
+
+    def somar(self, contagem: np.ndarray) -> None:
+        h = np.bincount(contagem.ravel())
+        if h.size > self.hist.size:
+            self.hist = np.pad(self.hist, (0, h.size - self.hist.size))
+        self.hist[: h.size] += h
+        self.total += contagem.size
+        self.zeros = int(self.hist[0])
+
+    @property
+    def pct_sem_dado(self) -> float:
+        return float(self.zeros / self.total * 100) if self.total else 0.0
+
+    @property
+    def mediana_positiva(self) -> float:
+        """Mediana das contagens > 0 (igual a `np.median(contagem[contagem > 0])`)."""
+        h = self.hist[1:]
+        n = int(h.sum())
+        if n == 0:
+            return 0.0
+        acum = np.cumsum(h)
+        baixo = int(np.searchsorted(acum, (n - 1) // 2 + 1)) + 1
+        alto = int(np.searchsorted(acum, n // 2 + 1)) + 1
+        return float((baixo + alto) / 2)
 
 
 def ler_mosaico(caminho: Path) -> tuple[np.ndarray, Affine, object]:
@@ -261,8 +339,7 @@ def montar_mosaico(
         raise RuntimeError(f"Nenhuma cena Sentinel-2 em {inicio}/{fim} para a area.")
 
     cenas = [_Cena(i, crs, transform, largura, altura) for i in itens]
-    mediana = np.full((len(BANDAS) + len(BANDAS_EXTRAS), altura, largura), np.nan, np.float32)
-    contagem = np.zeros((altura, largura), dtype=np.uint16)
+    contagem = ContagemCenas()
     ambiente = rasterio.Env(
         GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
         CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
@@ -272,23 +349,29 @@ def montar_mosaico(
         VSI_CACHE_SIZE=str(50_000_000),
         GDAL_CACHEMAX=256,
     )
+    n_bandas = len(BANDAS) + len(BANDAS_EXTRAS)
     try:
-        with ambiente, ThreadPoolExecutor(max_workers=threads) as pool:
+        # cada bloco e lido, calculado e gravado em disco; a memoria nao depende da area
+        with (
+            ambiente,
+            ThreadPoolExecutor(max_workers=threads) as pool,
+            GravadorCOG(
+                saida_tif, n_bandas, altura, largura, transform, crs, BANDAS + BANDAS_EXTRAS
+            ) as gravador,
+        ):
             for janela in blocos(altura, largura, tamanho_bloco):
-                r0, r1, c0, c1 = janela
                 partes = list(pool.map(lambda c, j=janela: c.ler(j), cenas))
                 b = np.stack([p[0] for p in partes])
                 s = np.stack([p[1] for p in partes])
                 m, n = mediana_mascarada(b, s)
-                mediana[: len(BANDAS), r0:r1, c0:c1] = m
-                mediana[len(BANDAS) :, r0:r1, c0:c1] = percentil_indices(b, s, percentil)
-                contagem[r0:r1, c0:c1] = n
+                bloco = np.concatenate([m, percentil_indices(b, s, percentil)])
+                gravador.escrever(janela, bloco)
+                contagem.somar(n)
+                del partes, b, s, m, bloco
     finally:
         for c in cenas:
             c.fechar()
 
-    gravar_cog(saida_tif, mediana, transform, crs, BANDAS + BANDAS_EXTRAS)
-    sem_dado = float(np.mean(contagem == 0) * 100)
     relatorio = {
         "periodo": [inicio, fim],
         "colecao": COLECAO,
@@ -297,10 +380,8 @@ def montar_mosaico(
         "nuvem_max_cena": nuvem_max,
         "percentil_indices": percentil,
         "grade": {"largura": largura, "altura": altura, "resolucao_m": resolucao},
-        "pct_pixels_sem_dado": round(sem_dado, 3),
-        "mediana_cenas_validas_por_pixel": float(np.median(contagem[contagem > 0]))
-        if (contagem > 0).any()
-        else 0.0,
+        "pct_pixels_sem_dado": round(contagem.pct_sem_dado, 3),
+        "mediana_cenas_validas_por_pixel": contagem.mediana_positiva,
         "tempo_s": round(time.time() - t0, 1),
     }
     saida_tif.with_suffix(".json").write_text(
