@@ -27,3 +27,5 @@ docs/*
 video/saida/
 video/capturas/
 ferramentas/
+!docs/custo.md
+!docs/escala.md
