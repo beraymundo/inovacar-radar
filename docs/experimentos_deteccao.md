@@ -80,3 +80,42 @@ Por que a hipótese não se sustenta: a trajetória mediana do NDVI dos pixels d
 Custo (estimativa; o contador de rede da máquina estava contaminado pela rodada paralela do município e não serviu para medir): 92 cenas em 13 meses para a janela de 100 km², cerca de 333 s de leitura com 6 threads (os dois mosaicos sazonais da linha de base: 36 cenas, ~2 x 245 s medidos na época) e cerca de 3 a 4 MB por cena de janela (estimado), ou ~300 MB por janela de 10 km. Para o município (1513 km², ~15 janelas) seriam ~5 GB e ~1,5 h de leitura, 2,5 vezes o custo atual, sem ganho. Cenas em cache (int16 comprimido): 403 MB para a janela.
 
 Decisão: não implementar a opção `--serie`. Para subir a revocação continua valendo o que a seção anterior apontou: informação nova (radar Sentinel-1, que não depende de nuvem e vê a perda de estrutura), não mais compostos ópticos.
+
+## Ajuste por controle estável (`--ajuste-controle`, experimento de 2026-12-20)
+
+Motivo: 2025 foi ano seco em Lagoa do Mato e a vegetação estável perdeu cerca de 0,13 de NDVI no mosaico (E2-03 em `docs\bugs.md`), perto do limiar de queda de 0,30. Parte da "perda" de 2025 pode ser vegetação seca.
+
+**O que foi implementado (opção, padrão desligado; sem a opção as saídas são idênticas às de antes).** `deteccao.deslocamento_controle` calcula, em blocos de linhas (histograma de 0,0005; sem copiar a cena), a mediana de NDVI final - base no controle: vegetação nativa da base, fora do PRODES (todos os anos; opcional) e fora dos pixels com queda de NDVI acima de limiar + 0,20 (queda candidata grande; usar só o limiar tiraria o próprio controle de um ano muito seco, caso coberto em teste). `detectar_perda(deslocamento_ndvi=...)` troca a queda por `base - final + deslocamento` e, por padrão, compara com `ndvi_final_max` o NDVI final corrigido (`final - deslocamento`). Justificativa de ajustar o NDVI final também: as duas condições passam a ver a mesma imagem "de ano normal"; num ano seco, a vegetação estável com NDVI 0,68 normal aparece com 0,55 e passaria na condição de NDVI final mesmo sem queda real. O NBR (camada de manchas grandes) não é ajustado. Controle com menos de 1000 pixels desliga o ajuste (aviso). O deslocamento, o número de pixels e o aviso "ano atípico" (|deslocamento| > 0,10) vão em `limiares_usados.json` (chave `ajuste_controle`) e em `resumo.json`. Na CLI: `detectar --ajuste-controle` e `acuracia --ajuste-controle` (calibra com o NDVI final corrigido; se calibrar assim, aplicar com `detectar --ajuste-controle` também). Testes: `tests\test_ajuste_controle.py`.
+
+**Deslocamento medido (validação 2024 x 2025):** -0,123 (controle de 11,0 milhões de pixels, fora do PRODES) e -0,127 sem excluir o PRODES: a exclusão do PRODES quase não importa, então a opção serve também onde não há PRODES. Na época atual (2024 x 2026): -0,025 (ano normal, sem aviso). O corte da cauda de queda grande puxa a mediana um pouco para cima, então o valor é, se algo, subestimado.
+
+**Resultado na validação de Lagoa (PRODES 2025; município todo; teste = metade de xadrez de 5 km não usada na calibração).** Referência do PRODES: 6.033 ha (2.922 ha no teste).
+
+| Variante | Limiares (queda / NDVI final) | Área detectada (ha) | Precisão (tudo) | Revocação (tudo) | F1 teste | F1 tudo |
+|---|---|---|---|---|---|---|
+| Atual, sem ajuste (calibrado) | 0,30 / 0,50 | 5.964 | 0,776 | 0,767 | 0,747 | 0,771 |
+| Ajuste (queda e NDVI final), sem recalibrar | 0,30 / 0,50 | 5.296 | 0,845 | 0,742 | 0,764 | 0,790 |
+| Ajuste só na queda, sem recalibrar | 0,30 / 0,50 | 5.311 | 0,845 | 0,743 | 0,765 | 0,791 |
+| Ajuste sem PRODES no controle, sem recalibrar | 0,30 / 0,50 | 5.290 | 0,846 | 0,741 | 0,764 | 0,790 |
+| Ajuste (queda e final), recalibrado | 0,20 / 0,65 | 5.776 | 0,797 | 0,763 | 0,754 | 0,779 |
+| Ajuste só na queda, recalibrado | 0,20 / 0,50 | 5.700 | 0,806 | 0,761 | 0,757 | 0,783 |
+
+Leitura: sem recalibrar, o ajuste tira 11% da área (668 ha), sobe a precisão 7 pontos e perde 2,5 pontos de revocação; o F1 de teste sobe 0,017. Recalibrando, o F1 de teste sobe só 0,007 a 0,011, e a calibração com ajuste de ambos escolheu NDVI final 0,65, a borda da grade (limitação da grade, não explorada). Diferenças desse tamanho estão dentro do que a divisão em xadrez permite (outro experimento deste documento usou isso como margem); não afirmar ganho de F1. Ajustar ou não o NDVI final dá resultado quase igual (diferença de 0,001 no F1).
+
+**Os 814 ha "só 2025" fora do PRODES** (mesmo método de `saidas\exp_prodes2026\analise.py`: união das máscaras de validação e atual com `unir_mascaras`, polígonos rotulados "2025", "2026" ou "2025 e 2026", hectares fora do PRODES 2025 ou 2026 preliminar, no município com dado; o método reproduz o número original: 814,2 ha). Na variante com ajuste, a época atual também é ajustada (seu deslocamento, -0,025) e, na recalibrada, usa os limiares recalibrados. Referência PRODES 2025 ou 2026: 8.312 ha.
+
+| Variante | "Só 2025" (ha) | "Só 2025" fora do PRODES (ha) | União (ha) | União fora do PRODES (ha) | Precisão da união | Revocação da união |
+|---|---|---|---|---|---|---|
+| Sem ajuste (produto atual) | 2.253 | 814 | 7.454 | 1.632 | 0,781 | 0,700 |
+| Ajuste, sem recalibrar | 1.683 | 343 | 6.738 | 1.096 | 0,837 | 0,679 |
+| Ajuste, recalibrado (queda e final) | 1.502 | 475 | 7.692 | 1.716 | 0,777 | 0,719 |
+| Ajuste só na queda, recalibrado | 1.894 | 558 | 7.297 | 1.473 | 0,798 | 0,700 |
+
+Leitura: sem recalibrar, os 814 ha caem para 343 ha (-58%), mas o conjunto "fora do PRODES" em toda a união cai menos (1.632 para 1.096 ha, -33%) e a revocação da união contra o PRODES cai 2 pontos: o ajuste tira também perda real fraca. Recalibrando, o número "só 2025 fora do PRODES" cai menos (475 a 558 ha) e a união fora do PRODES não cai (1.716 e 1.473 ha): os limiares mais frouxos, escolhidos para recuperar o F1, trazem de volta perda sem PRODES. O rótulo "só 2025" também muda quando as manchas se fundem, então o total da união é a comparação mais segura.
+
+**Recomendação: não adotar como padrão nem refazer o produto publicado; manter como opção e como diagnóstico.**
+- O deslocamento mediano e o aviso de ano atípico valem sempre como diagnóstico (custo de segundos): documentam que 2025 foi ano seco (-0,12) e 2026 não (-0,03), e sustentam a frase "parte dos 814 ha pode ser seca" com número (o ajuste sem recalibrar elimina cerca de 470 dos 814 ha, mas isso inclui perda real fraca; continua sem separar as causas).
+- Como correção, o ganho depende de recalibrar, e recalibrado o ganho é pequeno e dentro do ruído. O uso defensável é outro: quando os limiares forem calibrados num ano e aplicados em outro com deslocamento diferente (aqui 2025 calibra, 2026 aplica), calibrar e aplicar ambos com `--ajuste-controle` torna os limiares transferíveis entre anos. Isso não foi validado aqui (só há um ano com PRODES consolidado na área) e deve ser testado em Santa Maria de Jetibá antes de virar padrão.
+- Pendente: ampliar a grade de NDVI final (borda de 0,65), ajustar também o NBR, e testar com um segundo ano.
+
+Arquivos do experimento (não versionados): `saidas\exp_controle\` (`exp.py`, `exp814.py`, `sem_recalibrar.json`, `recalibrado_A.json` [queda e final], `recalibrado_B.json` [só queda], `so2025_814.json`, máscaras `perda_validacao_*.tif`).

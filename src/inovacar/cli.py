@@ -117,19 +117,45 @@ def _limiares_para_usar(args, saida: Path) -> tuple[dt.Limiares, str]:
     return dt.Limiares(args.queda_ndvi, args.ndvi_final), "padrao da linha de comando"
 
 
+def _ajuste_controle(ent: dict, prodes, limiar_queda: float) -> dict:
+    """Deslocamento mediano de NDVI da vegetacao estavel (fora do PRODES e de quedas grandes)."""
+    excluir = None
+    if prodes is not None and len(prodes):
+        excluir = ac._mascara_poligonos(
+            prodes.to_crs(ent["crs"]).geometry, ent["transform"], ent["crs"],
+            ent["ndvi_base"].shape,
+        )  # fmt: skip
+    res = dt.deslocamento_controle(
+        ent["ndvi_base"], ent["ndvi_final"], ent["vegetacao"], excluir,
+        limiar_queda + dt.MARGEM_QUEDA_CONTROLE,
+    )  # fmt: skip
+    print(f"Ajuste por controle: deslocamento {res['deslocamento']:+.4f} "
+          f"({res['n_pixels']} pixels de controle)")  # fmt: skip
+    if res["aviso"]:
+        print(f"AVISO: {res['aviso']}")
+    return res
+
+
 def cmd_detectar(cfg: Configuracao, epoca: str, args) -> None:
     saida = cfg.saida(epoca)
-    ent, _ = _entradas(cfg, saida)
+    ent, prodes = _entradas(cfg, saida)
     lim, origem = _limiares_para_usar(args, saida)
     print(f"Limiares ({origem}): {lim}")
+    ajuste = None
+    desl = 0.0
+    if getattr(args, "ajuste_controle", False):
+        ajuste = _ajuste_controle(ent, prodes, lim.queda_ndvi)
+        desl = ajuste["deslocamento"]
     mascara = dt.detectar_perda(
         ent["ndvi_base"], ent["ndvi_final"], ent["vegetacao"], lim,
         ent["nbr_base"], ent["nbr_final"], area_min_ha=args.area_min_ha, resolucao=cfg.resolucao,
+        deslocamento_ndvi=desl,
     )  # fmt: skip
     gdf = dt.vetorizar(mascara, ent["transform"], ent["crs"], args.area_min_ha)
     gdf.to_file(saida / "perda.gpkg", layer="perda", driver="GPKG")
     dt.gravar_mascara(saida / "perda.tif", mascara, ent["transform"], ent["crs"])
-    _gravar_json(saida / "limiares_usados.json", {**lim.dict(), "origem": origem})
+    extra = {"ajuste_controle": ajuste} if ajuste is not None else {}
+    _gravar_json(saida / "limiares_usados.json", {**lim.dict(), "origem": origem, **extra})
     print(f"Perda: {len(gdf)} poligonos, {gdf['area_ha'].sum():.1f} ha")
 
 
@@ -143,6 +169,8 @@ def cmd_cruzar(cfg: Configuracao, epoca: str, args) -> None:
     resumo["limiares"] = (
         json.loads(usados.read_text(encoding="utf-8")) if usados.exists() else "nao registrados"
     )
+    if isinstance(resumo["limiares"], dict) and "ajuste_controle" in resumo["limiares"]:
+        resumo["ajuste_controle"] = resumo["limiares"]["ajuste_controle"]
     _gravar_json(saida / "resumo.json", resumo)
     print(f"{resumo['n_imoveis_com_perda']} imoveis com perda; tabela em {csv}")
 
@@ -153,6 +181,10 @@ def cmd_acuracia(cfg: Configuracao, epoca: str, args) -> None:
     saida = cfg.saida(epoca)
     ent, prodes = _entradas(cfg, saida)
     ref_gdf = ac.filtrar_ano(prodes, cfg.prodes_ano)
+    ajuste = None
+    if getattr(args, "ajuste_controle", False):
+        ajuste = _ajuste_controle(ent, prodes, dt.Limiares(args.queda_ndvi).queda_ndvi)
+        ent["ndvi_final"] = ent["ndvi_final"] - ajuste["deslocamento"]  # NDVI "de ano normal"
     ref = ac.rasterizar_referencia(
         prodes, ent["transform"], ent["crs"], ent["ndvi_base"].shape, cfg.prodes_ano
     )
@@ -166,11 +198,15 @@ def cmd_acuracia(cfg: Configuracao, epoca: str, args) -> None:
             ent["ndvi_base"], ent["ndvi_final"], ent["vegetacao"], ref, ent["transform"],
             limiares=_ler_limiares(args.limiares), **dados,
         )  # fmt: skip
+        if ajuste is not None:
+            rel["ajuste_controle"] = ajuste
         _gravar_json(saida / "acuracia_sem_recalibrar.json", rel)
     else:
         lim, rel, _ = ac.avaliar(
             ent["ndvi_base"], ent["ndvi_final"], ent["vegetacao"], ref, ent["transform"], **dados
         )  # fmt: skip
+        if ajuste is not None:
+            rel["ajuste_controle"] = ajuste
         _gravar_json(saida / "limiares.json", lim.dict())
         _gravar_json(saida / "acuracia.json", rel)
         print("Limiares gravados em limiares.json; rode 'detectar' de novo para usa-los.")
@@ -356,6 +392,12 @@ def _parser() -> argparse.ArgumentParser:
         )
         s.add_argument(
             "--anonimizar", action="store_true", help="relatorio e mapa sem codigo de imovel"
+        )
+        s.add_argument(
+            "--ajuste-controle",
+            action="store_true",
+            help="'detectar'/'acuracia': corrige a queda pelo deslocamento mediano de NDVI da "
+            "vegetacao estavel (ano seco ou atipico); padrao desligado",
         )
         s.add_argument("--epocas", nargs="+", default=None, help="'unir': epocas a unir")
         s.add_argument("--saida-epoca", default=None, help="'unir': pasta de saida (produto)")

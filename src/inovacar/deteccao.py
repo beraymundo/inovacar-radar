@@ -17,6 +17,9 @@ from shapely.geometry import shape
 from inovacar.mosaico import ler_mosaico
 
 AREA_MIN_HA = 1.0
+LIMIAR_ANO_ATIPICO = 0.10  # |deslocamento do controle| acima disso: ano atipico (seca, fumaca)
+MARGEM_QUEDA_CONTROLE = 0.20  # controle exclui queda > limiar + margem (queda candidata grande)
+MIN_PIXELS_CONTROLE = 1000  # controle menor que isso: ajuste desligado (mediana nao confiavel)
 
 
 @dataclass
@@ -94,13 +97,27 @@ def detectar_perda(
     area_min_ha: float = AREA_MIN_HA,
     resolucao: float = 10.0,
     limpar: bool = True,
+    deslocamento_ndvi: float = 0.0,
+    ajustar_ndvi_final: bool = True,
 ) -> np.ndarray:
-    """Mascara booleana de perda de vegetacao nativa."""
+    """Mascara booleana de perda de vegetacao nativa.
+
+    `deslocamento_ndvi` (opcional, padrao 0 = sem efeito) e o deslocamento mediano de NDVI
+    (final - base) da vegetacao estavel (ver `deslocamento_controle`). A queda passa a ser
+    `base - final + deslocamento` (num ano seco o deslocamento e negativo e a queda diminui). Com
+    `ajustar_ndvi_final`, o NDVI final tambem e corrigido (`final - deslocamento`) antes de
+    comparar com `ndvi_final_max`, para as duas condicoes verem a mesma imagem "de ano normal".
+    """
     lim = limiares or Limiares()
     tem_nbr = nbr_base is not None and nbr_final is not None
     with np.errstate(invalid="ignore"):
-        queda = ndvi_base - ndvi_final
-        perda = vegetacao & (queda > lim.queda_ndvi) & (ndvi_final < lim.ndvi_final_max)
+        if deslocamento_ndvi:
+            queda = ndvi_base - ndvi_final + deslocamento_ndvi
+            final_cmp = ndvi_final - deslocamento_ndvi if ajustar_ndvi_final else ndvi_final
+        else:
+            queda = ndvi_base - ndvi_final
+            final_cmp = ndvi_final
+        perda = vegetacao & (queda > lim.queda_ndvi) & (final_cmp < lim.ndvi_final_max)
         if lim.queda_nbr is not None and tem_nbr:
             perda &= (nbr_base - nbr_final) > lim.queda_nbr
         grande = None
@@ -120,6 +137,61 @@ def detectar_perda(
     if grande is not None:
         perda |= limpar_ruido(grande, max(lim.area_grande_ha, area_min_ha), resolucao)
     return perda
+
+
+def deslocamento_controle(
+    ndvi_base: np.ndarray,
+    ndvi_final: np.ndarray,
+    vegetacao: np.ndarray,
+    excluir: np.ndarray | None = None,
+    queda_max: float | None = None,
+    bloco_linhas: int = 512,
+    passo: float = 0.0005,
+    min_pixels: int = MIN_PIXELS_CONTROLE,
+) -> dict:
+    """Deslocamento mediano de NDVI (final - base) num controle de vegetacao estavel.
+
+    Controle = `vegetacao` (nativa da base), fora de `excluir` (ex.: PRODES) e fora dos pixels
+    com queda de NDVI maior que `queda_max` (candidatos a perda grande). Calcula em blocos de
+    linhas, com histograma de largura `passo` (mediana com erro de ate `passo`), sem copiar a
+    cena. Se o controle tiver menos de `min_pixels`, devolve deslocamento 0 e `valido` falso.
+    `queda_max` deve ficar acima do limiar de queda (o CLI usa limiar + MARGEM_QUEDA_CONTROLE):
+    em ano muito seco a vegetacao estavel sozinha ja passa do limiar e sairia do controle.
+    Obs.: cortar a cauda "queda > queda_max" puxa a mediana um pouco para cima (menos negativa);
+    o deslocamento e, se algo, subestimado.
+    """
+    lim = 2.0
+    n_bins = int(round(2 * lim / passo))
+    hist = np.zeros(n_bins, np.int64)
+    total = 0
+    for i in range(0, ndvi_base.shape[0], bloco_linhas):
+        sl = slice(i, i + bloco_linhas)
+        b, f = ndvi_base[sl], ndvi_final[sl]
+        with np.errstate(invalid="ignore"):
+            sel = vegetacao[sl] & np.isfinite(b) & np.isfinite(f)
+            if excluir is not None:
+                sel &= ~excluir[sl]
+            if queda_max is not None:
+                sel &= (b - f) <= queda_max
+            d = (f[sel] - b[sel]).astype(np.float64)
+        d = d[(d >= -lim) & (d < lim)]
+        if d.size:
+            hist += np.bincount(((d + lim) / passo).astype(np.int64), minlength=n_bins)[:n_bins]
+            total += int(d.size)
+    if total < min_pixels:
+        aviso = f"controle com {total} pixels (< {min_pixels}): ajuste nao aplicado."
+        return dict(deslocamento=0.0, n_pixels=total, valido=False, ano_atipico=False,
+                    aviso=aviso)  # fmt: skip
+    acumulado = np.cumsum(hist)
+    idx = int(np.searchsorted(acumulado, total / 2.0))
+    desl = round(float(-lim + (idx + 0.5) * passo), 4)
+    atipico = abs(desl) > LIMIAR_ANO_ATIPICO
+    aviso = (
+        f"ano atipico: deslocamento mediano de NDVI da vegetacao estavel = {desl:+.3f} "
+        f"(|desl| > {LIMIAR_ANO_ATIPICO}); o NDVI do ano final foi corrigido por esse valor."
+        if atipico else None
+    )  # fmt: skip
+    return dict(deslocamento=desl, n_pixels=total, valido=True, ano_atipico=atipico, aviso=aviso)
 
 
 def _crs_metrico(crs) -> bool:
