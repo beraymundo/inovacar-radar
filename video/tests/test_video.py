@@ -1,0 +1,81 @@
+"""Testes das partes puras do gerador de vídeo (sem internet, sem Chrome, sem Piper)."""
+import sys
+import wave
+from pathlib import Path
+
+import pytest
+
+VIDEO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(VIDEO))
+
+import gerar_video as gv  # noqa: E402
+import narrar  # noqa: E402
+
+
+def test_pronuncia_basica():
+    dic = {"CAR": "car", "Sicar": "sicár", "NDVI": "ene dê vê í"}
+    assert narrar.aplicar_pronuncia("O CAR e o Sicar usam NDVI.", dic) == \
+        "O car e o sicár usam ene dê vê í."
+
+
+def test_pronuncia_palavra_inteira_e_maiusculas():
+    dic = {"CAR": "car"}
+    assert narrar.aplicar_pronuncia("CARRO e car", dic) == "CARRO e car"
+
+
+def test_pronuncia_chave_mais_longa_primeiro():
+    dic = {"Sentinel": "sentinel", "Sentinel-2": "sentinel dois"}
+    assert narrar.aplicar_pronuncia("Imagens do Sentinel-2.", dic) == "Imagens do sentinel dois."
+
+
+def test_pronuncia_arquivo_padrao():
+    dic = narrar.carregar_pronuncia()
+    assert dic["MapBiomas"] == "mépi baiômas"
+    assert narrar.aplicar_pronuncia("PRODES", dic) == "pródes"
+
+
+def test_pronuncia_arquivo_inexistente(tmp_path):
+    assert narrar.carregar_pronuncia(tmp_path / "nao.yaml") == {}
+
+
+def test_comando_piper_nao_importa_biblioteca():
+    cmd = narrar.comando_piper(Path("m.onnx"), Path("s.wav"))
+    assert cmd[1:3] == ["-m", "piper"] and "m.onnx" in cmd
+    assert "piper" not in sys.modules
+
+
+def test_duracao_wav(tmp_path):
+    f = tmp_path / "a.wav"
+    with wave.open(str(f), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\x00\x00" * 16000)
+    assert narrar.duracao_wav(f) == pytest.approx(2.0)
+
+
+def test_duracao_cena():
+    assert gv.duracao_cena(3.0, {}) == pytest.approx(3.6)
+    assert gv.duracao_cena(3.0, {"pausa": 1}) == pytest.approx(4.0)
+
+
+def test_ler_roteiro(tmp_path):
+    r = tmp_path / "r.yaml"
+    r.write_text("cenas:\n  - html: a.html\n    texto: Oi\n", encoding="utf-8")
+    assert gv.ler_roteiro(r)["cenas"][0]["texto"] == "Oi"
+    r.write_text("cenas:\n  - html: a.html\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        gv.ler_roteiro(r)
+    r.write_text("titulo: x\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        gv.ler_roteiro(r)
+
+
+def test_roteiros_do_repositorio_validos():
+    for nome in ("roteiro_demo.yaml", "roteiro_mapa.yaml"):
+        assert gv.ler_roteiro(VIDEO / nome)["cenas"]
+
+
+def test_url_da_cena(tmp_path):
+    assert gv.url_da_cena("https://x.org/a", tmp_path) == "https://x.org/a"
+    assert gv.url_da_cena("a.html", tmp_path).startswith("file:///")

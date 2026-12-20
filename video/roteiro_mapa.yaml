@@ -1,0 +1,9 @@
+titulo: Teste de mapa
+cenas:
+  - html: saida/mapa_demo.html
+    texto: "Mapa de teste com áreas fictícias, com zoom e deslocamento."
+    espera_ms: 1500
+    pausa: 0.8
+    js_passos:
+      - "window.mapa.setView([-15.0, -47.5], 9, {animate:false})"
+      - "window.mapa.setView([-15.45, -47.1], 11, {animate:false})"

@@ -1,0 +1,15 @@
+# Dicionário de pronúncia: aplicado só ao texto da voz (a legenda mostra o texto original).
+# Troca por palavra inteira, respeitando maiúsculas/minúsculas. Chave -> como falar.
+CAR: "car"
+Sicar: "sicár"
+PRODES: "pródes"
+DETER: "déter"
+NDVI: "ene dê vê í"
+MapBiomas: "mépi baiômas"
+Sentinel: "sentinel"
+Sentinel-2: "sentinel dois"
+COG: "cê ó gê"
+GeoTIFF: "geo tif"
+WMS: "dáblio ême ésse"
+FBDS: "éfe bê dê ésse"
+Enap: "enápi"

@@ -1,22 +1,53 @@
-"""Narração por voz sintética local: Piper (padrão) ou voz SAPI do Windows (Maria)."""
+"""Narração por voz sintética local: Piper (padrão, como programa separado) ou voz SAPI (Maria).
+
+O Piper (piper-tts 1.9.x) é GPL-3.0-or-later. Para o código deste repositório (Apache 2.0)
+não importar a biblioteca, o Piper é chamado só como processo externo (`python -m piper`).
+"""
+import re
 import subprocess
+import sys
 import tempfile
 import wave
 from pathlib import Path
 
+import yaml
+
 RAIZ = Path(__file__).resolve().parents[1]
 MODELO_PIPER = RAIZ / "ferramentas" / "piper" / "pt_BR-faber-medium.onnx"
-_voz_piper = None
+PRONUNCIA = Path(__file__).resolve().parent / "pronuncia.yaml"
+
+
+def carregar_pronuncia(caminho: Path = PRONUNCIA) -> dict[str, str]:
+    """Lê o dicionário de pronúncia (YAML simples chave -> fala). Vazio se não existir."""
+    if not Path(caminho).exists():
+        return {}
+    dados = yaml.safe_load(Path(caminho).read_text(encoding="utf-8")) or {}
+    return {str(k): str(v) for k, v in dados.items()}
+
+
+def aplicar_pronuncia(texto: str, dic: dict[str, str] | None = None) -> str:
+    """Troca siglas pela forma falada (palavra inteira, sensível a maiúsculas)."""
+    if dic is None:
+        dic = carregar_pronuncia()
+    if not dic:
+        return texto
+    # as mais longas primeiro (Sentinel-2 antes de Sentinel)
+    chaves = sorted(dic, key=len, reverse=True)
+    padrao = re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, chaves)) + r")(?![\w-])")
+    return padrao.sub(lambda m: dic[m.group(1)], texto)
+
+
+def comando_piper(modelo: Path, saida: Path) -> list[str]:
+    """Linha de comando do Piper como programa separado (texto entra pela entrada padrão)."""
+    return [sys.executable, "-m", "piper", "-m", str(modelo), "-f", str(saida)]
 
 
 def sintetizar_piper(texto: str, saida: Path) -> Path:
-    """Gera WAV com o Piper (modelo local, sem internet)."""
-    global _voz_piper
-    from piper import PiperVoice
-    if _voz_piper is None:
-        _voz_piper = PiperVoice.load(str(MODELO_PIPER))
-    with wave.open(str(saida), "wb") as w:
-        _voz_piper.synthesize_wav(texto, w)
+    """Gera WAV chamando o Piper em outro processo (modelo local, sem internet)."""
+    r = subprocess.run(comando_piper(MODELO_PIPER, saida), input=texto.encode("utf-8"),
+                       capture_output=True)
+    if r.returncode or not Path(saida).exists():
+        raise RuntimeError("Piper falhou: " + r.stderr.decode("utf-8", "replace")[-500:])
     return saida
 
 
@@ -36,9 +67,12 @@ def sintetizar_sapi(texto: str, saida: Path, voz: str = "Maria") -> Path:
     return saida
 
 
-def sintetizar(texto: str, saida: Path, motor: str = "piper") -> Path:
+def sintetizar(texto: str, saida: Path, motor: str = "piper", pronuncia: bool = True) -> Path:
+    """Sintetiza a fala; o dicionário de pronúncia vale só para a voz."""
     saida = Path(saida).resolve()
     saida.parent.mkdir(parents=True, exist_ok=True)
+    if pronuncia:
+        texto = aplicar_pronuncia(texto)
     return sintetizar_piper(texto, saida) if motor == "piper" else sintetizar_sapi(texto, saida)
 
 

@@ -1,13 +1,14 @@
 """Gera mp4 narrado (1080p, H.264 + AAC) a partir de um roteiro YAML.
 
-Uso:  python video/gerar_video.py video/roteiro_demo.yaml [-o saida.mp4] [--legenda] [--motor piper|sapi]
+Uso:  python video/gerar_video.py video/roteiro_demo.yaml [-o saida.mp4] [--legenda]
+      [--motor piper|sapi]
 
 Roteiro:
   titulo: Demo
   cenas:
     - html: slides/s1.html      # arquivo (relativo ao roteiro) ou URL http(s)
       texto: "Texto narrado."
-      js_passos: ["map.setZoom(10)"]   # opcional: JS executado entre capturas (ex.: navegar no mapa)
+      js_passos: ["map.setZoom(10)"]   # opcional: JS entre capturas (ex.: navegar no mapa)
       pausa: 0.6                       # opcional: silêncio ao fim da cena (s)
 """
 import argparse
@@ -25,8 +26,11 @@ from narrar import duracao_wav, sintetizar
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 L, A = 1920, 1080
-CSS_LEGENDA = ("position:fixed;left:6%;right:6%;bottom:4%;padding:14px 24px;background:rgba(0,0,0,.72);"
-               "color:#fff;font:34px/1.3 Segoe UI,Arial,sans-serif;text-align:center;border-radius:10px;z-index:99999")
+CSS_LEGENDA = (
+    "position:fixed;left:6%;right:6%;bottom:4%;padding:14px 24px;background:rgba(0,0,0,.72);"
+    "color:#fff;font:34px/1.3 Segoe UI,Arial,sans-serif;text-align:center;"
+    "border-radius:10px;z-index:99999"
+)
 
 
 def url_da_cena(html: str, base: Path) -> str:
@@ -43,11 +47,13 @@ def capturar(cena: dict, base: Path, destino: Path, legenda: bool) -> list[Path]
         ctx = p.chromium.launch_persistent_context(perfil, channel="chrome", headless=True,
                                                    viewport={"width": L, "height": A})
         pg = ctx.new_page()
-        pg.goto(url_da_cena(cena["html"], base), wait_until="networkidle" if cena["html"].startswith("http") else "load")
+        espera = "networkidle" if cena["html"].startswith("http") else "load"
+        pg.goto(url_da_cena(cena["html"], base), wait_until=espera)
         pg.wait_for_timeout(int(cena.get("espera_ms", 800)))
         if legenda:
-            pg.evaluate("""([t,c])=>{const d=document.createElement('div');d.style.cssText=c;d.textContent=t;document.body.appendChild(d)}""",
-                        [cena["texto"], CSS_LEGENDA])
+            js_legenda = ("([t,c])=>{const d=document.createElement('div');"
+                          "d.style.cssText=c;d.textContent=t;document.body.appendChild(d)}")
+            pg.evaluate(js_legenda, [cena["texto"], CSS_LEGENDA])
         passos = [None] + list(cena.get("js_passos", []))
         for i, js in enumerate(passos):
             if js:
@@ -58,6 +64,23 @@ def capturar(cena: dict, base: Path, destino: Path, legenda: bool) -> list[Path]
             imgs.append(f)
         ctx.close()
     return imgs
+
+
+def duracao_cena(dur_voz: float, cena: dict) -> float:
+    """Duração da cena: narração mais pausa final (padrão 0,6 s)."""
+    return dur_voz + float(cena.get("pausa", 0.6))
+
+
+def ler_roteiro(roteiro: Path) -> dict:
+    """Lê o roteiro YAML e confere que cada cena tem html e texto."""
+    cfg = yaml.safe_load(roteiro.read_text(encoding="utf-8"))
+    if not cfg or not cfg.get("cenas"):
+        raise ValueError("roteiro sem cenas")
+    for n, cena in enumerate(cfg["cenas"], 1):
+        for campo in ("html", "texto"):
+            if not cena.get(campo):
+                raise ValueError(f"cena {n} sem o campo '{campo}'")
+    return cfg
 
 
 def ffmpeg(*args):
@@ -77,21 +100,23 @@ def montar_cena(imgs, wav, dur, saida: Path):
     lista.write_text("\n".join(linhas), encoding="utf-8")
     ffmpeg("-f", "concat", "-safe", "0", "-i", lista, "-i", wav,
            "-af", "aresample=44100,apad", "-t", f"{dur:.3f}",
-           "-vf", f"scale={L}:{A},format=yuv420p,fps=25", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+           "-vf", f"scale={L}:{A},format=yuv420p,fps=25",
+           "-c:v", "libx264", "-preset", "medium", "-crf", "20",
            "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", saida)
 
 
 def gerar(roteiro: Path, saida: Path, legenda=False, motor="piper"):
-    cfg = yaml.safe_load(roteiro.read_text(encoding="utf-8"))
+    cfg = ler_roteiro(roteiro)
     base = roteiro.parent
     saida.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=saida.parent) as tmp:
         tmp = Path(tmp)
         clipes = []
         for n, cena in enumerate(cfg["cenas"], 1):
-            d = tmp / f"c{n}"; d.mkdir()
+            d = tmp / f"c{n}"
+            d.mkdir()
             wav = sintetizar(cena["texto"], d / "voz.wav", motor)
-            dur = duracao_wav(wav) + float(cena.get("pausa", 0.6))
+            dur = duracao_cena(duracao_wav(wav), cena)
             imgs = capturar(cena, base, d, legenda)
             clipe = tmp / f"cena{n}.mp4"
             montar_cena(imgs, wav, dur, clipe)
@@ -99,7 +124,8 @@ def gerar(roteiro: Path, saida: Path, legenda=False, motor="piper"):
             print(f"cena {n}: {dur:.1f}s")
         lista = tmp / "todas.txt"
         lista.write_text("\n".join(f"file '{c.as_posix()}'" for c in clipes), encoding="utf-8")
-        ffmpeg("-f", "concat", "-safe", "0", "-i", lista, "-c", "copy", "-movflags", "+faststart", saida)
+        ffmpeg("-f", "concat", "-safe", "0", "-i", lista, "-c", "copy",
+               "-movflags", "+faststart", saida)
     print("gerado:", saida)
 
 

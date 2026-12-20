@@ -2,3 +2,4 @@ playwright
 imageio-ffmpeg
 piper-tts
 pyyaml
+folium
