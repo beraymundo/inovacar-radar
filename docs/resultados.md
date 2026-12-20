@@ -109,6 +109,41 @@ Disco (conferido em 2026-12-20): `dados\` 11 MB no total (Lagoa do Mato 5,3 MB, 
 
 Em cada pasta de rodada (validação e atual de Lagoa do Mato, ES): `base_atualizada.tif` e `.json`, `relatorio.html`, `relatorio_anonimo.html` (gerado com `relatorio --anonimizar`, sem código de imóvel), `imoveis_prioridade_anonimizado.csv`. No WorldCover só `relatorio.html` completo. A etapa `relatorio --anonimizar` sobrescreve `relatorio.html`, então copiei o anônimo para `relatorio_anonimo.html` e rodei `relatorio` de novo; isso vale ser corrigido na CLI (ver `docs\bugs.md`).
 
+## Teste temporal contra o PRODES 2026 preliminar
+
+Feito em 2026-12-20 (item 6 de `docs\revisao_R1.md`). Tudo é cálculo meu sobre dados oficiais; números em `saidas\exp_prodes2026\resultado.json`, script `saidas\exp_prodes2026\analise.py`. Nenhum código de `src\` foi alterado (só chamei `inovacar.acuracia.rasterizar_referencia` e `metricas`, mesma convenção: pixels de 10 m, só dentro do limite do município, 151.275,9 ha).
+
+**Referência.** PRODES 2026 do WFS do TerraBrasilis (classe `d2026`, 275 feições no retângulo, imagens de 2026-08-12), baixado de novo para `dados\prodes2026\prodes_cerrado_2020_2026.gpkg` (2,7 MB; o PRODES 2025 baixado antes não foi tocado e coincide: 282 feições, 7.672,4 ha nas duas cópias). **Dado preliminar**: o PRODES 2026 só vira oficial quando o INPE consolidar o ciclo; todos os números abaixo herdam essa ressalva. Dentro do município: PRODES 2025 = 6.048,8 ha; PRODES 2026 preliminar = 2.264,1 ha.
+
+**Como ler.** Os limiares foram calibrados contra o PRODES 2025 (época 2024 x 2025); o PRODES 2026 não entrou em nenhuma calibração, então a medida contra ele é um teste temporal de verdade. As metades em xadrez (calibração e teste) só valem para o PRODES 2025; contra o 2026 elas não têm papel de calibração, e a medida honesta é a do município todo (as metades ficam no JSON só como conferência). O PRODES 2026 preliminar cobre ago/2025 a jul/2026; a detecção 2024 x 2026 junta as perdas de 2024-25 e 2025-26, por isso comparo também com PRODES 2025 e 2026 juntos.
+
+### Concordância por área (município todo)
+
+| Detecção | Referência | Precisão | Revocação | F1 | Previsto (ha) | Referência (ha) | Acerto (ha) |
+|---|---|---|---|---|---|---|---|
+| Atual 2024 x 2026 (3.510,0 ha) | PRODES 2026 prelim. | 0,309 | 0,479 | 0,376 | 3.510,0 | 2.264,1 | 1.084,1 |
+| Atual 2024 x 2026 | PRODES 2025 | 0,560 | 0,325 | 0,411 | 3.510,0 | 6.048,8 | 1.966,0 |
+| Atual 2024 x 2026 | PRODES 2025 + 2026 prelim. | 0,869 | 0,367 | 0,516 | 3.510,0 | 8.312,3 | 3.049,8 |
+| Produto (união, 7.453,6 ha) | PRODES 2026 prelim. | 0,147 | 0,483 | 0,225 | 7.453,6 | 2.264,1 | 1.094,3 |
+| Produto | PRODES 2025 | 0,634 | 0,782 | 0,700 | 7.453,6 | 6.048,8 | 4.727,7 |
+| Produto | PRODES 2025 + 2026 prelim. | 0,781 | 0,700 | 0,739 | 7.453,6 | 8.312,3 | 5.821,7 |
+
+Leitura: contra o PRODES 2026 sozinho a precisão é baixa por construção, porque a detecção carrega também a perda de 2025, que não pertence ao ciclo 2026. Contra 2025 + 2026 o produto concorda com F1 de 0,74 (precisão 0,78, revocação 0,70). A detecção "atual" isolada (2024 x 2026) acha só 36,7% do que o PRODES marcou em 2025 + 2026, pois o NDVI de 2026 volta em parte das áreas (ver abaixo); por isso o produto usa a união. Nas metades em xadrez (só conferência): produto contra 2025 + 2026, calibração F1 0,747, teste F1 0,730; contra 2026 sozinho, teste F1 0,276.
+
+### Produto por época de detecção (`epoca_deteccao`)
+
+Hectares dentro do município, sobrepostos (pixels) ao PRODES. "Em nenhum" = fora do PRODES 2025 e do 2026 preliminar.
+
+| Época | Polígonos | Área (ha) | No PRODES 2025 | No PRODES 2026 prelim. | Em 2025 ou 2026 | Em nenhum |
+|---|---|---|---|---|---|---|
+| Só 2025 | 290 | 2.253,4 | 1.429,4 (63,4%) | 9,9 (0,4%) | 1.439,2 (63,9%) | 814,2 (36,1%) |
+| Só 2026 | 97 | 909,5 | 42,2 (4,6%) | 602,7 (66,3%) | 644,9 (70,9%) | 264,6 (29,1%) |
+| 2025 e 2026 | 32 | 4.290,8 | 3.256,1 (75,9%) | 481,8 (11,2%) | 3.737,6 (87,1%) | 553,1 (12,9%) |
+
+Nenhuma época cai em PRODES de 2020 a 2024 (a base já os tirou). Pergunta do item 6: dos 2.253 ha "só 2025", 1.439 ha (63,9%) estão no PRODES 2025 ou 2026, isto é, perda real segundo o INPE, quase toda no PRODES 2025 (o PRODES 2026 acrescenta só 9,9 ha). Os 814 ha restantes (36,1%) estão em nenhum dos dois: são o candidato a efeito de seca, de época mais escura em 2025 que se recuperou em 2026, mas também podem ser perda que o PRODES não mapeia (degradação, corte menor que a unidade mínima do PRODES, vegetação secundária) ou erro do radar; este teste não separa essas causas. Dos 909 ha "só 2026", 70,9% estão no PRODES (602,7 ha no 2026 preliminar, mais 42,2 ha no 2025); 29,1% não estão em nenhum, e como o PRODES 2026 é preliminar, parte disso pode entrar quando o INPE consolidar. Contagem por polígono com pelo menos metade da área em PRODES 2025 ou 2026: 64 de 290 (só 2025), 54 de 97 (só 2026), 27 de 32 (as duas).
+
+Ressalvas: (1) PRODES 2026 preliminar; (2) "só 2025" significa não detectado em 2024 x 2026, não prova de seca; (3) F1 por pixel contra PRODES mede concordância, não desmatamento real; (4) o PRODES 2025 tem dois polígonos que somam 42% da sua área (`docs\dados.md`), e esta medida não os removeu; (5) as metades em xadrez não são independentes do PRODES 2025 para o produto.
+
 ## Pendências e observações
 
 - Rodada atual com 41% menos hectares que a validação: investigado, ver parágrafo "Por que a atual detecta menos". Falta só decidir se entra a época intermediária 2025.

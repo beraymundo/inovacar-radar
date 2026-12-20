@@ -125,3 +125,9 @@ Pergunta: o pico de 6.047 ha (contra 2.631 ha em 2024) é real ou artefato? Núm
 3. Licença CC BY-SA 4.0 (PRODES/DETER e espelho MapBiomas) obriga compartilhar dados derivados nas mesmas condições: decidir ao publicar mapas e GeoPackages.
 4. Painel do TerraBrasilis (número por município) não conferido; aceitável, pois o WFS é a mesma base.
 5. Incluir download do DETER em `fontes.py` se for usado no pipeline.
+
+### PRODES 2026 preliminar (nova cópia, 2026-12-20)
+
+- URL: `https://terrabrasilis.dpi.inpe.br/geoserver/prodes-cerrado-nb/ows`, camada `yearly_deforestation` (mesmo WFS da seção 3), retângulo de Lagoa do Mato, `year>=2020`, via `inovacar.fontes.baixar_prodes`. Acesso em 2026-12-20, sem conta.
+- Arquivo: `dados\prodes2026\prodes_cerrado_2020_2026.gpkg`, 2,7 MB, 2.226 feições (2020 a 2026; 2026 = 275, `image_date` 2026-08-12). Licença: CC BY-SA 4.0 (seção 3).
+- Conferido: as 282 feições de 2025 coincidem em número e área (7.672,4 ha) com a cópia de 19/12 (`dados\lagoa_do_mato\prodes.gpkg`, não alterada). Dentro do município: 2025 = 6.048,8 ha; 2026 = 2.264,1 ha. **Preliminar**: não usar como referência final nem como taxa oficial.
