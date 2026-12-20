@@ -7,6 +7,7 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 from shapely import make_valid
+from shapely.geometry import MultiPolygon, Polygon
 
 CANDIDATOS_CODIGO = ("cod_imovel", "cod_imovel_car", "codigo", "cod_car", "car")
 
@@ -19,10 +20,29 @@ def achar_coluna_codigo(imoveis: gpd.GeoDataFrame) -> str | None:
     return None
 
 
+def _so_poligonos(geom):
+    """Apos make_valid, mantem so as partes poligonais (descarta linhas e pontos)."""
+    if isinstance(geom, Polygon | MultiPolygon):
+        return geom
+    partes = []
+    for g in getattr(geom, "geoms", []):
+        g = _so_poligonos(g)
+        partes.extend(g.geoms if isinstance(g, MultiPolygon) else [g])
+    partes = [p for p in partes if isinstance(p, Polygon) and not p.is_empty]
+    return MultiPolygon(partes) if partes else Polygon()
+
+
 def prioridade(perda_ha: float, perda_pct: float) -> str:
-    if perda_ha >= 5 or perda_pct >= 20:
+    """Classifica a prioridade de um imovel pela perda de vegetacao.
+
+    Regra (percentual sozinho nao basta, para nao dar alerta por fragmento minusculo):
+    - "alta": perda >= 5 ha, OU (perda >= 20% do imovel E perda >= 1 ha);
+    - "media": perda >= 1 ha, OU (perda >= 5% do imovel E perda >= 0,5 ha);
+    - "baixa": o restante.
+    """
+    if perda_ha >= 5 or (perda_pct >= 20 and perda_ha >= 1):
         return "alta"
-    if perda_ha >= 1 or perda_pct >= 5:
+    if perda_ha >= 1 or (perda_pct >= 5 and perda_ha >= 0.5):
         return "media"
     return "baixa"
 
@@ -41,8 +61,9 @@ def cruzar(
     """
     crs = f"EPSG:{epsg}"
     perda = perda.to_crs(crs)
-    imoveis = imoveis.to_crs(crs).copy()
-    imoveis["geometry"] = imoveis.geometry.apply(make_valid)
+    n_sem_geometria = int(imoveis.geometry.isna().sum())
+    imoveis = imoveis[~imoveis.geometry.isna()].to_crs(crs).copy()
+    imoveis["geometry"] = imoveis.geometry.apply(lambda g: _so_poligonos(make_valid(g)))
     coluna_codigo = coluna_codigo or achar_coluna_codigo(imoveis)
     if coluna_codigo is None:
         imoveis["cod_imovel"] = [f"sem_codigo_{i}" for i in range(len(imoveis))]
@@ -56,6 +77,7 @@ def cruzar(
         "n_poligonos_perda": int(len(perda)),
         "perda_total_ha": round(total_perda_ha, 2),
         "n_imoveis_analisados": int(len(imoveis)),
+        "n_imoveis_sem_geometria_descartados": n_sem_geometria,
     }
     colunas = [coluna_codigo, "area_imovel_ha", "perda_ha", "perda_pct", "n_poligonos",
                "prioridade", "geometry"]  # fmt: skip

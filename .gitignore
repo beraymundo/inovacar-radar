@@ -29,3 +29,6 @@ video/capturas/
 ferramentas/
 !docs/custo.md
 !docs/escala.md
+!docs/bugs.md
+!docs/resultados.md
+!docs/experimentos_deteccao.md
