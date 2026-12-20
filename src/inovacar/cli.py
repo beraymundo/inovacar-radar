@@ -15,10 +15,12 @@ from shapely.geometry import box
 from inovacar import __version__
 from inovacar import acuracia as ac
 from inovacar import amostragem as am
+from inovacar import autorizacoes as au
 from inovacar import base_atualizada as ba
 from inovacar import cruzamento as cz
 from inovacar import deteccao as dt
 from inovacar import execucao as ex
+from inovacar import fontes as fn
 from inovacar import mapa as mp
 from inovacar import mosaico as ms
 from inovacar import relatorio as rl
@@ -27,7 +29,7 @@ from inovacar.configuracao import EPOCA_PRODUTO, Configuracao, carregar
 
 SUBCOMANDOS = (
     "mosaico", "detectar", "cruzar", "acuracia", "mapa", "base", "relatorio", "executar", "rgb",
-    "amostrar", "acuracia-pontos", "unir",
+    "amostrar", "acuracia-pontos", "unir", "autorizacoes",
 )  # fmt: skip
 
 
@@ -270,6 +272,12 @@ def cmd_mapa(cfg: Configuracao, epoca: str, args) -> None:
     limite = gpd.read_file(cfg.limite).to_crs(cfg.epsg)
     perda = gpd.read_file(saida / "perda.gpkg")
     imoveis = gpd.read_file(saida / "imoveis_prioridade.gpkg")
+    if getattr(args, "com_autorizacoes", False):
+        if not (saida / "perda_autorizacao.gpkg").exists():
+            raise SystemExit("Falta perda_autorizacao.gpkg: rode 'autorizacoes' antes.")
+        perda = gpd.read_file(saida / "perda_autorizacao.gpkg")
+    else:  # sem a flag o mapa nao muda, mesmo que a fila ja tenha as colunas de autorizacao
+        imoveis = imoveis.drop(columns=au.colunas_autorizacao(imoveis), errors="ignore")
     extras = {}
     for chave, nome in (("base_atualizada", "base_atualizada.tif"), ("rgb_antes", "rgb_base.tif"),
                         ("rgb_depois", "rgb_final.tif")):  # fmt: skip
@@ -349,7 +357,7 @@ def cmd_relatorio(cfg: Configuracao, epoca: str, args) -> None:
         epocas = f"{ep.base[0]} a {ep.base[1]} contra {ep.final[0]} a {ep.final[1]}"
     caminho = rl.gerar_relatorio(
         cfg.saida(epoca), cfg.nome, epocas, cfg.cobertura_fonte or "base de cobertura da area",
-        anonimizar=args.anonimizar,
+        anonimizar=args.anonimizar, com_autorizacoes=getattr(args, "com_autorizacoes", False),
     )  # fmt: skip
     print(f"Relatorio em {caminho}")
 
@@ -400,6 +408,44 @@ def cmd_acuracia_pontos(cfg: Configuracao, epoca: str, args) -> None:
     print(f"Acuracia por pontos em {saida / 'acuracia_pontos.json'}")
 
 
+def cmd_autorizacoes(cfg: Configuracao, epoca: str, args) -> None:
+    """Cruza os indicios de perda com as autorizacoes de supressao do Sinaflor (Ibama)."""
+    saida = cfg.saida(epoca)
+    if not (saida / "perda.gpkg").exists():
+        raise SystemExit("Falta perda.gpkg: rode 'detectar' (ou 'unir') antes.")
+    caminho = args.autorizacoes or cfg.autorizacoes
+    if args.baixar_autorizacoes or not Path(caminho).exists():
+        _exigir(cfg, cfg.limite)
+        print("Baixando autorizacoes do Sinaflor (WFS do Ibama; pode demorar)...")
+        fn.baixar_autorizacoes(fn.bbox_do_limite(cfg.limite), Path(caminho))
+    aut_bruta = gpd.read_file(caminho)
+    meta_arq = Path(str(caminho) + ".json")
+    meta = json.loads(meta_arq.read_text(encoding="utf-8")) if meta_arq.exists() else {}
+    aut, cont = au.preparar_autorizacoes(aut_bruta, cfg.epsg)
+    perda = gpd.read_file(saida / "perda.gpkg")
+    perda_cls = au.cruzar_perda_autorizacoes(perda, aut, cfg, epoca)
+    perda_cls.to_file(saida / "perda_autorizacao.gpkg", layer="perda_autorizacao", driver="GPKG")
+    resumo = {
+        "fonte": meta.get("fonte"), "data_consulta": meta.get("data_consulta"),
+        "n_esperado_servidor": meta.get("n_esperado_servidor"),
+        "n_baixado": meta.get("n_baixado"), "download_completo": meta.get("completo"),
+        "limiares_classe": {"com": au.LIMIAR_COM, "sem_abaixo_de": au.LIMIAR_SEM},
+        "autorizacoes": cont, **au.resumir_classes(perda_cls), "limitacao": au.FRASE_LIMITACAO,
+    }  # fmt: skip
+    resumo["n_poligonos_com_parte_fora_da_validade"] = int(
+        (perda_cls["frac_fora_da_validade"] >= au.LIMIAR_SEM).sum()
+    )
+    fila_gpkg = saida / "imoveis_prioridade.gpkg"
+    if fila_gpkg.exists():
+        fila = au.hectares_por_imovel(gpd.read_file(fila_gpkg), perda_cls)
+        au.gravar_fila(saida / "imoveis_prioridade.csv", fila_gpkg, fila)
+        resumo["imoveis"] = au.resumir_imoveis(fila)
+    _gravar_json(saida / "autorizacoes_resumo.json", resumo)
+    for c, v in resumo["por_classe"].items():
+        print(f"  {c}: {v['n_poligonos']} poligonos, {v['area_ha']} ha")
+    print(f"Resumo em {saida / 'autorizacoes_resumo.json'}")
+
+
 def cmd_executar(cfg: Configuracao, epoca: str, args) -> None:
     cmd_mosaico(cfg, epoca, args)
     if args.com_rgb:
@@ -410,6 +456,8 @@ def cmd_executar(cfg: Configuracao, epoca: str, args) -> None:
         cmd_acuracia(cfg, epoca, args)
     cmd_detectar(cfg, epoca, args)
     cmd_cruzar(cfg, epoca, args)
+    if args.com_autorizacoes:
+        cmd_autorizacoes(cfg, epoca, args)
     cmd_mapa(cfg, epoca, args)
     cmd_base(cfg, epoca, args)
     cmd_relatorio(cfg, epoca, args)
@@ -461,6 +509,18 @@ def _parser() -> argparse.ArgumentParser:
         s.add_argument("--semente", type=int, default=42, help="comando 'amostrar'")
         s.add_argument("--estavel", type=Path, default=None, help="raster 0/1 de vegetacao estavel")
         s.add_argument("--rotulos", type=Path, default=None, help="'acuracia-pontos': CSV rotulado")
+        s.add_argument(
+            "--com-autorizacoes", action="store_true",
+            help="'executar', 'mapa' e 'relatorio': inclui o cruzamento com autorizacoes",
+        )
+        s.add_argument(
+            "--baixar-autorizacoes", action="store_true",
+            help="'autorizacoes': baixa de novo do Sinaflor mesmo se o arquivo ja existir",
+        )
+        s.add_argument(
+            "--autorizacoes", type=Path, default=None,
+            help="'autorizacoes': gpkg das autorizacoes (padrao dados/<area>/autorizacoes.gpkg)",
+        )
         s.add_argument("--com-rgb", action="store_true", help="em 'executar': gera tambem o RGB")
         s.add_argument("--resolucao-rgb", type=float, default=20.0, help="metros, comando 'rgb'")
         s.add_argument(

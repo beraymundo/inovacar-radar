@@ -106,6 +106,15 @@ Números (cálculo meu, no retângulo do município): **Lagoa do Mato** 78,1% na
 - Licença (conferida em 2026-12-19 no JSON da coleção): campo `license` = "proprietary" (rótulo genérico do STAC) com o link `https://sentinel.esa.int/documents/247904/690755/Sentinel_Data_Legal_Notice`, o aviso legal do Copernicus Sentinel. O registro da AWS descreve o acesso aos dados Sentinel como "free, full and open". Não li o PDF do aviso legal; pela prática do Copernicus, a atribuição esperada é "Contains modified Copernicus Sentinel data [ano]" (a confirmar no PDF). Citar também o Earth Search como fonte do acesso.
 - Não baixei cenas neste passo.
 
+### 7. Autorizações de supressão (Sinaflor / Ibama) - cruzamento opcional, adicionado em 2026-12-20
+
+- URL: `https://pamgia.ibama.gov.br/server/services/SINAFLORGEO/sinaflor_proj_externo_merge_a/MapServer/WFSServer`, camada `sinaflor_proj_externo_merge_a` (WFS 2.0.0, saída `GEOJSON`; `application/json` não é aceito, `sortBy` também não). Filtro por caixa na ordem latitude, longitude (`bbox=sul,oeste,norte,leste,EPSG:4674`); a saída GeoJSON declara EPSG:4326, tratada como SIRGAS 2000 (diferença desprezível). Função: `fontes.baixar_autorizacoes`; contagem esperada por `resultType=hits`, conferida contra a baixada e gravada em `autorizacoes.gpkg.json` (campos `n_esperado_servidor`, `n_baixado`, `completo`).
+- Consulta de 2026-12-20: Lagoa do Mato (caixa do município) 48 polígonos esperados e 48 baixados, em 2,2 s; Santa Maria de Jetibá 746 esperados e 746 baixados, em 3,6 s. Salvo em `dados\lagoa_do_mato\autorizacoes.gpkg` e `dados\santa_maria_de_jetiba\autorizacoes.gpkg`.
+- Colunas mantidas: tipo, órgão, município, UF, datas (início e fim de validade, atualização), status, `nu_autorizacao`, `nu_car_imovel` (uso interno; nunca em saída anonimizada), área e geometria. Descartadas na leitura: nome do detentor, CPF/CNPJ (mesmo mascarados), nome do empreendimento e demais campos.
+- Só autorizações de uso alternativo do solo e supressão contam; manejo é ignorado, e canceladas ou suspensas também.
+- **Licença: não encontrada.** O painel do Ibama não traz termo de uso na página consultada; tratar como dado público de acesso aberto sem licença explícita, citando a fonte e a data da consulta. Pendência: confirmar com o Ibama.
+- Limites: o serviço é lento e pode vir incompleto (por isso a conferência de contagem e as rodadas de repetição); cobertura desigual entre estados; atraso de registro; ver `docs\evolucao_autorizacoes.md`.
+
 ## Consistência do PRODES 2025 em Lagoa do Mato (conferido em 2026-12-19)
 
 Pergunta: o pico de 6.047 ha (contra 2.631 ha em 2024) é real ou artefato? Números abaixo são cálculos meus sobre dados oficiais do WFS, recortados pelo limite municipal.

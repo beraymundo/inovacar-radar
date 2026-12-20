@@ -8,9 +8,11 @@ lista de colunas permitidas.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import ssl
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import geopandas as gpd
@@ -24,6 +26,11 @@ URL_IBGE_MALHA = "https://servicodados.ibge.gov.br/api/v3/malhas/municipios/{cod
 URL_IBGE_LOCALIDADE = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios/{codigo}"
 URL_CAR_WFS = "https://geoserver.car.gov.br/geoserver/sicar/wfs"
 URL_PRODES_WFS = "https://terrabrasilis.dpi.inpe.br/geoserver/{ws}/ows"
+URL_SINAFLOR_WFS = (
+    "https://pamgia.ibama.gov.br/server/services/SINAFLORGEO/sinaflor_proj_externo_merge_a/"
+    "MapServer/WFSServer"
+)
+CAMADA_SINAFLOR = "sinaflor_proj_externo_merge_a"
 URL_WORLDCOVER = (
     "https://esa-worldcover.s3.eu-central-1.amazonaws.com/{versao}/{ano}/map/"
     "ESA_WorldCover_10m_{ano}_{versao}_{tile}_Map.tif"
@@ -41,6 +48,15 @@ CRS_GEOGRAFICO = "EPSG:4674"  # SIRGAS 2000
 # Única lista de colunas mantidas dos imóveis (sem nome, sem CPF).
 COLUNAS_IMOVEIS = ["cod_imovel", "area", "condicao", "status_imovel", "tipo_imovel", "m_fiscal"]
 COLUNAS_PRODES = ["year", "class_name", "main_class", "area_km", "image_date", "state"]
+
+# Autorizacoes do Sinaflor: unica lista de colunas mantidas. Nome do detentor, CPF/CNPJ (mesmo
+# mascarado) e nome do empreendimento NUNCA sao mantidos. `nu_car_imovel` e so de uso interno.
+COLUNAS_AUTORIZACOES = [
+    "objectid", "origem", "nu_autorizacao", "tipo_atividade", "nm_orgao", "municipio", "uf",
+    "dt_valid_inicio", "dt_valid_fim", "status_autorizacao", "nu_car_imovel", "area_pamgia_ha",
+    "bioma_pamgia", "dt_atualizacao",
+]  # fmt: skip
+CAMPOS_DATA_AUTORIZACAO = ("dt_valid_inicio", "dt_valid_fim", "dt_atualizacao")
 
 BIOMA_PRODES = {
     "cerrado": "prodes-cerrado-nb",
@@ -80,11 +96,14 @@ def sessao_http() -> requests.Session:
     return s
 
 
-def _get(sessao: requests.Session, url: str, params: dict | None = None, tentativas: int = 4):
+def _get(
+    sessao: requests.Session, url: str, params: dict | None = None, tentativas: int = 4,
+    timeout: float = TIMEOUT,
+):
     ultimo = None
     for i in range(tentativas):
         try:
-            r = sessao.get(url, params=params, timeout=TIMEOUT)
+            r = sessao.get(url, params=params, timeout=timeout)
             r.raise_for_status()
             return r
         except requests.RequestException as e:  # rede instável: tenta de novo
@@ -187,6 +206,139 @@ def baixar_imoveis(
     )
     gdf = _concatenar(partes, COLUNAS_IMOVEIS)
     return _salvar(gdf, saida, "imoveis")
+
+
+# ------------------------------------------------------------------- autorizações (Sinaflor)
+
+
+def _data_iso(valor) -> str | None:
+    """'28/06/2023 03:00:00' (ou ISO) -> '2023-06-28'; None se vazio ou ilegível."""
+    if valor is None or (isinstance(valor, float) and math.isnan(valor)):
+        return None
+    texto = str(valor).strip()
+    if not texto or texto.lower() in ("none", "nan", "nat"):
+        return None
+    for formato, tam in (("%d/%m/%Y %H:%M:%S", 19), ("%d/%m/%Y", 10), ("%Y-%m-%d", 10)):
+        try:
+            return datetime.strptime(texto[:tam], formato).date().isoformat()
+        except ValueError:
+            continue
+    try:
+        return pd.Timestamp(texto).date().isoformat()
+    except (ValueError, TypeError):
+        return None
+
+
+def limpar_autorizacoes(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Mantém só as colunas permitidas, datas em ISO e sem repetição de `objectid`.
+
+    Descarta nome do detentor, CPF/CNPJ e nome do empreendimento (e qualquer outra coluna).
+    """
+    if gdf.empty:
+        return gpd.GeoDataFrame(
+            {c: [] for c in COLUNAS_AUTORIZACOES}, geometry=[], crs=CRS_GEOGRAFICO
+        )
+    gdf = gdf.copy()
+    for c in COLUNAS_AUTORIZACOES:
+        if c not in gdf.columns:
+            gdf[c] = None
+    for c in CAMPOS_DATA_AUTORIZACAO:
+        gdf[c] = gdf[c].map(_data_iso)
+    gdf = gdf[[*COLUNAS_AUTORIZACOES, "geometry"]]
+    gdf = gdf[~gdf.geometry.isna()]
+    return gdf.drop_duplicates(subset="objectid").reset_index(drop=True)
+
+
+def _contar_wfs(sessao, url: str, camada: str, bbox_param: str) -> int:
+    """Contagem esperada no servidor (resultType=hits); 0 se a resposta não trouxer o número."""
+    import re
+
+    r = _get(
+        sessao, url,
+        {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": camada,
+         "resultType": "hits", "bbox": bbox_param},
+        tentativas=5, timeout=300,
+    )  # fmt: skip
+    m = re.search(r'numberMatched="(\d+)"', r.text)
+    return int(m.group(1)) if m else 0
+
+
+def _ler_paginas_autorizacoes(
+    sessao, bbox_param: str, tam_pagina: int, esperado: int
+) -> list[gpd.GeoDataFrame]:
+    partes: list[gpd.GeoDataFrame] = []
+    inicio = 0
+    while inicio < max(esperado, 1):
+        params = {
+            "service": "WFS", "version": "2.0.0", "request": "GetFeature",
+            "typeNames": CAMADA_SINAFLOR, "outputFormat": "GEOJSON", "bbox": bbox_param,
+            "count": tam_pagina, "startIndex": inicio,
+        }  # fmt: skip
+        feicoes = _get(sessao, URL_SINAFLOR_WFS, params, tentativas=5, timeout=300).json()[
+            "features"
+        ]
+        if feicoes:
+            partes.append(gpd.GeoDataFrame.from_features(feicoes, crs=CRS_GEOGRAFICO))
+        if len(feicoes) < tam_pagina:
+            break
+        inicio += tam_pagina
+    return partes
+
+
+def baixar_autorizacoes(
+    bbox: tuple[float, float, float, float],
+    saida: Path,
+    sessao=None,
+    tam_pagina: int = 200,
+    rodadas: int = 3,
+) -> Path:
+    """Autorizações de supressão do Sinaflor/Ibama (WFS público) dentro de `bbox`.
+
+    `bbox` = (oeste, sul, leste, norte) em graus (SIRGAS 2000). O serviço espera a ordem
+    latitude/longitude e é lento e às vezes incompleto: confere a contagem baixada com a
+    esperada (`resultType=hits`) e repete até `rodadas` vezes. Grava só as colunas de
+    COLUNAS_AUTORIZACOES (sem nome nem CPF) em `saida` e, ao lado, `<saida>.json` com a data da
+    consulta, a contagem esperada e a baixada. Licença de uso: não encontrada (docs/dados.md).
+    """
+    sessao = sessao or sessao_http()
+    inicio_t = time.time()
+    oeste, sul, leste, norte = bbox
+    bbox_param = f"{sul},{oeste},{norte},{leste},EPSG:4674"  # o WFS usa lat,lon neste CRS
+    esperado = _contar_wfs(sessao, URL_SINAFLOR_WFS, CAMADA_SINAFLOR, bbox_param)
+    acumulado = gpd.GeoDataFrame()
+    tentativas = 0
+    for _ in range(max(1, rodadas)):
+        tentativas += 1
+        partes = _ler_paginas_autorizacoes(sessao, bbox_param, tam_pagina, esperado)
+        novo = limpar_autorizacoes(_concatenar(partes, [c for c in COLUNAS_AUTORIZACOES]))
+        acumulado = limpar_autorizacoes(pd.concat([acumulado, novo], ignore_index=True)) if len(
+            acumulado
+        ) else novo
+        if len(acumulado) >= esperado:
+            break
+    gdf = acumulado
+    completo = len(gdf) >= esperado
+    if not completo:
+        print(f"AVISO: autorizacoes incompletas: {len(gdf)} baixadas de {esperado} esperadas.")
+    saida = _salvar(gdf, saida, "autorizacoes")
+    saida.with_name(saida.name + ".json").write_text(
+        json.dumps(
+            {
+                "fonte": f"{URL_SINAFLOR_WFS} ({CAMADA_SINAFLOR})",
+                "data_consulta": datetime.now(UTC).date().isoformat(),
+                "bbox_oeste_sul_leste_norte": list(bbox),
+                "n_esperado_servidor": esperado,
+                "n_baixado": int(len(gdf)),
+                "completo": bool(completo),
+                "rodadas": tentativas,
+                "tempo_s": round(time.time() - inicio_t, 1),
+                "licenca": "nao encontrada",
+            },
+            ensure_ascii=False, indent=2,
+        ),
+        encoding="utf-8",
+    )  # fmt: skip
+    return saida
 
 
 # --------------------------------------------------------------------------- PRODES

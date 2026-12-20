@@ -48,6 +48,12 @@ COLUNAS = [
     ("prioridade", "Prioridade"),
     ("epocas", "Epoca de deteccao"),
 ]
+# Colunas do cruzamento com autorizacoes (so entram com com_autorizacoes=True).
+COLUNAS_AUTORIZACAO = [
+    ("ha_sem_autorizacao", "Ha sem autorizacao encontrada"),
+    ("ha_parcial_a_conferir", "Ha parcial / a conferir"),
+    ("ha_com_autorizacao", "Ha com autorizacao registrada"),
+]
 
 
 # Colunas do relatorio/CSV anonimizado: sem area do imovel nem perda_pct (que, junto com perda_ha,
@@ -100,11 +106,12 @@ def anonimizar_linhas(linhas: list[dict]) -> list[dict]:
     return saida
 
 
-def gravar_csv_anonimizado(linhas: list[dict], caminho: Path) -> Path:
+def gravar_csv_anonimizado(
+    linhas: list[dict], caminho: Path, com_autorizacoes: bool = False
+) -> Path:
     caminho = Path(caminho)
-    campos = [c for c, _ in COLUNAS_ANONIMAS if linhas and c in linhas[0]] or [
-        c for c, _ in COLUNAS_ANONIMAS
-    ]
+    colunas = COLUNAS_ANONIMAS + (COLUNAS_AUTORIZACAO if com_autorizacoes else [])
+    campos = [c for c, _ in colunas if linhas and c in linhas[0]] or [c for c, _ in colunas]
     with open(caminho, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=campos, extrasaction="ignore")
         w.writeheader()
@@ -138,6 +145,48 @@ def _tabela(linhas: list[dict], limite: int, colunas=COLUNAS) -> str:
     return f"<table><thead><tr>{cab}</tr></thead><tbody>{''.join(corpo)}</tbody></table>{nota}"
 
 
+METODO_AUTORIZACOES = (
+    "Autorizacoes: poligonos de supressao (uso alternativo do solo e ASV) do Sinaflor/Ibama "
+    "(WFS publico). Cada poligono de indicio e comparado com as autorizacoes cuja validade se "
+    "sobrepoe ao periodo da deteccao: >= 80% coberto = com autorizacao registrada; entre 10% e "
+    "80%, ou com data de validade ausente = parcial / a conferir; < 10% = sem autorizacao "
+    "encontrada nas bases consultadas."
+)
+
+
+def _bloco_autorizacoes(pasta: Path) -> str:
+    """Secao 'Cruzamento com autorizacoes' a partir de autorizacoes_resumo.json (sem CAR)."""
+    arq = pasta / "autorizacoes_resumo.json"
+    if not arq.exists():
+        return "<p>Cruzamento com autorizacoes: nao executado nesta pasta.</p>"
+    r = json.loads(arq.read_text(encoding="utf-8"))
+    e = html.escape
+    linhas = "".join(
+        f"<tr><td>{e(c)}</td><td>{v['n_poligonos']}</td><td>{v['area_ha']}</td></tr>"
+        for c, v in r["por_classe"].items()
+    )
+    imoveis = ""
+    if r.get("imoveis"):
+        por = r["imoveis"]["n_imoveis_por_classe_predominante"]
+        itens = "".join(f"<li>{e(c)}: {n}</li>" for c, n in por.items())
+        imoveis = (
+            "<p>Imoveis da fila por situacao predominante da perda:</p>"
+            f"<ul>{itens}</ul>"
+            f"<p>Imoveis com algum hectare sem autorizacao encontrada: "
+            f"{r['imoveis']['n_imoveis_com_algum_ha_sem_autorizacao']}.</p>"
+        )
+    consulta = e(str(r.get("data_consulta") or "data nao registrada"))
+    return (
+        "<h2>Cruzamento com autorizacoes de supressao</h2>"
+        f"<p>Fonte: Sinaflor/Ibama (camada publica do WFS), consulta em {consulta}: "
+        f"{r.get('n_baixado')} poligonos baixados de {r.get('n_esperado_servidor')} esperados "
+        f"na regiao. Licenca de uso: nao encontrada.</p>"
+        "<table><thead><tr><th>Situacao nas bases consultadas</th><th>Poligonos</th>"
+        f"<th>Hectares</th></tr></thead><tbody>{linhas}</tbody></table>{imoveis}"
+        f'<p class="aviso">{e(r["limitacao"])}</p>'
+    )
+
+
 def _frase_acuracia_temporal(d: dict) -> str:
     """Frase de concordancia do produto (JSON opcional acuracia_temporal.json)."""
     def n(v):
@@ -161,6 +210,7 @@ def gerar_relatorio(
     resumo_base: dict | None = None,
     max_linhas: int = 50,
     data: str | None = None,
+    com_autorizacoes: bool = False,
 ) -> Path:
     """Monta relatorio.html a partir dos arquivos da pasta de saida do pipeline.
 
@@ -175,7 +225,9 @@ def gerar_relatorio(
     linhas = _ler_tabela(pasta / "imoveis_prioridade.csv")
     if anonimizar:
         linhas = anonimizar_linhas(linhas)
-        gravar_csv_anonimizado(linhas, pasta / "imoveis_prioridade_anonimizado.csv")
+        gravar_csv_anonimizado(
+            linhas, pasta / "imoveis_prioridade_anonimizado.csv", com_autorizacoes
+        )
     acuracia = None
     if (pasta / "acuracia.json").exists():
         acuracia = json.loads((pasta / "acuracia.json").read_text(encoding="utf-8"))
@@ -220,6 +272,12 @@ def gerar_relatorio(
         )
         bloco_epoca = f"<h2>Perda por epoca de deteccao</h2><ul>{itens}</ul>"
     colunas = COLUNAS_ANONIMAS if anonimizar else COLUNAS
+    bloco_aut = ""
+    if com_autorizacoes:
+        colunas = colunas + COLUNAS_AUTORIZACAO
+        bloco_aut = _bloco_autorizacoes(pasta)
+        itens_metodo.append(METODO_AUTORIZACOES)
+        metodo = "".join(f"<li>{e(m)}</li>" for m in itens_metodo)
     aviso_anon = f'<p class="aviso">{e(AVISO_ANONIMIZACAO)}</p>' if anonimizar else ""
     doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
@@ -233,7 +291,7 @@ text-align:left}}.p-alta td{{background:#f4c7c3}}.p-media td{{background:#fce5cd
 <p>Epocas: {e(epocas)} | Base: {e(base)} | Gerado em {e(data or date.today().isoformat())}</p>
 <p class="aviso">{e(AVISO)}</p>
 <h2>Base de referencia</h2>{defasagem}{bloco_acuracia}{bloco_epoca}
-{aviso_anon}<h2>Fila priorizada de imoveis</h2>{_tabela(linhas, max_linhas, colunas)}
+{bloco_aut}{aviso_anon}<h2>Fila priorizada de imoveis</h2>{_tabela(linhas, max_linhas, colunas)}
 <h2>Mapa</h2>{mapa or "<p>Mapa nao disponivel.</p>"}
 <h2>Metodologia</h2><ol>{metodo}</ol>
 <footer class="rodape">{e(ATRIBUICAO)}</footer>

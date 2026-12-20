@@ -15,6 +15,8 @@ import folium  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 
+from inovacar.autorizacoes import CLASSES, COR_CLASSE  # noqa: E402
+
 VERDE = (46, 139, 87)
 VERMELHO = (215, 25, 28)
 ATRIBUICAO = (
@@ -87,7 +89,8 @@ def _camadas_raster(m, saida: Path | None, base_atualizada, rgb_antes, rgb_depoi
 
 
 def _legenda(
-    m, tem_base: bool, epocas: list[str] | None = None, com_imoveis: bool = True
+    m, tem_base: bool, epocas: list[str] | None = None, com_imoveis: bool = True,
+    classes: list[str] | None = None,
 ) -> None:
     linhas = (
         [
@@ -97,7 +100,13 @@ def _legenda(
         if com_imoveis
         else []
     )
-    if epocas:
+    if classes:
+        for c in classes:
+            linhas.append(
+                f'<span style="background:{COR_CLASSE[c]}">&nbsp;&nbsp;&nbsp;</span> Perda: {c}'
+            )
+        linhas.append("<i>Nas bases consultadas; nao e decisao de legalidade.</i>")
+    elif epocas:
         for e in epocas:
             cor = COR_EPOCA.get(e, "#d7191c")
             linhas.append(
@@ -164,6 +173,13 @@ def mapa_html(
         im = imoveis.head(max_imoveis).to_crs(4326)[colunas].copy()
         campos = ["ordem", "perda_ha", "perda_pct", "prioridade"]
         rotulos = ["Posicao na lista", "Perda (ha)", "Perda (% do imovel)", "Prioridade"]
+        if "ha_sem_autorizacao" in imoveis.columns and "classe_autorizacao" in perda.columns:
+            for col, rot in (("ha_sem_autorizacao", "Perda sem autorizacao encontrada (ha)"),
+                             ("ha_parcial_a_conferir", "Perda parcial / a conferir (ha)"),
+                             ("ha_com_autorizacao", "Perda com autorizacao registrada (ha)")):
+                im[col] = imoveis.head(max_imoveis)[col].values
+                campos.append(col)
+                rotulos.append(rot)
         if "cod_imovel" in imoveis.columns:
             im.insert(0, "cod_imovel", imoveis.head(max_imoveis)["cod_imovel"].astype(str).values)
             campos, rotulos = ["cod_imovel"] + campos, ["Codigo do imovel (Sicar)"] + rotulos
@@ -176,7 +192,24 @@ def mapa_html(
             tooltip=folium.GeoJsonTooltip(fields=campos, aliases=rotulos),
             popup=folium.GeoJsonPopup(fields=campos, aliases=rotulos),
         ).add_to(m)  # fmt: skip
-    if len(perda):
+    classes_legenda = None
+    if len(perda) and "classe_autorizacao" in perda.columns:
+        p = perda.to_crs(4326)[["area_ha", "classe_autorizacao", "geometry"]].copy()
+        p["geometry"] = p.geometry.simplify(0.00003)
+        folium.GeoJson(
+            p, name="Perda detectada (por situacao de autorizacao)",
+            style_function=lambda f: {
+                "color": COR_CLASSE.get(f["properties"]["classe_autorizacao"], "#d7191c"),
+                "weight": 0.5, "fillOpacity": 0.7,
+                "fillColor": COR_CLASSE.get(f["properties"]["classe_autorizacao"], "#d7191c"),
+            },
+            tooltip=folium.GeoJsonTooltip(
+                fields=["classe_autorizacao", "area_ha"],
+                aliases=["Autorizacao (bases consultadas)", "Area (ha)"],
+            ),
+        ).add_to(m)  # fmt: skip
+        classes_legenda = [c for c in CLASSES if (p["classe_autorizacao"] == c).any()]
+    elif len(perda):
         por_epoca = "epoca_deteccao" in perda.columns
         p = perda.to_crs(4326)[["area_ha", *(["epoca_deteccao"] if por_epoca else []), "geometry"]]
         p = p.copy()
@@ -194,7 +227,10 @@ def mapa_html(
             },
             tooltip=folium.GeoJsonTooltip(fields=campos_p, aliases=rot_p),
         ).add_to(m)  # fmt: skip
-    _legenda(m, any(n.startswith("Vegetacao") for n in adicionadas), epocas, not anonimizar)
+    _legenda(
+        m, any(n.startswith("Vegetacao") for n in adicionadas), epocas, not anonimizar,
+        classes_legenda,
+    )
     _rodape_atribuicao(m)
     folium.LayerControl().add_to(m)
     m.save(str(caminho))
@@ -224,7 +260,13 @@ def figura_png(
                 ax=ax, facecolor="none", edgecolor=COR[nivel], linewidth=1.2
             )
     perda_itens = []
-    if len(perda) and "epoca_deteccao" in perda.columns:
+    if len(perda) and "classe_autorizacao" in perda.columns:
+        for c in CLASSES:
+            sub = perda[perda["classe_autorizacao"] == c]
+            if len(sub):
+                sub.to_crs(limite.crs).plot(ax=ax, color=COR_CLASSE[c])
+                perda_itens.append(Patch(facecolor=COR_CLASSE[c], label=f"Perda: {c}"))
+    elif len(perda) and "epoca_deteccao" in perda.columns:
         for e, sub in perda.to_crs(limite.crs).groupby("epoca_deteccao"):
             cor = COR_EPOCA.get(e, "#d7191c")
             sub.plot(ax=ax, color=cor)

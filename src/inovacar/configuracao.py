@@ -28,6 +28,7 @@ class Configuracao:
     imoveis: Path = Path()
     prodes: Path | None = None
     cobertura: Path = Path()
+    autorizacoes: Path = Path()
     epocas: dict[str, Epoca] = field(default_factory=dict)
     classes_nativas: list[int] = field(default_factory=list)
     prodes_ano: int | None = None
@@ -91,6 +92,7 @@ def carregar(caminho: Path, raiz: Path | None = None) -> Configuracao:
         imoveis=_caminho("imoveis") or pasta / "imoveis.gpkg",
         prodes=_caminho("prodes") or (pasta / "prodes.gpkg"),
         cobertura=_caminho("cobertura") or pasta / "cobertura.tif",
+        autorizacoes=_caminho("autorizacoes") or pasta / "autorizacoes.gpkg",
         epocas={k: _epoca(v) for k, v in (dados.get("epocas") or {}).items()},
         classes_nativas=[int(c) for c in classes],
         prodes_ano=int(ano) if ano else None,
