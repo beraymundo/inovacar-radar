@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inovacar"
+version = "0.1.0"
+description = "Radar de mapa desatualizado: detecta perda de vegetação nativa com Sentinel-2 e prioriza imóveis do CAR para análise."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.13"
+dependencies = [
+    "numpy",
+    "scipy",
+    "rasterio",
+    "geopandas",
+    "shapely",
+    "pyogrio",
+    "pystac-client",
+    "matplotlib",
+    "folium",
+    "pyyaml",
+    "requests",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+inovacar = "inovacar.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["rede: teste que usa a internet (não roda na CI por padrão)"]
+addopts = "-m 'not rede'"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
