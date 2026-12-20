@@ -50,3 +50,33 @@ Para subir mais seria preciso informação nova, não mais ajuste de limiares: s
 ## Correções de defeitos feitas junto
 
 BUG-06 (vetorização 8-conectada), BUG-07 (CRS métrico obrigatório em `vetorizar`), BUG-08 (CRS dos dois mosaicos conferido), BUG-01 (reflectância fora do int16 vira sem dado), BUG-02 (`max_cenas` por tile), BUG-09 (calibração sem referência: erro), BUG-10 e BUG-11 (PRODES sem coluna de ano: erro; ano nulo ignorado), BUG-12 (a acurácia usa o NBR e a área mínima da CLI) e E501 em `mosaico.py`. Os `xfail` correspondentes foram removidos.
+
+## Série temporal mensal/bimestral (experimento de 2026-12-19, não implementado)
+
+Hipótese: os polígonos do PRODES 2025 perdidos pelo mosaico jun-ago/2025 foram desmatados cedo no ciclo (ago-nov/2024) e em jun-ago/2025 já tinham pasto ou rebrota verde; uma série temporal acharia o solo exposto no meio do ano.
+
+Método (mesma janela de 10 km, mesmo xadrez de 2500 m, base = mosaico jun-ago/2024 e referência PRODES 2025 da rodada anterior): 13 compostos mensais de ago/2024 a ago/2025 (mediana com máscara SCL, `mediana_mascarada`) e 6 bimestrais; cenas com nuvem de cena < 100%. Scripts e cenas em `saidas\exp_serie\` (não versionados). Regras: "pelo menos k compostos com NDVI < x e queda > y em relação à base" (k = 1 ou 2), com ou sem NDVI final jun-ago/2025 < 0,55/0,65/0,75, sozinhas ou unidas à regra atual; variantes só com os meses finais (jul/2025, ago/2025, mín. jul-ago, mai-ago). Calibração por F1 máximo em uma metade, medida na outra, nos dois sentidos.
+
+Dados faltantes (% de pixels da janela sem nenhuma cena válida): ago-nov/2024 0%; dez/2024 74,5%; jan/2025 56,3%; fev/2025 43,4%; mar/2025 63,7%; abr/2025 4,4%; mai-ago/2025 0%. Bimestres dez-jan 40,2%, fev-mar 27,3%. A série fica cega por 4 meses na chuva, e o composto de fev/2025 tem NDVI > 1,5 em parte dos pixels (sombra de nuvem residual), sem confiabilidade.
+
+Resultado (precisão / revocação; A->B = calibra em A, mede em B; o inverso na segunda coluna):
+
+| Regra | A->B | B->A |
+|---|---|---|
+| Linha de base (NDVI 0,35/0,40, jun-ago/2025) | 0,964 / 0,439 | 0,837 / 0,756 |
+| Atual (base + camada NBR) | 0,955 / 0,464 | 0,838 / 0,777 |
+| Série mensal, k=2, só série | 0,773 / 0,414 | 0,514 / 0,754 |
+| Série mensal, k=2, união com a atual | 0,834 / 0,470 | 0,584 / 0,777 |
+| Série bimestral, k=2, só série | 0,952 / 0,417 | 0,644 / 0,647 (com piso 0,85: 0,865 / 0,615) |
+| Série bimestral, k=2, união com a atual | 0,955 / 0,464 | 0,767 / 0,777 |
+| Só composto de ago/2025 como final | 0,924 / 0,421 | 0,431 / 0,896 |
+| Só composto de jul/2025 como final | 0,967 / 0,432 | 0,601 / 0,802 |
+| Qualquer composto mai-ago/2025 (k=1) | 0,924 / 0,421 | 0,431 / 0,896 |
+
+Conclusão: nenhuma regra atinge revocação >= 0,60 com precisão >= 0,85 nos dois sentidos, nem supera a regra atual (0,955 / 0,464 e 0,838 / 0,777). As uniões repetem a revocação da regra atual e perdem precisão; as regras só de série perdem em um dos sentidos. Com k=1 a série aceita ruído sazonal e a precisão cai a 0,43 a 0,54.
+
+Por que a hipótese não se sustenta: a trajetória mediana do NDVI dos pixels de PRODES não detectados (2930 px de vegetação) é 0,71 (ago/2024), 0,62, 0,58, 0,67 (nov), 0,76 (dez), 0,59 (jan), 0,67 (mar), 0,64 (abr), 0,66 (mai), 0,63 (jun), 0,54 (jul), 0,43 (ago/2025), acompanhando a vegetação sem PRODES até abr/2025 (0,79 a 0,76). Não há queda precoce seguida de rebrota: o sinal é fraco e tardio (queda gradual em jul-ago/2025, perto do fim do ciclo), e os detectados caem a ~0,37 já em mai/2025. Uma série não encontra o que o solo nunca mostrou; o limite é o sinal do NDVI/NBR, não a amostragem temporal.
+
+Custo (estimativa; o contador de rede da máquina estava contaminado pela rodada paralela do município e não serviu para medir): 92 cenas em 13 meses para a janela de 100 km², cerca de 333 s de leitura com 6 threads (os dois mosaicos sazonais da linha de base: 36 cenas, ~2 x 245 s medidos na época) e cerca de 3 a 4 MB por cena de janela (estimado), ou ~300 MB por janela de 10 km. Para o município (1513 km², ~15 janelas) seriam ~5 GB e ~1,5 h de leitura, 2,5 vezes o custo atual, sem ganho. Cenas em cache (int16 comprimido): 403 MB para a janela.
+
+Decisão: não implementar a opção `--serie`. Para subir a revocação continua valendo o que a seção anterior apontou: informação nova (radar Sentinel-1, que não depende de nuvem e vê a perda de estrutura), não mais compostos ópticos.
