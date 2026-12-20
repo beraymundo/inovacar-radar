@@ -75,7 +75,7 @@ def test_cli_completa_offline(projeto):
     for nome in ("perda.gpkg", "perda.tif", "limiares.json", "limiares_usados.json",
                  "acuracia.json", "imoveis_prioridade.csv", "imoveis_prioridade.gpkg",
                  "resumo.json", "base_atualizada.tif", "base_atualizada.json",
-                 "mapa_anonimo.html", "relatorio_anonimo.html", "mapa.png"):  # fmt: skip
+                 "mapa_anonimo.html", "relatorio_anonimo.html", "mapa_anonimo.png"):  # fmt: skip
         assert (saida / nome).exists(), nome
     html_rel = [p for p in saida.glob("*.html") if p.name != "mapa_anonimo.html"]
     assert html_rel, "relatorio HTML nao gerado"

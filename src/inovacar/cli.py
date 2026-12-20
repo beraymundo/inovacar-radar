@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import geopandas as gpd
+from shapely.geometry import box
 
 from inovacar import __version__
 from inovacar import acuracia as ac
@@ -41,7 +42,28 @@ def _gravar_json(caminho: Path, dados: dict) -> None:
     caminho.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _exigir(cfg: Configuracao, *arquivos: Path | None) -> None:
+    """Sai com uma linha clara (sem traceback) se faltar arquivo de dados da area."""
+    faltam = [a for a in arquivos if a is not None and not Path(a).exists()]
+    if faltam:
+        nomes = ", ".join(Path(a).name for a in faltam)
+        raise SystemExit(
+            f"faltam os dados de {cfg.slug} ({nomes}): rode python -m inovacar.fontes "
+            f"--codigo-ibge {cfg.codigo_ibge or '<codigo IBGE>'} --uf {cfg.uf or '<UF>'} "
+            f"--bioma <bioma> --saida dados/{cfg.slug} (ver README, 'Baixar os dados')"
+        )
+
+
+def _rel(caminho: Path, raiz: Path) -> str:
+    """Caminho relativo a raiz do projeto (sem expor pasta de usuario); so o nome se fora dela."""
+    try:
+        return Path(caminho).resolve().relative_to(Path(raiz).resolve()).as_posix()
+    except ValueError:
+        return Path(caminho).name
+
+
 def _limites(cfg: Configuracao, janela_km: float | None):
+    _exigir(cfg, cfg.limite)
     limite = gpd.read_file(cfg.limite).to_crs(cfg.epsg)
     xmin, ymin, xmax, ymax = limite.total_bounds
     if janela_km:
@@ -84,11 +106,13 @@ def cmd_rgb(cfg: Configuracao, epoca: str, args) -> None:
 
 
 def _limite_se_janela(cfg: Configuracao):
+    _exigir(cfg, cfg.limite)
     return gpd.read_file(cfg.limite)
 
 
 def _entradas(cfg: Configuracao, saida: Path):
     """Mosaicos, vegetacao da base (sem o que o PRODES de anos anteriores ja marcou) e PRODES."""
+    _exigir(cfg, cfg.cobertura)
     prodes = gpd.read_file(cfg.prodes) if cfg.prodes is not None and cfg.prodes.exists() else None
     excluir = ac.anteriores(prodes, cfg.prodes_ano) if prodes is not None else None
     ent = dt.preparar_entradas(
@@ -104,17 +128,17 @@ def _ler_limiares(caminho: Path) -> dt.Limiares:
     return dt.Limiares(**{k: v for k, v in dados.items() if k in chaves})
 
 
-def _limiares_para_usar(args, saida: Path) -> tuple[dt.Limiares, str]:
+def _limiares_para_usar(args, saida: Path, raiz: Path | None = None) -> tuple[dt.Limiares, str]:
     """Ordem: --limiares arquivo; padrao se --limiares-padrao; senao os desta pasta; senao padrao.
 
     Os limiares NAO sao recalibrados aqui: calibrar so com o comando 'acuracia' (ou
     'executar --calibrar').
     """
     if args.limiares:
-        return _ler_limiares(args.limiares), f"arquivo {args.limiares}"
+        return _ler_limiares(args.limiares), f"arquivo {_rel(args.limiares, raiz or Path.cwd())}"
     arq = saida / "limiares.json"
     if arq.exists() and not args.limiares_padrao:
-        return _ler_limiares(arq), f"calibrados nesta pasta ({arq})"
+        return _ler_limiares(arq), f"calibrados nesta pasta ({_rel(arq, raiz or Path.cwd())})"
     return dt.Limiares(args.queda_ndvi, args.ndvi_final), "padrao da linha de comando"
 
 
@@ -140,7 +164,7 @@ def _ajuste_controle(ent: dict, prodes, limiar_queda: float) -> dict:
 def cmd_detectar(cfg: Configuracao, epoca: str, args) -> None:
     saida = cfg.saida(epoca)
     ent, prodes = _entradas(cfg, saida)
-    lim, origem = _limiares_para_usar(args, saida)
+    lim, origem = _limiares_para_usar(args, saida, cfg.raiz)
     print(f"Limiares ({origem}): {lim}")
     ajuste = None
     desl = 0.0
@@ -160,11 +184,22 @@ def cmd_detectar(cfg: Configuracao, epoca: str, args) -> None:
     print(f"Perda: {len(gdf)} poligonos, {gdf['area_ha'].sum():.1f} ha")
 
 
+def _area_analisada(cfg: Configuracao, janela_km: float | None):
+    """Geometria (CRS metrico) da area analisada: a janela ou o municipio todo."""
+    limite = gpd.read_file(cfg.limite).to_crs(cfg.epsg)
+    if not janela_km:
+        return limite.geometry.union_all()
+    return box(*_limites(cfg, janela_km))
+
+
 def cmd_cruzar(cfg: Configuracao, epoca: str, args) -> None:
     saida = cfg.saida(epoca)
     perda = gpd.read_file(saida / "perda.gpkg")
+    _exigir(cfg, cfg.imoveis)
     imoveis = gpd.read_file(cfg.imoveis)
-    resultado, resumo = cz.cruzar(perda, imoveis, cfg.epsg)
+    resultado, resumo = cz.cruzar(
+        perda, imoveis, cfg.epsg, area_analisada=_area_analisada(cfg, args.janela_km)
+    )
     csv, gpkg = cz.gravar(resultado, saida)
     usados = saida / "limiares_usados.json"
     resumo["limiares"] = (
@@ -174,6 +209,22 @@ def cmd_cruzar(cfg: Configuracao, epoca: str, args) -> None:
         resumo["ajuste_controle"] = resumo["limiares"]["ajuste_controle"]
     _gravar_json(saida / "resumo.json", resumo)
     print(f"{resumo['n_imoveis_com_perda']} imoveis com perda; tabela em {csv}")
+
+
+def _texto_concordancia(rel: dict) -> str:
+    """Linha de concordancia; sem metade de teste (janela pequena), avisa e usa a area toda."""
+    t = rel.get("teste_resumo")
+    aviso = ""
+    if not t or t.get("f1") is None:
+        t = (rel.get("area_toda") or {}).get("geral") or {}
+        aviso = (
+            "AVISO: janela pequena: sem metade de validacao; numeros abaixo sao da area toda, "
+            "usada na calibracao.\n"
+        )
+    return (
+        f"{aviso}Concordancia: precisao {t.get('precisao')}, revocacao {t.get('revocacao')}, "
+        f"F1 {t.get('f1')}"
+    )
 
 
 def cmd_acuracia(cfg: Configuracao, epoca: str, args) -> None:
@@ -211,8 +262,7 @@ def cmd_acuracia(cfg: Configuracao, epoca: str, args) -> None:
         _gravar_json(saida / "limiares.json", lim.dict())
         _gravar_json(saida / "acuracia.json", rel)
         print("Limiares gravados em limiares.json; rode 'detectar' de novo para usa-los.")
-    t = rel["teste_resumo"]
-    print(f"Concordancia: precisao {t['precisao']}, revocacao {t['revocacao']}, F1 {t['f1']}")
+    print(_texto_concordancia(rel))
 
 
 def cmd_mapa(cfg: Configuracao, epoca: str, args) -> None:
@@ -229,7 +279,10 @@ def cmd_mapa(cfg: Configuracao, epoca: str, args) -> None:
             extras[chave] = cfg.saida("atual") / nome  # RGB da epoca atual (2024 x 2026)
     nome = "mapa_anonimo.html" if args.anonimizar else "mapa.html"
     mp.mapa_html(limite, perda, imoveis, saida / nome, anonimizar=args.anonimizar, **extras)
-    mp.figura_png(limite, perda, imoveis, saida / "mapa.png")
+    if args.anonimizar:  # a figura anonima nao desenha imoveis e nao sobrescreve mapa.png
+        mp.figura_png(limite, perda, imoveis, saida / "mapa_anonimo.png", anonimizar=True)
+    else:
+        mp.figura_png(limite, perda, imoveis, saida / "mapa.png")
     print(f"Mapa em {saida / nome}")
 
 

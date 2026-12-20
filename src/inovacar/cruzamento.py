@@ -52,11 +52,14 @@ def cruzar(
     imoveis: gpd.GeoDataFrame,
     epsg: int,
     coluna_codigo: str | None = None,
+    area_analisada=None,
 ) -> tuple[gpd.GeoDataFrame, dict]:
     """Hectares de perda por imovel, ordenados do maior para o menor.
 
     Imoveis sobrepostos sao comuns no CAR: cada imovel recebe a sua perda, mas o total geral
     e calculado sobre a uniao das geometrias, sem contar duas vezes.
+    `area_analisada` (geometria no CRS do `epsg`, opcional): janela ou municipio analisado;
+    `n_imoveis_analisados` conta so os imoveis que tocam essa area (sem ela, conta todos).
     Retorna (imoveis com perda, resumo).
     """
     crs = f"EPSG:{epsg}"
@@ -76,7 +79,10 @@ def cruzar(
     resumo = {
         "n_poligonos_perda": int(len(perda)),
         "perda_total_ha": round(total_perda_ha, 2),
-        "n_imoveis_analisados": int(len(imoveis)),
+        "n_imoveis_analisados": (
+            int(len(imoveis)) if area_analisada is None
+            else int(imoveis.geometry.intersects(area_analisada).sum())
+        ),
         "n_imoveis_sem_geometria_descartados": n_sem_geometria,
     }
     colunas = [coluna_codigo, "area_imovel_ha", "perda_ha", "perda_pct", "n_poligonos",

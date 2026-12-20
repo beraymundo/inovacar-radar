@@ -79,8 +79,11 @@ def test_mapa_camadas_e_anonimizacao(cenario, tmp_path):
     )
     publico = mapa_html(limite, perda, res, tmp_path / "pub.html", **kw).read_text(encoding="utf-8")
     for nome in ("Vegetacao nativa da base", "Base atualizada", "Cor natural antes",
-                 "Cor natural depois", "Legenda", "Imovel 01"):  # fmt: skip
+                 "Cor natural depois", "Legenda"):  # fmt: skip
         assert nome in publico
+    # anonimizado: sem contorno nem tooltip de imovel; so os poligonos de indicio
+    assert "Imovel 01" not in publico and "Imovel, prioridade" not in publico
+    assert "Imoveis com perda" not in publico and "Posicao na lista" not in publico
     assert "data:image/png;base64" in publico
     assert '"A"' not in publico and "cod_imovel" not in publico
 

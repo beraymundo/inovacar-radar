@@ -50,6 +50,38 @@ COLUNAS = [
 ]
 
 
+# Colunas do relatorio/CSV anonimizado: sem area do imovel nem perda_pct (que, junto com perda_ha,
+# permite recalcular a area do imovel). A area entra so em faixas.
+COLUNAS_ANONIMAS = [
+    ("ordem", "#"),
+    ("cod_imovel", "Imovel"),
+    ("faixa_area_ha", "Faixa de area (ha)"),
+    ("perda_ha", "Perda (ha)"),
+    ("prioridade", "Prioridade"),
+    ("epocas", "Epoca de deteccao"),
+]
+AVISO_ANONIMIZACAO = (
+    "Versao anonimizada: sem codigo de imovel, sem contorno de imovel e com a area do imovel em "
+    "faixas. Isso reduz, mas nao elimina, o risco de reidentificacao: os poligonos de indicio "
+    "de perda sao publicos e podem ser cruzados com o Sicar."
+)
+
+
+def faixa_area(area_ha) -> str:
+    """Faixa da area do imovel: <100, 100-500, 500-1000 ou >1000 ha."""
+    try:
+        a = float(area_ha)
+    except (TypeError, ValueError):
+        return ""
+    if a < 100:
+        return "<100"
+    if a < 500:
+        return "100-500"
+    if a <= 1000:
+        return "500-1000"
+    return ">1000"
+
+
 def _ler_tabela(csv_path: Path) -> list[dict]:
     with open(csv_path, encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
@@ -62,13 +94,17 @@ def anonimizar_linhas(linhas: list[dict]) -> list[dict]:
     for i, linha in enumerate(linhas, start=1):
         nova = dict(linha)
         nova["cod_imovel"] = f"Imovel {i:0{largura}d}"
+        if "area_imovel_ha" in nova:
+            nova["faixa_area_ha"] = faixa_area(nova["area_imovel_ha"])
         saida.append(nova)
     return saida
 
 
 def gravar_csv_anonimizado(linhas: list[dict], caminho: Path) -> Path:
     caminho = Path(caminho)
-    campos = [c for c, _ in COLUNAS if linhas and c in linhas[0]] or [c for c, _ in COLUNAS]
+    campos = [c for c, _ in COLUNAS_ANONIMAS if linhas and c in linhas[0]] or [
+        c for c, _ in COLUNAS_ANONIMAS
+    ]
     with open(caminho, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=campos, extrasaction="ignore")
         w.writeheader()
@@ -88,8 +124,8 @@ def _bloco_acuracia(acuracia: dict | None) -> str:
     )
 
 
-def _tabela(linhas: list[dict], limite: int) -> str:
-    cols = [(c, r) for c, r in COLUNAS if not linhas or c in linhas[0]]
+def _tabela(linhas: list[dict], limite: int, colunas=COLUNAS) -> str:
+    cols = [(c, r) for c, r in colunas if not linhas or c in linhas[0]]
     cab = "".join(f"<th>{html.escape(r)}</th>" for _, r in cols)
     corpo = []
     for linha in linhas[:limite]:
@@ -156,8 +192,10 @@ def gerar_relatorio(
         defasagem = "<p>Indice de defasagem da base: nao calculado nesta execucao.</p>"
 
     mapa = ""
-    if (pasta / "mapa.png").exists():
-        b64 = base64.b64encode((pasta / "mapa.png").read_bytes()).decode("ascii")
+    # a figura anonima nao desenha imoveis; a normal nunca entra no relatorio anonimo
+    png = pasta / ("mapa_anonimo.png" if anonimizar else "mapa.png")
+    if png.exists():
+        b64 = base64.b64encode(png.read_bytes()).decode("ascii")
         mapa = f"<img alt='Mapa da perda' style='max-width:100%' src='data:image/png;base64,{b64}'>"
 
     e = html.escape
@@ -181,6 +219,8 @@ def gerar_relatorio(
             for k, v in uniao["por_epoca_deteccao"].items()
         )
         bloco_epoca = f"<h2>Perda por epoca de deteccao</h2><ul>{itens}</ul>"
+    colunas = COLUNAS_ANONIMAS if anonimizar else COLUNAS
+    aviso_anon = f'<p class="aviso">{e(AVISO_ANONIMIZACAO)}</p>' if anonimizar else ""
     doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>InovaCAR - {e(municipio)}</title>
@@ -193,7 +233,7 @@ text-align:left}}.p-alta td{{background:#f4c7c3}}.p-media td{{background:#fce5cd
 <p>Epocas: {e(epocas)} | Base: {e(base)} | Gerado em {e(data or date.today().isoformat())}</p>
 <p class="aviso">{e(AVISO)}</p>
 <h2>Base de referencia</h2>{defasagem}{bloco_acuracia}{bloco_epoca}
-<h2>Fila priorizada de imoveis</h2>{_tabela(linhas, max_linhas)}
+{aviso_anon}<h2>Fila priorizada de imoveis</h2>{_tabela(linhas, max_linhas, colunas)}
 <h2>Mapa</h2>{mapa or "<p>Mapa nao disponivel.</p>"}
 <h2>Metodologia</h2><ol>{metodo}</ol>
 <footer class="rodape">{e(ATRIBUICAO)}</footer>

@@ -29,11 +29,23 @@ O PRODES não é verdade de campo, e nenhuma mancha foi conferida em campo. Ind�
 
 ## Instalação
 
+Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar uma janela de 5 km, cerca de 3 minutos; rodar o município inteiro, algumas horas.
+
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install -e ".[dev]"   # Windows
 # .venv/bin/python -m pip install -e ".[dev]"     # Linux e macOS
 ```
+
+## Baixar os dados (antes de qualquer `executar`)
+
+Os dados não vêm no repositório. Baixe-os uma vez por área (cerca de 2 minutos para Lagoa do Mato); sem isso a CLI para com a mensagem "faltam os dados de <area>":
+
+```bash
+python -m inovacar.fontes --codigo-ibge 2105922 --uf MA --bioma cerrado --saida dados/lagoa_do_mato
+```
+
+Para testar rápido (cerca de 3 minutos), acrescente `--janela-km 5` ao `executar` da seção seguinte. Numa janela pequena não sobra metade do município para validar: a CLI avisa e mostra a concordância da área toda, que foi usada na calibração.
 
 ## Uso
 
@@ -68,13 +80,15 @@ Etapas separadas (todas aceitam `--config` e `--epoca validacao|atual|produto`):
 | `unir` | une as deteccoes de varias epocas (padrao: `validacao` e `atual`; outras com `--epocas`) num produto, com a epoca de deteccao de cada mancha; pasta de saida `produto` (ou `--saida-epoca`) | `perda.gpkg`, `perda.tif`, `uniao.json`, `limiares_usados.json` |
 | `cruzar` | hectares de indicio por imovel do CAR, sem contar duas vezes no total | `imoveis_prioridade.csv`, `.gpkg`, `resumo.json` |
 | `base` | base de vegetacao atualizada (base menos os indicios) e indice de defasagem | `base_atualizada.tif` (COG), `base_atualizada.json` |
-| `mapa` | mapa interativo e figura; com `--anonimizar`, sem codigo de imovel | `mapa.html` ou `mapa_anonimo.html`, `mapa.png` |
-| `relatorio` | relatorio HTML da rodada; com `--anonimizar`, sem codigo de imovel | `relatorio.html` |
+| `mapa` | mapa interativo e figura; com `--anonimizar`, sem codigo nem contorno de imovel (so os poligonos de indicio) | `mapa.html` e `mapa.png`; com `--anonimizar`, `mapa_anonimo.html` e `mapa_anonimo.png` |
+| `relatorio` | relatorio HTML da rodada; com `--anonimizar`, sem codigo de imovel, com a area do imovel em faixas (<100, 100-500, 500-1000, >1000 ha) e sem o percentual de perda | `relatorio.html`; com `--anonimizar`, `relatorio_anonimo.html` e `imoveis_prioridade_anonimizado.csv` |
 | `amostrar` | sorteia pontos estratificados (indicio de perda, vegetacao estavel, outros; tamanhos com `--n-perda`, `--n-estavel`, `--n-outros`, `--semente`) e gera imagens antes/depois para rotular a mao | `amostra/pontos.csv`, `amostra/pontos_estratos.json`, `amostra/png/` |
 | `acuracia-pontos` | le o CSV rotulado (`--rotulos`, coluna `rotulo`: perda, sem_perda ou incerto) e calcula a exatidao ajustada por area (estimador de Olofsson et al., 2014) | `acuracia_pontos.json` |
 | `executar` | `mosaico`, (`rgb` com `--com-rgb`), (`acuracia` com `--calibrar`), `detectar`, `cruzar`, `mapa`, `base` e `relatorio` em sequencia | as de cada etapa |
 
 Os limiares so sao calibrados com `acuracia` (ou `executar --calibrar`), em duas etapas: limiares de NDVI e, com eles fixos, a camada NBR de manchas grandes, que so entra se melhorar o F1 da calibracao. `--limiares arquivo.json` aplica limiares de outra area ou epoca sem recalibrar (com `acuracia`, grava `acuracia_sem_recalibrar.json`), e `limiares_usados.json` registra o que foi usado. A concordancia e medida so dentro do municipio e onde ha dado, e o PRODES de anos anteriores ao de referencia sai da mascara de vegetacao. A amostra de pontos (`amostrar`, `acuracia-pontos`) esta pronta no codigo, mas a rotulagem ainda nao foi feita.
+
+**Sobre a anonimização.** `--anonimizar` troca o código do imóvel por "Imovel NN", tira o contorno dos imóveis do mapa, troca a área do imóvel por faixa e omite o percentual de perda (com os hectares de perda ele permitiria recalcular a área). Isso **reduz, mas não elimina, o risco de reidentificação**: os polígonos de indício de perda são públicos (têm o mesmo caráter dos do PRODES) e podem ser cruzados com o Sicar para achar o imóvel. Trate os arquivos anonimizados como de circulação restrita se o risco importar. As tabelas não anonimizadas (`imoveis_prioridade.csv`) trazem o código do imóvel, dado público do Sicar, e nunca nome ou CPF.
 
 Opcoes uteis: `--janela-km 10` (testa so um quadrado de 10 km no centro do municipio), `--max-cenas`, `--nuvem-max`, `--queda-ndvi`, `--ndvi-final`, `--area-min-ha`.
 

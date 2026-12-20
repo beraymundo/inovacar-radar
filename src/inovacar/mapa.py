@@ -86,11 +86,17 @@ def _camadas_raster(m, saida: Path | None, base_atualizada, rgb_antes, rgb_depoi
     return adicionadas
 
 
-def _legenda(m, tem_base: bool, epocas: list[str] | None = None) -> None:
-    linhas = [
-        f'<span style="background:{COR[n]}">&nbsp;&nbsp;&nbsp;</span> Imovel, prioridade {n}'
-        for n in COR
-    ]
+def _legenda(
+    m, tem_base: bool, epocas: list[str] | None = None, com_imoveis: bool = True
+) -> None:
+    linhas = (
+        [
+            f'<span style="background:{COR[n]}">&nbsp;&nbsp;&nbsp;</span> Imovel, prioridade {n}'
+            for n in COR
+        ]
+        if com_imoveis
+        else []
+    )
     if epocas:
         for e in epocas:
             cor = COR_EPOCA.get(e, "#d7191c")
@@ -132,8 +138,9 @@ def mapa_html(
 ) -> Path:
     """Mapa interativo: limite, perda e imoveis com perda por prioridade.
 
-    `anonimizar=True` (padrao, mapa publico): sem codigo de imovel; os imoveis aparecem como
-    "Imovel 01..." pela ordem da fila. Com False (mapa interno) o codigo entra no tooltip.
+    `anonimizar=True` (padrao, mapa publico): sem codigo de imovel e SEM o contorno dos imoveis
+    (so os poligonos de indicio de perda, que nao trazem ligacao com imovel). Com False (mapa
+    interno) os imoveis aparecem com o codigo no tooltip.
     Camadas opcionais (desligadas no seletor): base atualizada (valores 1 e 2) e RGB antes/depois.
     """
     caminho = Path(caminho)
@@ -152,15 +159,12 @@ def mapa_html(
         lim[["geometry"]], name="Limite municipal",
         style_function=lambda _: {"color": "#333", "weight": 2, "fill": False},
     ).add_to(m)  # fmt: skip
-    if len(imoveis):
+    if len(imoveis) and not anonimizar:
         colunas = ["ordem", "perda_ha", "perda_pct", "prioridade", "geometry"]
         im = imoveis.head(max_imoveis).to_crs(4326)[colunas].copy()
         campos = ["ordem", "perda_ha", "perda_pct", "prioridade"]
         rotulos = ["Posicao na lista", "Perda (ha)", "Perda (% do imovel)", "Prioridade"]
-        if anonimizar:
-            im.insert(0, "imovel", [f"Imovel {int(o):02d}" for o in im["ordem"]])
-            campos, rotulos = ["imovel"] + campos, ["Imovel"] + rotulos
-        elif "cod_imovel" in imoveis.columns:
+        if "cod_imovel" in imoveis.columns:
             im.insert(0, "cod_imovel", imoveis.head(max_imoveis)["cod_imovel"].astype(str).values)
             campos, rotulos = ["cod_imovel"] + campos, ["Codigo do imovel (Sicar)"] + rotulos
         folium.GeoJson(
@@ -190,7 +194,7 @@ def mapa_html(
             },
             tooltip=folium.GeoJsonTooltip(fields=campos_p, aliases=rot_p),
         ).add_to(m)  # fmt: skip
-    _legenda(m, any(n.startswith("Vegetacao") for n in adicionadas), epocas)
+    _legenda(m, any(n.startswith("Vegetacao") for n in adicionadas), epocas, not anonimizar)
     _rodape_atribuicao(m)
     folium.LayerControl().add_to(m)
     m.save(str(caminho))
@@ -203,7 +207,12 @@ def figura_png(
     imoveis: gpd.GeoDataFrame,
     caminho: Path,
     titulo: str = "Perda de vegetacao nativa e imoveis por prioridade",
+    anonimizar: bool = False,
 ) -> Path:
+    """Figura PNG. Com `anonimizar=True` nao desenha o contorno dos imoveis."""
+    if anonimizar:
+        imoveis = imoveis.iloc[0:0]
+        titulo = "Perda de vegetacao nativa (indicios)"
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(9, 9), dpi=130)
@@ -225,7 +234,7 @@ def figura_png(
         perda_itens.append(Patch(facecolor="#d7191c", label="Perda detectada"))
     ax.set_title(titulo)
     ax.set_axis_off()
-    itens = [
+    itens = [] if anonimizar else [
         Patch(edgecolor=c, facecolor="none", label=f"Imovel, prioridade {n}")
         for n, c in COR.items()
     ]
