@@ -79,3 +79,46 @@ def test_roteiros_do_repositorio_validos():
 def test_url_da_cena(tmp_path):
     assert gv.url_da_cena("https://x.org/a", tmp_path) == "https://x.org/a"
     assert gv.url_da_cena("a.html", tmp_path).startswith("file:///")
+
+
+def test_descobrir_variaveis_do_mapa():
+    import gerar_quadros_prototipo as gq
+
+    html = """
+    var map_ab12 = L.map("map_ab12", {});
+    var tile_layer_01 = L.tileLayer(
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png", {});
+    var tile_layer_02 = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/{z}/{y}/{x}", {});
+    var layer_control_x_layers = {
+        base_layers : { "openstreetmap" : tile_layer_01, "Imagem de satelite" : tile_layer_02, },
+        overlays :  {
+            "Vegetacao nativa da base" : image_overlay_a1,
+            "Base atualizada (verde = mantida, vermelho = perda)" : image_overlay_a2,
+            "Cor natural antes" : image_overlay_a3,
+            "Cor natural depois" : image_overlay_a4,
+            "Limite municipal" : geo_json_b1,
+            "Imoveis com perda (prioridade)" : geo_json_b2,
+            "Perda detectada" : geo_json_b3,
+        },
+    };
+    """
+    v = gq.descobrir_variaveis(html)
+    assert v == {"mapa": "map_ab12", "osm": "tile_layer_01", "sat": "tile_layer_02",
+                 "base": "image_overlay_a1", "atual": "image_overlay_a2",
+                 "rgb_antes": "image_overlay_a3", "rgb_depois": "image_overlay_a4",
+                 "lim": "geo_json_b1", "imo": "geo_json_b2", "per": "geo_json_b3"}
+    js = gq._js(v, "estado(0);")
+    assert "M=map_ab12" in js and "IMO=geo_json_b2" in js
+
+
+def test_descobrir_variaveis_sem_camadas_extras_e_erro():
+    import gerar_quadros_prototipo as gq
+
+    html = ('var map_1f = L.map("m");\nvar tile_layer_9 = L.tileLayer(\n"https://x/World_Imagery/{z}");'
+            '\noverlays : { "Limite municipal" : geo_json_7, },')
+    v = gq.descobrir_variaveis(html)
+    assert v["lim"] == "geo_json_7" and "imo" not in v
+    assert "IMO=null" in gq._js(v, "")
+    with pytest.raises(ValueError):
+        gq.descobrir_variaveis("<html></html>")

@@ -8,6 +8,8 @@ houver internet, o quadro é pulado.
 """
 from __future__ import annotations
 
+import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -78,6 +80,22 @@ def cena_nublada(janela_transform, crs, largura, altura) -> np.ndarray | None:
     return None
 
 
+def rgb_natural(nome: str, largura: int, altura: int) -> np.ndarray | None:
+    """Lê rgb_base/rgb_final (.png ou .tif) da pasta de origem, em cor natural, na grade do
+    mosaico. Devolve None se não existir (aí vale a falsa-cor)."""
+    png, tif = JANELA / f"{nome}.png", JANELA / f"{nome}.tif"
+    if png.exists():
+        img = Image.open(png).convert("RGB")
+    elif tif.exists():
+        with rasterio.open(tif) as r:
+            img = Image.fromarray(r.read([1, 2, 3]).transpose(1, 2, 0).astype("uint8"))
+    else:
+        return None
+    if img.size != (largura, altura):
+        img = img.resize((largura, altura), Image.BILINEAR)
+    return np.asarray(img)
+
+
 def main() -> None:
     SAIDA.mkdir(parents=True, exist_ok=True)
     with rasterio.open(JANELA / "mosaico_base.tif") as r:
@@ -90,6 +108,12 @@ def main() -> None:
     base[base <= 0] = np.nan
     final[final <= 0] = np.nan
     fb, ff = falsa_cor(base), falsa_cor(final)
+    nb, nf = rgb_natural("rgb_base", w, h), rgb_natural("rgb_final", w, h)
+    if nb is not None and nf is not None:
+        print("usando cor natural (rgb_base/rgb_final)")
+        salvar(nb, "cor_2024.png")
+        salvar(nf, "cor_2025.png")
+        fb, ff = nb, nf  # os quadros "falsa_*" passam a ser em cor natural
     salvar(fb, "falsa_2024.png")
     salvar(ff, "falsa_2025.png")
     salvar(cor_ndvi(ndvi(base)), "ndvi_2024.png")
@@ -112,37 +136,116 @@ def main() -> None:
         print("cena isolada pulada:", e)
 
 
-if __name__ == "__main__":
-    main()
-
 
 # ---- mapa derivado: cópia do mapa.html com a etiqueta provisória e funções de navegação ----
-def mapa_derivado(sufixo: str = "", inicio: str = "estado(0); vai(-6.0,-43.487,12,0);") -> Path:
-    """Grava video/saida/mapa_prototipo.html (o original fica intacto) com a etiqueta
-    provisória e as funções usadas por js_passos: base de satélite, camadas e zoom."""
-    html = (JANELA / "mapa.html").read_text(encoding="utf-8")
-    extra = """
-<style>.provq{position:fixed;top:18px;left:60px;background:rgba(168,65,43,.88);color:#fff;
-font:600 22px 'Segoe UI',Arial;padding:5px 16px;border-radius:6px;z-index:99998}
-.leaflet-control-layers,.leaflet-control-zoom{display:none!important}</style>
-<div class=provq>[PROVISÓRIO: janela de 10 km]</div>
-<script>
-var M=map_9b8523833d9ab80bfabe066194d766f0, OSM=tile_layer_19c93ffb0ec235004c628bdfe2365d29,
- SAT=tile_layer_756e8489a28bda11138414eadbd8ca11, LIM=geo_json_f8126a73be99c79d793ac7ef0361eeac,
- IMO=geo_json_15751f2f8b3737d697dfafbcd847c2ea, PER=geo_json_12a720a6791acf5005714993983b18b0;
-function vai(lat,lon,z,dy){M.setView([lat,lon],z,{animate:false});if(dy){M.panBy([0,dy],{animate:false})}}
-function estado(n){ // 0 satélite+limite, 1 +imóveis, 2 +perda
- M.removeLayer(OSM); if(!M.hasLayer(SAT)){SAT.addTo(M)}
- [IMO,PER].forEach(l=>M.removeLayer(l)); if(n>=1){IMO.addTo(M)} if(n>=2){PER.addTo(M)}
-}
-""" + inicio + """
-</script>"""
-    saida = RAIZ / "video" / "saida" / f"mapa_prototipo{sufixo}.html"
-    saida.write_text(html.replace("</html>", extra + "\n</html>"), encoding="utf-8")
-    print("ok", saida.name)
-    return saida
+# Os nomes de variáveis do folium (map_<hash>, tile_layer_<hash>...) mudam a cada geração; por
+# isso são descobertos por regex no HTML. As camadas de sobreposição são achadas pelo nome que
+# src/inovacar/mapa.py dá a elas (dicionário "overlays" do controle de camadas).
+ETIQUETA_PADRAO = "[PROVISÓRIO: janela de 10 km]"
+# palavra-chave (minúscula, sem acento) do nome da camada -> chave interna; a ordem importa
+_CAMADAS = (
+    ("cor natural antes", "rgb_antes"), ("cor natural depois", "rgb_depois"),
+    ("base atualizada", "atual"), ("vegetacao nativa", "base"),
+    ("limite municipal", "lim"), ("imoveis", "imo"), ("perda detectada", "per"),
+)
+
+
+def _sem_acento(t: str) -> str:
+    import unicodedata
+
+    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if not unicodedata.combining(c))
+
+
+def descobrir_variaveis(html: str) -> dict:
+    """Acha no HTML do folium: mapa, tiles (osm, sat) e camadas (lim, imo, per, base, atual,
+    rgb_antes, rgb_depois). Camadas ausentes ficam fora do dicionário. Levanta ValueError se
+    não achar o mapa."""
+    m = re.search(r"var (map_[0-9a-f]+)\s*=\s*L\.map\(", html)
+    if not m:
+        raise ValueError("variável do mapa (map_<hash>) não encontrada no HTML")
+    v: dict = {"mapa": m.group(1)}
+    for nome, url in re.findall(r'var (tile_layer_[0-9a-f]+)\s*=\s*L\.tileLayer\(\s*"([^"]+)"', html):
+        u = url.lower()
+        if "openstreetmap" in u:
+            v.setdefault("osm", nome)
+        elif "arcgisonline" in u or "world_imagery" in u or "satellite" in u:
+            v.setdefault("sat", nome)
+    ov = re.search(r"overlays\s*:\s*\{(.*?)\}", html, re.S)
+    if ov:
+        for rotulo, var in re.findall(r'"([^"]+)"\s*:\s*([A-Za-z_][\w]*)', ov.group(1)):
+            r = _sem_acento(rotulo)
+            for palavra, chave in _CAMADAS:
+                if palavra in r:
+                    v.setdefault(chave, var)
+                    break
+    if "sat" not in v:
+        raise ValueError("camada de satélite (tile_layer_<hash>) não encontrada no HTML")
+    return v
+
+
+def _js(v: dict, inicio: str) -> str:
+    def ref(k):
+        return v.get(k, "null")
+
+    return (
+        f"var M={v['mapa']}, OSM={ref('osm')}, SAT={ref('sat')}, LIM={ref('lim')}, "
+        f"IMO={ref('imo')}, PER={ref('per')}, BAS={ref('base')}, ATU={ref('atual')}, "
+        f"RGBA={ref('rgb_antes')}, RGBD={ref('rgb_depois')};\n"
+        "function vai(lat,lon,z,dy){M.setView([lat,lon],z,{animate:false});"
+        "if(dy){M.panBy([0,dy],{animate:false})}}\n"
+        "function rm(l){if(l&&M.hasLayer(l)){M.removeLayer(l)}}\n"
+        "function ad(l){if(l&&!M.hasLayer(l)){l.addTo(M)}}\n"
+        "// n: 0 satélite+limite, 1 +imóveis, 2 +perda; cor: 'antes'|'depois' liga a cor natural\n"
+        "function estado(n,cor){rm(OSM);ad(SAT);[BAS,ATU,RGBA,RGBD,IMO,PER].forEach(rm);ad(LIM);\n"
+        " if(cor=='antes'){ad(RGBA)} if(cor=='depois'){ad(RGBD)}\n"
+        " if(n>=1){ad(IMO)} if(n>=2){ad(PER)}}\n" + inicio
+    )
+
+
+def mapa_derivado(
+    sufixo: str = "",
+    inicio: str = "estado(0); vai(-6.0,-43.487,12,0);",
+    pasta: Path | str = JANELA,
+    etiqueta: str | None = ETIQUETA_PADRAO,
+    saida: Path | str | None = None,
+) -> Path:
+    """Grava uma cópia de <pasta>/mapa.html (o original fica intacto) com a etiqueta provisória
+    (etiqueta=None desliga) e as funções usadas por js_passos: vai, estado, rm, ad."""
+    html = (Path(pasta) / "mapa.html").read_text(encoding="utf-8")
+    v = descobrir_variaveis(html)
+    css = ".leaflet-control-layers,.leaflet-control-zoom{display:none!important}"
+    div = ""
+    if etiqueta:
+        css += (".provq{position:fixed;top:18px;left:60px;background:rgba(168,65,43,.88);"
+                "color:#fff;font:600 22px 'Segoe UI',Arial;padding:5px 16px;border-radius:6px;"
+                "z-index:99998}")
+        div = f"<div class=provq>{etiqueta}</div>"
+    extra = f"\n<style>{css}</style>\n{div}\n<script>\n{_js(v, inicio)}\n</script>"
+    destino = Path(saida) if saida else RAIZ / "video" / "saida" / f"mapa_prototipo{sufixo}.html"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    i = html.rfind("</html>")
+    html = html[:i] + extra + "\n" + html[i:] if i >= 0 else html + extra
+    destino.write_text(html, encoding="utf-8")
+    print("ok", destino.name)
+    return destino
 
 
 if __name__ == "__main__":
-    mapa_derivado()  # cena 4: começa em satélite + limite do município
-    mapa_derivado("_b", "estado(2); vai(-5.987,-43.4828,14,0);")  # cena 5b: perda e imóveis
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--origem", default=str(JANELA), help="pasta com mosaico_*.tif, perda.tif, mapa.html "
+                    "(janela de 10 km, ou saidas/<município>/validacao ou atual)")
+    ap.add_argument("--saida", default=str(SAIDA), help="pasta dos quadros PNG")
+    ap.add_argument("--saida-mapa", default=None, help="pasta do mapa derivado (padrão: video/saida)")
+    ap.add_argument("--sem-etiqueta", action="store_true", help="desliga a etiqueta provisória")
+    ap.add_argument("--etiqueta", default=ETIQUETA_PADRAO)
+    ap.add_argument("--so-mapa", action="store_true", help="não gera os quadros, só o mapa derivado")
+    a = ap.parse_args()
+    JANELA, SAIDA = Path(a.origem), Path(a.saida)
+    et = None if a.sem_etiqueta else a.etiqueta
+    if not a.so_mapa:
+        main()
+    pm = Path(a.saida_mapa) if a.saida_mapa else None
+    nome = lambda suf: (pm / f"mapa_prototipo{suf}.html") if pm else None  # noqa: E731
+    mapa_derivado(pasta=JANELA, etiqueta=et, saida=nome(""))  # cena 4: satélite + limite
+    mapa_derivado("_b", "estado(2); vai(-5.987,-43.4828,14,0);", pasta=JANELA, etiqueta=et,
+                  saida=nome("_b"))  # cena 5b: perda e imóveis
