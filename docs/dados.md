@@ -146,3 +146,10 @@ Pergunta: o pico de 6.047 ha (contra 2.631 ha em 2024) é real ou artefato? Núm
 - URL: `https://terrabrasilis.dpi.inpe.br/geoserver/prodes-mata-atlantica-nb/ows`, camada `yearly_deforestation`, retângulo de Santa Maria de Jetibá (-41,0363 a -40,5953; -20,2274 a -19,9416), `year>=2020`, via `inovacar.fontes.baixar_prodes` (script `saidas\exp_prodes2026\baixar_smj.py`). Acesso em 2026-12-20, sem conta.
 - Arquivo: `dados\prodes2026_ma\prodes_ma_2020_2026.gpkg`, 582 feições (2020: 114, 2021: 138, 2022: 96, 2023: 132, 2024: 57, 2025: 45). **Não existe 2026**: o ano máximo da camada inteira é 2025. Licença: a mesma do TerraBrasilis (seção 3). A cópia anterior (`dados\santa_maria_de_jetiba\prodes.gpkg`) não foi alterada.
 
+
+
+#### 4a-2. MapBiomas 2022 e 2023 (régua de ganho, tarefa B1, obtido em 2026-12-20, sem conta)
+
+- Mesma fonte, URL e licença da 4a (espelho Source Cooperative, CC BY-SA 4.0 declarada, atribuição "MapBiomas Project - Collection 10 of the Annual Land Use Land Cover Maps of Brazil"; espelho não oficial). Anos 2023 e 2022.
+- Saídas: `dados\lagoa_do_mato\mapbiomas_2023.tif` (0,25 MB) e `mapbiomas_2022.tif` (0,24 MB), recortadas com `inovacar.fontes.baixar_mapbiomas` (margem 0) nos limites exatos do `mapbiomas.tif` de 2024; conferido: mesma grade (2.034 x 1.603 px, mesmo transform).
+- Derivado: `dados\lagoa_do_mato\ref_ganho_2023_2024.gpkg` (ganho de vegetação nativa; números e ressalvas em `docs\numeros.md` seção 14, experimental). Por ser derivado do espelho, herda CC BY-SA 4.0.
