@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Alterado
+
+- **Mosaico por blocos com gravação incremental:** `montar_mosaico` grava cada bloco no disco assim que o calcula (novo `GravadorCOG`) e acumula só as estatísticas de cenas válidas (`ContagemCenas`), em vez de guardar a área inteira em memória. A memória passa a depender de cenas x bloco², não da área; resultado idêntico bit a bit ao anterior. Nova opção `--bloco-px` (padrão 512) e script `scripts/medir_ram_mosaico.py`.
+
 ## [1.0.0] - 2026-12-20
 
 Vai virar a versão 1.0.0.
