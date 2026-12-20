@@ -185,7 +185,7 @@ def test_olofsson_conta_manual():
 
 def test_olofsson_variancia_do_produtor_contra_eq9_do_artigo():
     """Compara com a eq. 9 de Olofsson et al. (2014), escrita a parte (forma de matriz)."""
-    N_i = {"perda": 200.0, "estavel": 3200.0, "outros": 6450.0}  # areas do exemplo do artigo
+    N_i = {"perda": 200.0, "estavel": 3200.0, "outros": 6450.0}  # areas sinteticas (inspiradas no exemplo; nao e a Tabela 8)
     n_i = {"perda": 100, "estavel": 200, "outros": 200}
     n_ij = {"perda": 66, "estavel": 9, "outros": 4}  # amostras com referencia = perda
     df = pd.concat([_amostra(e, n_ij[e], n_i[e]) for e in N_i])
@@ -234,3 +234,83 @@ def test_acuracia_de_arquivos(tmp_path):
     r = am.acuracia_de_arquivos(tmp_path / "r.csv", tmp_path / "p.csv", tmp_path / "e.json")
     assert r["pontos_sem_rotulo"] == 1
     assert r["exatidao_usuario_perda"]["valor"] == pytest.approx(0.5)
+
+
+# Olofsson et al. (2014), RSE 148:42-57, secao 5, Tabela 8 (contagens de amostra). Fonte lida
+# do PDF aberto (copia em files01.core.ac.uk/download/pdf/84637113.pdf e no repositorio
+# da Universidade de Nottingham). Linhas = mapa, colunas = referencia
+# (desmatamento, ganho de floresta, floresta estavel, nao-floresta estavel).
+_T8 = np.array([[66, 0, 5, 4], [0, 55, 8, 12], [1, 0, 153, 11], [2, 1, 9, 313]])
+_T8_PIXELS = np.array([200_000, 150_000, 3_200_000, 6_450_000])  # Am,i da Tabela 8 (pixels 30 m)
+_HA_PIXEL = 0.09  # 30 m x 30 m
+
+
+def test_olofsson_exemplo_publicado_tabelas_8_e_9():
+    """Alimenta o estimador com a Tabela 8 e confere o que o artigo publica na secao 5.2.
+
+    O estimador do projeto e binario e tem 3 estratos (perda, estavel, outros). Reducao:
+    perda = "desmatamento" (mapa); estavel = "floresta estavel"; outros = "ganho de floresta"
+    + "nao-floresta estavel" (todas "sem perda" no mapa). Referencia: perda se a referencia
+    for desmatamento. Funde-se ganho com nao-floresta num so estrato (o estimador so tem 3),
+    o que muda pesos e variancia desse estrato: so os numeros que dependem apenas do estrato
+    "desmatamento" saem identicos ao artigo; os demais sao conferidos com tolerancia maior e
+    com a diferenca explicada. Exatidao global do artigo (0,95) e de 4 classes e nao tem
+    equivalente binario, por isso nao e conferida aqui.
+    """
+    n_i = _T8.sum(axis=1)
+    assert n_i.tolist() == [75, 75, 165, 325] and _T8.sum() == 640  # totais da Tabela 8
+    assert _T8_PIXELS.sum() == 10_000_000
+    # --- 1) o proprio calculo de 4 classes (eqs. 4 e 9-10 do artigo), a partir da Tabela 8,
+    # reproduz os numeros publicados: confere a transcricao da tabela.
+    W = _T8_PIXELS / _T8_PIXELS.sum()
+    p = W[:, None] * _T8 / n_i[:, None]  # eq. 4: matriz de area estimada (Tabela 9)
+    assert p[0, 0] == pytest.approx(0.0176, abs=5e-5)
+    assert p[3, 3] == pytest.approx(0.6212, abs=5e-5)
+    assert p.sum(axis=0) == pytest.approx([0.0235, 0.0130, 0.3175, 0.6460], abs=5e-5)
+    area_ha = p[:, 0].sum() * 10_000_000 * _HA_PIXEL
+    assert area_ha == pytest.approx(21_158, abs=1)  # publicado: 21.158 ha
+    pij = _T8[:, 0] / n_i
+    ep_px = np.sqrt((W**2 * pij * (1 - pij) / (n_i - 1)).sum()) * 10_000_000
+    # O artigo imprime EP = 34.097 pixels, mas a margem que ele imprime (68.418 px = 6158 ha)
+    # implica 68.418 / 1,96 = 34.907 pixels: 34.097 e erro de digitacao (algarismos trocados).
+    assert ep_px == pytest.approx(34_907, abs=1)
+    assert 1.96 * ep_px == pytest.approx(68_418, abs=2)  # publicado: 68.418 pixels
+    assert 1.96 * ep_px * _HA_PIXEL == pytest.approx(6158, abs=1)  # publicado: +-6158 ha
+    assert (p.diagonal() / p.sum(axis=1))[0] == pytest.approx(0.88, abs=5e-3)  # UA desmat.
+    assert p.diagonal().sum() == pytest.approx(0.947, abs=1e-3)  # publicado 0,95 +- 0,02
+
+    # --- 2) o estimador do projeto, com a reducao binaria
+    def amostra(estrato, n_perda, n):
+        return pd.DataFrame(
+            {"estrato": estrato, "rotulo": ["perda"] * n_perda + ["sem_perda"] * (n - n_perda)}
+        )
+
+    df = pd.concat(
+        [
+            amostra("perda", 66, 75),  # desmatamento: 66 de 75 eram desmatamento
+            amostra("estavel", 1, 165),  # floresta estavel: 1 de 165
+            amostra("outros", 0 + 2, 75 + 325),  # ganho (0 de 75) + nao-floresta (2 de 325)
+        ]
+    )
+    pix = {"perda": 200_000, "estavel": 3_200_000, "outros": 150_000 + 6_450_000}
+    r = am.estimar_acuracia(df, pix, _HA_PIXEL)
+    assert r["area_total_ha"] == pytest.approx(900_000)
+    assert r["area_perda_mapa_ha"] == pytest.approx(18_000)  # 200.000 px x 0,09
+
+    # exato, so depende do estrato desmatamento: UA = 0,88 +- 0,07
+    ua = r["exatidao_usuario_perda"]
+    assert ua["valor"] == pytest.approx(0.88, abs=5e-3)
+    assert 1.96 * ua["ep"] == pytest.approx(0.07, abs=5e-3)
+
+    # depende da fusao: area de desmatamento 21.158 +- 6.158 ha (artigo). Fundindo ganho com
+    # nao-floresta a proporcao do estrato "outros" passa de 0,0040 (=2/325 x 0,645) para
+    # 0,0033, e a area cai ~2,8%; o IC fica ~10% mais estreito. Valores calculados a mao:
+    # 0,0176 + 0,32/165 + 0,66 x 2/400 = 0,022839 -> 20.555 ha.
+    ar = r["area_perda_estimada_ha"]
+    assert ar["valor"] == pytest.approx(20_555, abs=1)
+    assert ar["valor"] == pytest.approx(21_158, rel=0.035)
+    assert 1.96 * ar["ep"] == pytest.approx(6_158, rel=0.12)
+    # exatidao do produtor do desmatamento: artigo 0,75 +- 0,21; fundido 0,77 +- 0,20
+    pa = r["exatidao_produtor_perda"]
+    assert pa["valor"] == pytest.approx(0.75, abs=0.025)
+    assert 1.96 * pa["ep"] == pytest.approx(0.21, abs=0.02)
