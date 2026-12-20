@@ -1,20 +1,8 @@
 <!doctype html><meta charset=utf-8><link rel=stylesheet href=prototipo.css>
-<body class=escuro><div class=provq>[PROVISÓRIO: janela de 10 km]</div>
-<div class=terml>Terminal: pasta de saídas da janela de teste</div>
+<body class=escuro>
+<div class=terml>Terminal: pasta de saídas do produto (só nomes de arquivo)</div>
 <div class=term id=t></div>
 <script>
-const L=[
-'<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> <span class=c>dir saidas\\lagoa_do_mato\\validacao_janela10km</span>',
-'',
-'    acuracia.json              <span class=d>concordância com o INPE</span>',
-'    imoveis_prioridade.csv     <span class=d>planilha da fila de trabalho</span>',
-'    imoveis_prioridade.gpkg    <span class=d>camada GeoPackage dos imóveis</span>',
-'    mapa.html                  <span class=d>mapa interativo</span>',
-'    mapa.png',
-'    mosaico_base.tif           <span class=d>imagem GeoTIFF, 2024</span>',
-'    mosaico_final.tif          <span class=d>imagem GeoTIFF, 2025</span>',
-'    perda.gpkg                 <span class=d>camada GeoPackage das áreas de indício de perda</span>',
-'    perda.tif',
-'    resumo.json'];
+const L=["<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> <span class=c>dir saidas\\lagoa_do_mato\\produto</span>", "", "    acuracia_temporal.json           concord\u00e2ncia com o INPE", "    base_atualizada.tif        base de vegeta\u00e7\u00e3o atualizada (GeoTIFF)", "    imoveis_prioridade_anonimizado.csv   planilha da fila de trabalho", "    mapa_anonimo.html          mapa interativo", "    mapa_anonimo.png", "    perda.gpkg                 \u00e1reas de ind\u00edcio de perda (GeoPackage)", "    perda.tif", "    relatorio_anonimo.html     relat\u00f3rio da analista", "    resumo.json"];
 document.getElementById('t').innerHTML=L.join('\n');
 </script>

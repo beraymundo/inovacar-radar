@@ -1,18 +1,18 @@
 <!doctype html><meta charset=utf-8><link rel=stylesheet href=prototipo.css>
-<body class=escuro><div class=provq>[PROVISÓRIO: janela de 10 km]</div>
-<img id=a class=img style="left:60px;top:40px;height:1000px;width:1000px" src="../../saida/quadros_prototipo/falsa_2024.png">
-<img id=b class=img style="left:60px;top:40px;height:1000px;width:1000px;opacity:0" src="../../saida/quadros_prototipo/falsa_2025.png">
-<img id=c class=img style="left:60px;top:40px;height:1000px;width:1000px;opacity:0;transition:none" src="../../saida/quadros_prototipo/perda_sobre_2025.png">
-<div class=etq id=ano style="left:80px;top:60px;font-size:44px">Junho a agosto de 2024</div>
-<div class=etq style="left:80px;top:130px;font-size:26px;background:rgba(0,0,0,.5)">Janela de teste de 10 km, Lagoa do Mato (MA). Falsa-cor</div>
-<div class="painel oculto" id=p style="top:100px;width:760px;right:60px"><h3>Fila de imóveis (janela de teste)</h3>
-<table><tr><th>Imóvel</th><th>Perda (ha)</th></tr><tr><td>Imóvel 01</td><td>39,7</td></tr><tr><td>Imóvel 02</td><td>39,7</td></tr><tr><td>Imóvel 03</td><td>7,9</td></tr><tr><td>Imóvel 04</td><td>4,8</td></tr><tr><td>Imóvel 05</td><td>2,9</td></tr></table></div>
-<div class=oculto id=r style="position:absolute;right:60px;top:600px;width:760px;font-size:34px;font-weight:600;line-height:1.6;color:#e9d9a8">&#9679; precisão de 96% com o INPE (metade de teste)<br>&#9679; código aberto<br>&#9679; R$ 0 de licença</div>
+<body class=escuro>
+<img class=img style="left:60px;top:40px;height:1000px;width:784px" src="../../saida/imgs_v1/rgb_2024.png">
+<img id=d class=img style="left:60px;top:40px;height:1000px;width:784px;opacity:0;transition:none" src="../../saida/imgs_v1/rgb_2026.png">
+<img id=c class=img style="left:60px;top:40px;height:1000px;width:784px;opacity:0;transition:none" src="../../saida/imgs_v1/indicio_sobre_2026.png">
+<div class=etq id=ano style="left:80px;top:60px;font-size:36px">RGB 2024 (cor natural), Lagoa do Mato (MA)</div>
+<div class=etq id=leg style="left:80px;top:990px;font-size:26px;opacity:0;background:rgba(150,20,20,.9)">vermelho: indício de perda de vegetação nativa (2024 x 2025 e 2026)</div>
+<div style="position:absolute;left:900px;top:60px;width:960px;font-size:32px;line-height:1.35;color:#e9d9a8" id=h class=oculto>No mapa de referência, estas áreas ainda são vegetação nativa.<br>Mais de <b>7 mil hectares</b> com indício de perda desde 2024 (município todo).</div>
+<div class="painel oculto" id=p style="top:250px;width:900px;right:60px"><h3>Fila de imóveis: 382 com indício (primeiros 5)</h3>
+<table><tr><th>Imóvel</th><th>Indício (ha)</th><th>Prioridade</th><th>Detecção</th></tr><tr><td>Imóvel 001</td><td>1.148,8</td><td>alta</td><td>2025, 2026</td></tr><tr><td>Imóvel 002</td><td>761,7</td><td>alta</td><td>2025, 2026</td></tr><tr><td>Imóvel 003</td><td>531,0</td><td>alta</td><td>2025, 2026</td></tr><tr><td>Imóvel 004</td><td>528,0</td><td>alta</td><td>2025, 2026</td></tr><tr><td>Imóvel 005</td><td>490,0</td><td>alta</td><td>2025, 2026</td></tr></table></div>
+<div class=oculto id=r style="position:absolute;right:60px;top:760px;width:900px;font-size:32px;font-weight:600;line-height:1.7;color:#e9d9a8">&#9679; 75% da área marcada coincide com o INPE (validação)<br>&#9679; código aberto<br>&#9679; R$ 0 de licença</div>
 <script>
 function mostrar(n){
- const b=document.getElementById('b'),c=document.getElementById('c');
- if(n>=1){b.style.opacity=1;document.getElementById('ano').textContent='Junho a agosto de 2025'}
- if(n>=2){c.style.opacity=1}
+ if(n>=1){document.getElementById('d').style.opacity=1;document.getElementById('ano').textContent='RGB 2026 (cor natural), mesmo trecho'}
+ if(n>=2){document.getElementById('c').style.opacity=1;document.getElementById('leg').style.opacity=1;document.getElementById('h').classList.remove('oculto')}
  if(n>=3){document.getElementById('p').classList.remove('oculto')}
  if(n>=4){document.getElementById('r').classList.remove('oculto')}
 }
