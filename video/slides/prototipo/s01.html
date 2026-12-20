@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=prototipo.css>
+<body class=escuro><div class=provq>[PROVISÓRIO: janela de 10 km]</div>
+<img id=a class=img style="left:60px;top:40px;height:1000px;width:1000px" src="../../saida/quadros_prototipo/falsa_2024.png">
+<img id=b class=img style="left:60px;top:40px;height:1000px;width:1000px;opacity:0" src="../../saida/quadros_prototipo/falsa_2025.png">
+<img id=c class=img style="left:60px;top:40px;height:1000px;width:1000px;opacity:0;transition:none" src="../../saida/quadros_prototipo/perda_sobre_2025.png">
+<div class=etq id=ano style="left:80px;top:60px;font-size:44px">Junho a agosto de 2024</div>
+<div class=etq style="left:80px;top:130px;font-size:26px;background:rgba(0,0,0,.5)">Janela de teste de 10 km, Lagoa do Mato (MA). Falsa-cor</div>
+<div class="painel oculto" id=p style="top:100px;width:760px;right:60px"><h3>Fila de imóveis (janela de teste)</h3>
+<table><tr><th>Imóvel</th><th>Perda (ha)</th></tr><tr><td>Imóvel 01</td><td>39,7</td></tr><tr><td>Imóvel 02</td><td>39,7</td></tr><tr><td>Imóvel 03</td><td>7,9</td></tr><tr><td>Imóvel 04</td><td>4,8</td></tr><tr><td>Imóvel 05</td><td>2,9</td></tr></table></div>
+<div class=oculto id=r style="position:absolute;right:60px;top:600px;width:760px;font-size:34px;font-weight:600;line-height:1.6;color:#e9d9a8">&#9679; precisão de 96% com o INPE (metade de teste)<br>&#9679; código aberto<br>&#9679; R$ 0 de licença</div>
+<script>
+function mostrar(n){
+ const b=document.getElementById('b'),c=document.getElementById('c');
+ if(n>=1){b.style.opacity=1;document.getElementById('ano').textContent='Junho a agosto de 2025'}
+ if(n>=2){c.style.opacity=1}
+ if(n>=3){document.getElementById('p').classList.remove('oculto')}
+ if(n>=4){document.getElementById('r').classList.remove('oculto')}
+}
+</script>

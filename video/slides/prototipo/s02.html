@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=prototipo.css>
+<body class=escuro><div class=provq>[PROVISÓRIO: janela de 10 km]</div>
+<div class=terml>Terminal (saída reproduzida dos registros da janela de teste; ritmo acelerado)</div>
+<div class=term id=t></div>
+<script>
+const L=[
+'<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> <span class=c>inovacar executar --config config\\lagoa_do_mato.yaml --epoca validacao --janela-km 10</span>',
+'Mosaico base (2024-06-01 a 2024-08-31)...',
+'  18 cenas, 0.0% sem dado, 244.9 s',
+'Mosaico final (2025-06-01 a 2025-08-31)...',
+'  23 cenas, 0.0% sem dado, 303.4 s',
+"Limiares (calibrados nesta pasta): {'queda_ndvi': 0.35, 'ndvi_final_max': 0.4, 'queda_nbr': None}",
+'Perda: 4 poligonos, 46.4 ha',
+'14 imoveis com perda; tabela em saidas\\lagoa_do_mato\\validacao_janela10km\\imoveis_prioridade.csv',
+'Mapa em saidas\\lagoa_do_mato\\validacao_janela10km\\mapa.html',
+'<span class=d>Município inteiro: [TEMPO_MUNICÍPIO]</span>'];
+function mostrar(n){document.getElementById('t').innerHTML=L.slice(0,n+1).join('\n')+'<span class=c>_</span>'}
+mostrar(0);
+</script>

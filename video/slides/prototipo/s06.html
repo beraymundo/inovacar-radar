@@ -1,0 +1,20 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=prototipo.css>
+<body class=escuro><div class=provq>[PROVISÓRIO: janela de 10 km]</div>
+<div class=terml>Terminal: pasta de saídas da janela de teste</div>
+<div class=term id=t></div>
+<script>
+const L=[
+'<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> <span class=c>dir saidas\\lagoa_do_mato\\validacao_janela10km</span>',
+'',
+'    acuracia.json              <span class=d>concordância com o INPE</span>',
+'    imoveis_prioridade.csv     <span class=d>planilha da fila de trabalho</span>',
+'    imoveis_prioridade.gpkg    <span class=d>camada GeoPackage dos imóveis</span>',
+'    mapa.html                  <span class=d>mapa interativo</span>',
+'    mapa.png',
+'    mosaico_base.tif           <span class=d>imagem GeoTIFF, 2024</span>',
+'    mosaico_final.tif          <span class=d>imagem GeoTIFF, 2025</span>',
+'    perda.gpkg                 <span class=d>camada GeoPackage das áreas de indício de perda</span>',
+'    perda.tif',
+'    resumo.json'];
+document.getElementById('t').innerHTML=L.join('\n');
+</script>
