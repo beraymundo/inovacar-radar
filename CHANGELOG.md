@@ -23,7 +23,8 @@ Vai virar a versão 1.0.0.
 - Rodapé de atribuição das fontes de dados no relatório e no mapa.
 - Imagem Docker construída na CI e publicada no `ghcr.io` a cada tag.
 - Mapa anonimizado de Lagoa do Mato no site do GitHub Pages.
-- Gerador de vídeo: quadros que descobrem sozinhos as camadas do mapa; vídeo do protótipo v0 e pitch v1 com números reais.
+- Subcomando `autorizacoes` (opcional, uso interno, em teste): cruza cada mancha de indício com as autorizações de supressão do Sinaflor/Ibama e classifica em "com autorização registrada", "parcial / a conferir" ou "sem autorização encontrada nas bases consultadas"; `mapa`, `relatorio` e `executar` mostram a classe só com `--com-autorizacoes`. O dado do Sinaflor não é redistribuído.
+- Gerador de vídeo: quadros que descobrem sozinhos as camadas do mapa; vídeos v2 do protótipo e do pitch, com números reais e voz sintética (Piper).
 - Teste de ponta a ponta da CLI sem internet, com checagem de anonimização.
 - Documentos: resultados das rodadas reais (`docs/resultados.md`), experimentos de detecção descartados (`docs/experimentos_deteccao.md`), fontes de dados, licenças e atribuições no README.
 
@@ -41,6 +42,7 @@ Vai virar a versão 1.0.0.
 - Imóvel sem geometria ou com `GeometryCollection` derrubava o cruzamento (BUG-03, BUG-04).
 - Perda ligada só pela diagonal sumia na vetorização (BUG-06).
 - Seleção de cenas podia descartar todas as cenas de uma tile nublada (BUG-02).
+- O total de indício por época no `resumo.json` (`perda_por_epoca_deteccao_ha`) era a soma por imóvel, só dentro de imóveis e com dupla contagem; agora é o total de todos os polígonos, e a soma por imóvel fica em campo separado (BUG-13).
 - Acurácia e `detectar` aplicavam limiares diferentes (BUG-12); calibração sem referência escolhia o canto da grade em silêncio (BUG-09); PRODES sem coluna de ano ou com ano nulo (BUG-10, BUG-11).
 - Reflectância acima de 3,2767 dava a volta no `int16` (BUG-01); CRS em graus e CRS do mosaico final não conferidos (BUG-07, BUG-08).
 - `relatorio --anonimizar` sobrescrevia `relatorio.html` (BUG-E2-01).

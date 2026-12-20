@@ -29,7 +29,7 @@ Limiares usados em todas as rodadas (calibrados só em Lagoa do Mato, validaçã
 
 ### Lagoa do Mato, validação (MapBiomas 2024)
 
-| Recorte | Precisão | Revocação | F1 | Previsto (ha) | Referência (ha) | Acerto (ha) |
+| Recorte | Precisão | Revocação | F1 | Previsto (ha) | Referência (ha) | Coincidência com o PRODES (ha) |
 |---|---|---|---|---|---|---|
 | **Teste** (metade do xadrez não usada na calibração) | 0,7549 | 0,7387 | 0,7467 | 2.859,0 | 2.921,8 | 2.158,2 |
 | Calibração (metade usada para escolher limiares; otimista) | 0,7947 | 0,7932 | 0,7939 | 3.105,5 | 3.111,1 | 2.467,8 |
@@ -99,7 +99,7 @@ Disco (conferido em 2026-12-20): `dados\` 11 MB no total (Lagoa do Mato 5,3 MB, 
 
 ## O que os mapas mostram
 
-- **Lagoa do Mato, validação:** a perda se concentra em quatro regiões, a maior no sudeste (bloco denso de talhões grandes e regulares, típico de abertura mecanizada para agricultura), outras no noroeste, no nordeste/leste e em faixas retilíneas na borda oeste. Há muitos pontos pequenos dispersos pelo centro. Faz sentido para uma área de expansão agrícola no Cerrado maranhense, e os polígonos grandes coincidem com a forma geométrica de desmatamento recente. Pontos isolados pequenos podem ser ruído ou queimada; a revocação baixa em polígonos menores que 5 ha (0,31) mostra que o detector os trata mal. Nenhum polígono foi conferido em imagem de alta resolução.
+- **Lagoa do Mato, validação:** a perda se concentra em quatro regiões, a maior no sudeste (bloco denso de talhões grandes e regulares, típico de abertura mecanizada para agricultura), outras no noroeste, no nordeste/leste e em faixas retilíneas na borda oeste. Há muitos pontos pequenos dispersos pelo centro. Faz sentido para uma área de expansão agrícola no Cerrado maranhense, e os polígonos grandes coincidem com a forma geométrica de desmatamento recente. Pontos isolados pequenos podem ser ruído ou queimada; a revocação baixa em polígonos menores que 5 ha (0,31 na área toda; 0,35 na metade de teste) mostra que o detector os trata mal. Nenhum polígono foi conferido em imagem de alta resolução.
 - **Lagoa do Mato, WorldCover:** praticamente idêntico ao anterior, com um pouco mais de perda no oeste e no centro.
 - **Lagoa do Mato, atual:** o bloco do sudeste e os do noroeste continuam, mas muito menos perda no nordeste/leste e no centro. Plausível em parte (talhões já abertos em 2024 não contam), mas a queda total frente à validação é inesperada (ver acima).
 - **Santa Maria de Jetibá:** 14 manchas pequenas e esparsas, espalhadas pelo centro do município, uma na borda sudoeste e outra no leste, a maioria dentro ou junto de imóveis (21 imóveis com indício). Faz sentido visual para um alarme esparso numa área com pouca perda anual, mas não foram verificadas.
@@ -119,7 +119,7 @@ Feito em 2026-12-20 (item 6 de `docs\revisao_R1.md`). Tudo é cálculo meu sobre
 
 ### Concordância por área (município todo)
 
-| Detecção | Referência | Precisão | Revocação | F1 | Previsto (ha) | Referência (ha) | Acerto (ha) |
+| Detecção | Referência | Precisão | Revocação | F1 | Previsto (ha) | Referência (ha) | Coincidência com o PRODES (ha) |
 |---|---|---|---|---|---|---|---|
 | Atual 2024 x 2026 (3.510,0 ha) | PRODES 2026 prelim. | 0,309 | 0,479 | 0,376 | 3.510,0 | 2.264,1 | 1.084,1 |
 | Atual 2024 x 2026 | PRODES 2025 | 0,560 | 0,325 | 0,411 | 3.510,0 | 6.048,8 | 1.966,0 |
