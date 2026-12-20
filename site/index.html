@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InovaCAR: radar de mapa desatualizado</title>
+<meta name="description" content="Protótipo de código aberto que aponta onde a vegetação nativa mudou e prioriza imóveis do CAR para análise.">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo"><div class="miolo">
+<div class="selo">InovaCAR · Desafio 2 · Enap, MGI e FBDS</div>
+<h1>Radar de mapa desatualizado</h1>
+<p class="sub">Mantém atual o mapa de referência de vegetação usado na análise do Cadastro Ambiental Rural, com imagens de satélite gratuitas e código aberto.</p>
+<div class="botoes">
+<a class="botao" href="https://github.com/beraymundo/inovacar-radar">Repositório no GitHub</a>
+<a class="botao sec" href="mapa.html">Mapa de demonstração</a>
+</div>
+</div></header>
+
+<main class="miolo">
+<h2>O problema</h2>
+<p>O mapa de vegetação usado para checar o CAR envelhece: a vegetação é derrubada ou regenera, e a checagem automática do Sicar passa a errar. Sem um mapa atual, a equipe estadual não sabe onde olhar primeiro.</p>
+<p>O radar compara a base de vegetação nativa com imagens recentes, marca onde houve perda e entrega uma lista priorizada de imóveis para análise, com a acurácia medida e declarada.</p>
+<p class="aviso">Mudança vista por satélite não prova irregularidade: pode haver supressão autorizada. A lista serve para priorizar a análise, não para acusar ninguém.</p>
+
+<h2>Como funciona</h2>
+<ol class="passos">
+<li><strong>Mosaico sem nuvem.</strong> Junta imagens Sentinel-2 de uma estação seca, descarta pixels com nuvem e fica com a mediana.</li>
+<li><strong>Detecção de perda.</strong> Compara dois mosaicos da mesma estação em anos diferentes, dentro da vegetação nativa da base de referência (MapBiomas).</li>
+<li><strong>Cruzamento com o CAR.</strong> Soma os hectares de perda por imóvel cadastrado.</li>
+<li><strong>Saídas.</strong> Tabela priorizada (CSV), camadas (GeoPackage e GeoTIFF) e mapa interativo.</li>
+<li><strong>Acurácia.</strong> Comparação com o PRODES (INPE) em metade da área, não usada para calibrar.</li>
+</ol>
+<p>Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, basta trocar um arquivo de configuração.</p>
+
+<h2>Mapa de demonstração</h2>
+<div class="mapa">
+<p><strong>Em breve.</strong> O mapa interativo será publicado aqui após a primeira rodada completa do radar.</p>
+<p><a href="mapa.html">Abrir a página do mapa</a></p>
+</div>
+
+<h2>Documentos e código</h2>
+<ul class="links">
+<li><a href="https://github.com/beraymundo/inovacar-radar">Repositório do projeto</a></li>
+<li><a href="https://github.com/beraymundo/inovacar-radar/blob/main/docs/metodologia.md">Metodologia</a></li>
+<li><a href="https://github.com/beraymundo/inovacar-radar/blob/main/docs/decisoes.md">Decisões técnicas</a></li>
+<li><a href="https://github.com/beraymundo/inovacar-radar/blob/main/LICENSE">Licença (Apache 2.0)</a></li>
+</ul>
+
+<footer>Protótipo em desenvolvimento. Código aberto, licença Apache 2.0.</footer>
+</main>
+</body>
+</html>
