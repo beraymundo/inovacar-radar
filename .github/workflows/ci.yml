@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -36,7 +36,7 @@ jobs:
         run: pytest -q
 
   video:
-    name: Testes do gerador de vÃ­deo
+    name: Testes do gerador de vídeo
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -45,9 +45,9 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: video/requirements.txt
-      - name: Instalar o mÃ­nimo
+      - name: Instalar o mínimo
         run: |
           python -m pip install --upgrade pip
           pip install pyyaml imageio-ffmpeg pytest numpy rasterio pillow
-      - name: Pytest (vÃ­deo, sem Chrome nem Piper)
+      - name: Pytest (vídeo, sem Chrome nem Piper)
         run: pytest video/tests -q
