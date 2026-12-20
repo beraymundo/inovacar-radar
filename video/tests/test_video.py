@@ -144,3 +144,35 @@ def test_piper_recebe_utf8(monkeypatch, tmp_path):
     narrar.sintetizar_piper("não", tmp_path / "v.wav")
     assert visto["env"]["PYTHONUTF8"] == "1"
     assert visto["env"]["PYTHONIOENCODING"] == "utf-8"
+
+
+def test_classes_indicio():
+    import numpy as np
+    from gerar_imagens_v2 import classes_indicio
+
+    a = np.array([[1, 1, 0, 0]], "uint8")
+    b = np.array([[1, 0, 1, 0]], "uint8")
+    assert classes_indicio(a, b).tolist() == [[2, 1, 3, 0]]
+
+
+def test_pintar_mistura_cor():
+    import numpy as np
+    from gerar_imagens_v2 import pintar
+
+    rgb = np.zeros((1, 2, 3), "uint8")
+    m = np.array([[1.0, 0.0]])
+    out = pintar(rgb, m, (200, 100, 0), 0.5)
+    assert out[0, 0].tolist() == [100, 50, 0] and out[0, 1].tolist() == [0, 0, 0]
+
+
+def test_terminal_omite_comandos_em_desenvolvimento():
+    from capturar_terminal import sem_omitidas
+
+    texto = "usage: x {mosaico,autorizacoes}\n    mosaico  Etapa\n    autorizacoes  Etapa"
+    assert sem_omitidas(texto) == ["    mosaico  Etapa"]
+
+
+def test_pronuncia_inpe_e_notebook():
+    d = narrar.carregar_pronuncia()
+    assert narrar.aplicar_pronuncia("O INPE", d) == "O ínpê"
+    assert narrar.aplicar_pronuncia("um notebook", d) == "um nôutibuk"

@@ -1,9 +1,15 @@
 <!doctype html><meta charset=utf-8><link rel=stylesheet href=prototipo.css>
 <body class=escuro>
-<div class=terml>Terminal (comandos do README; saída resumida dos registros da rodada de Lagoa do Mato)</div>
-<div class=term id=t></div>
+<div class=terml>Terminal real: saída do próprio programa, em trecho (versão 0.1.0)</div>
+<div class=term id=t style="font-size:34px"></div>
+<script src="../../saida/terminal_real.js"></script>
 <script>
-const L=["<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> <span class=c>inovacar executar --config config\\lagoa_do_mato.yaml --epoca atual --limiares saidas\\lagoa_do_mato\\validacao\\limiares.json</span>", "Mosaico base (2024-06-01 a 2024-08-31): 18 cenas", "Mosaico final (2026): cenas Sentinel-2, mediana por pixel", "Perda de vegeta\u00e7\u00e3o nativa detectada", "<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> <span class=c>inovacar unir --config config\\lagoa_do_mato.yaml</span>", "Uni\u00e3o das \u00e9pocas 2025 e 2026: 419 manchas, 7.453,6 ha", "<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> <span class=c>inovacar cruzar --config config\\lagoa_do_mato.yaml --epoca produto</span>", "382 im\u00f3veis com ind\u00edcio; tabela e mapa gravados em saidas\\lagoa_do_mato\\produto", "<span class=d>Tempo real: algumas horas num notebook comum (medido com outras rodadas em paralelo). Ritmo acelerado.</span>"];
-function mostrar(n){document.getElementById('t').innerHTML=L.slice(0,n+1).join('\n')+'<span class=c>_</span>'}
+const P="<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> ";
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function mostrar(n){
+ let h=P+"<span class=c>inovacar --version</span>\n"+esc(REAL.versao.join('\n'))+"\n\n"+P+"<span class=c>inovacar --help</span>\n"+esc(REAL.ajuda.join('\n'));
+ if(n>=1){h=P+"<span class=c>inovacar unir --help</span>\n"+esc(REAL.unir.join('\n'))+"\n\n"+P+"<span class=c>inovacar executar --config config\\lagoa_do_mato.yaml</span>\n<span class=d>(rodada completa: algumas horas num computador comum; ritmo não mostrado)</span>"}
+ document.getElementById('t').innerHTML=h+'<span class=c>_</span>';
+}
 mostrar(0);
 </script>

@@ -1,8 +1,9 @@
 <!doctype html><meta charset=utf-8><link rel=stylesheet href=prototipo.css>
 <body class=escuro>
-<div class=terml>Terminal: pasta de saídas do produto (só nomes de arquivo)</div>
-<div class=term id=t></div>
+<div class=terml>Terminal real: arquivos gravados na pasta de saídas do produto (trecho)</div>
+<div class=term id=t style="font-size:34px"></div>
+<script src="../../saida/terminal_real.js"></script>
 <script>
-const L=["<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> <span class=c>dir saidas\\lagoa_do_mato\\produto</span>", "", "    acuracia_temporal.json           concord\u00e2ncia com o INPE", "    base_atualizada.tif        base de vegeta\u00e7\u00e3o atualizada (GeoTIFF)", "    imoveis_prioridade_anonimizado.csv   planilha da fila de trabalho", "    mapa_anonimo.html          mapa interativo", "    mapa_anonimo.png", "    perda.gpkg                 \u00e1reas de ind\u00edcio de perda (GeoPackage)", "    perda.tif", "    relatorio_anonimo.html     relat\u00f3rio da analista", "    resumo.json"];
-document.getElementById('t').innerHTML=L.join('\n');
+const P="<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> ";
+document.getElementById('t').innerHTML=P+"<span class=c>dir saidas\\lagoa_do_mato\\produto</span>\n\n"+REAL.dir.join('\n')+"\n\n<span class=d>GeoTIFF, GeoPackage, CSV e HTML: formatos abertos.</span>";
 </script>
