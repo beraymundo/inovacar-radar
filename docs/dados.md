@@ -140,3 +140,9 @@ Pergunta: o pico de 6.047 ha (contra 2.631 ha em 2024) é real ou artefato? Núm
 - URL: `https://terrabrasilis.dpi.inpe.br/geoserver/prodes-cerrado-nb/ows`, camada `yearly_deforestation` (mesmo WFS da seção 3), retângulo de Lagoa do Mato, `year>=2020`, via `inovacar.fontes.baixar_prodes`. Acesso em 2026-12-20, sem conta.
 - Arquivo: `dados\prodes2026\prodes_cerrado_2020_2026.gpkg`, 2,7 MB, 2.226 feições (2020 a 2026; 2026 = 275, `image_date` 2026-08-12). Licença: CC BY-SA 4.0 (seção 3).
 - Conferido: as 282 feições de 2025 coincidem em número e área (7.672,4 ha) com a cópia de 19/12 (`dados\lagoa_do_mato\prodes.gpkg`, não alterada). Dentro do município: 2025 = 6.048,8 ha; 2026 = 2.264,1 ha. **Preliminar**: não usar como referência final nem como taxa oficial.
+
+### PRODES Mata Atlântica, tentativa de 2026 (2026-12-20)
+
+- URL: `https://terrabrasilis.dpi.inpe.br/geoserver/prodes-mata-atlantica-nb/ows`, camada `yearly_deforestation`, retângulo de Santa Maria de Jetibá (-41,0363 a -40,5953; -20,2274 a -19,9416), `year>=2020`, via `inovacar.fontes.baixar_prodes` (script `saidas\exp_prodes2026\baixar_smj.py`). Acesso em 2026-12-20, sem conta.
+- Arquivo: `dados\prodes2026_ma\prodes_ma_2020_2026.gpkg`, 582 feições (2020: 114, 2021: 138, 2022: 96, 2023: 132, 2024: 57, 2025: 45). **Não existe 2026**: o ano máximo da camada inteira é 2025. Licença: a mesma do TerraBrasilis (seção 3). A cópia anterior (`dados\santa_maria_de_jetiba\prodes.gpkg`) não foi alterada.
+
