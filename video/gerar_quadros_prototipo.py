@@ -71,7 +71,8 @@ def cena_nublada(janela_transform, crs, largura, altura) -> np.ndarray | None:
         finally:
             c.fechar()
         frac = float(np.mean(~ms.mascara_scl(scl)))
-        print("cena", item.id, "nuvem", item.properties.get("eo:cloud_cover"), "inválido", round(frac, 2))
+        nuvem = item.properties.get("eo:cloud_cover")
+        print("cena", item.id, "nuvem", nuvem, "inválido", round(frac, 2))
         if frac > 0.12:
             return falsa_cor((b * 10000).astype("float32"))
     return None
@@ -94,7 +95,7 @@ def main() -> None:
     salvar(cor_ndvi(ndvi(base)), "ndvi_2024.png")
     salvar(cor_ndvi(ndvi(final)), "ndvi_2025.png")
     sobre = ff.copy()
-    # contorno vermelho forte nas áreas de indício de perda (dilatadas para aparecerem em tela cheia)
+    # contorno vermelho nas áreas de indício de perda (dilatadas para aparecer em tela cheia)
     from scipy.ndimage import binary_dilation
 
     anel = binary_dilation(perda, iterations=4)
