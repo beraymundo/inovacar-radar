@@ -1,0 +1,354 @@
+"""Obtenção de dados abertos: limite municipal, imóveis do CAR, PRODES e cobertura do solo.
+
+Todas as funções recebem o código IBGE (7 dígitos) e o caminho de saída, e só usam fontes
+abertas, sem conta. Dados pessoais (nome, CPF) nunca são mantidos: os imóveis passam por uma
+lista de colunas permitidas.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import ssl
+import time
+from pathlib import Path
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import requests
+from requests.adapters import HTTPAdapter
+from shapely.geometry import box
+
+URL_IBGE_MALHA = "https://servicodados.ibge.gov.br/api/v3/malhas/municipios/{codigo}"
+URL_IBGE_LOCALIDADE = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios/{codigo}"
+URL_CAR_WFS = "https://geoserver.car.gov.br/geoserver/sicar/wfs"
+URL_PRODES_WFS = "https://terrabrasilis.dpi.inpe.br/geoserver/{ws}/ows"
+URL_WORLDCOVER = (
+    "https://esa-worldcover.s3.eu-central-1.amazonaws.com/{versao}/{ano}/map/"
+    "ESA_WorldCover_10m_{ano}_{versao}_{tile}_Map.tif"
+)
+# Caminho histórico do MapBiomas (acesso anônimo fechado em 2026-12; ver docs/dados.md).
+URL_MAPBIOMAS = (
+    "https://storage.googleapis.com/mapbiomas-public/initiatives/brasil/"
+    "collection_{colecao}/lclu/coverage/brasil_coverage_{ano}.tif"
+)
+
+CRS_GEOGRAFICO = "EPSG:4674"  # SIRGAS 2000
+
+# Única lista de colunas mantidas dos imóveis (sem nome, sem CPF).
+COLUNAS_IMOVEIS = ["cod_imovel", "area", "condicao", "status_imovel", "tipo_imovel", "m_fiscal"]
+COLUNAS_PRODES = ["year", "class_name", "main_class", "area_km", "image_date", "state"]
+
+BIOMA_PRODES = {
+    "cerrado": "prodes-cerrado-nb",
+    "mata_atlantica": "prodes-mata-atlantica-nb",
+}
+
+# Classes ESA WorldCover consideradas vegetação nativa (10 árvores, 20 arbustos,
+# 90 áreas úmidas herbáceas, 95 mangue). A classe 30 (campo) mistura pasto e campo nativo.
+CLASSES_NATIVAS_WORLDCOVER = [10, 20, 90, 95]
+
+TIMEOUT = 120
+
+
+class FonteIndisponivel(RuntimeError):
+    """A fonte não pôde ser obtida sem conta ou captcha."""
+
+
+class _AdaptadorTlsAntigo(HTTPAdapter):
+    """O servidor do CAR só aceita suítes TLS 1.2 RSA antigas; relaxa só o nível de segurança."""
+
+    def init_poolmanager(self, *args, **kwargs):
+        ctx = ssl.create_default_context()
+        ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
+        kwargs["ssl_context"] = ctx
+        super().init_poolmanager(*args, **kwargs)
+
+
+def sessao_http() -> requests.Session:
+    s = requests.Session()
+    s.headers["User-Agent"] = "inovacar/0.1 (prototipo de codigo aberto)"
+    s.mount("https://geoserver.car.gov.br", _AdaptadorTlsAntigo())
+    return s
+
+
+def _get(sessao: requests.Session, url: str, params: dict | None = None, tentativas: int = 4):
+    ultimo = None
+    for i in range(tentativas):
+        try:
+            r = sessao.get(url, params=params, timeout=TIMEOUT)
+            r.raise_for_status()
+            return r
+        except requests.RequestException as e:  # rede instável: tenta de novo
+            ultimo = e
+            time.sleep(2 * (i + 1))
+    raise FonteIndisponivel(f"Falha ao acessar {url}: {ultimo}")
+
+
+def _salvar(gdf: gpd.GeoDataFrame, saida: Path, camada: str) -> Path:
+    saida = Path(saida)
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    if saida.exists():
+        saida.unlink()
+    gdf.to_file(saida, layer=camada, driver="GPKG")
+    return saida
+
+
+# --------------------------------------------------------------------------- limite
+
+
+def baixar_limite(codigo_ibge: int | str, saida: Path, sessao=None) -> Path:
+    """Limite do município (API de malhas do IBGE) em GeoPackage, SIRGAS 2000."""
+    sessao = sessao or sessao_http()
+    codigo = str(codigo_ibge)
+    r = _get(
+        sessao,
+        URL_IBGE_MALHA.format(codigo=codigo),
+        {"formato": "application/vnd.geo+json", "qualidade": "maxima"},
+    )
+    gdf = gpd.GeoDataFrame.from_features(r.json()["features"], crs=CRS_GEOGRAFICO)
+    if gdf.empty:
+        raise FonteIndisponivel(f"IBGE não devolveu geometria para {codigo}")
+    gdf = gdf.dissolve().reset_index(drop=True)
+    gdf["codigo_ibge"] = int(codigo)
+    try:
+        nome = _get(sessao, URL_IBGE_LOCALIDADE.format(codigo=codigo)).json()["nome"]
+    except (FonteIndisponivel, KeyError, ValueError):
+        nome = ""
+    gdf["nome"] = nome
+    return _salvar(gdf[["codigo_ibge", "nome", "geometry"]], saida, "limite")
+
+
+# --------------------------------------------------------------------------- WFS genérico
+
+
+def _paginar_wfs(
+    sessao, url: str, camada: str, cql: str, tam_pagina: int = 2000, extra: dict | None = None
+) -> list[gpd.GeoDataFrame]:
+    """Lê todas as páginas de um WFS 2.0 em GeoJSON (paginação por startIndex)."""
+    partes: list[gpd.GeoDataFrame] = []
+    inicio = 0
+    while True:
+        params = {
+            "service": "WFS",
+            "version": "2.0.0",
+            "request": "GetFeature",
+            "typeNames": camada,
+            "outputFormat": "application/json",
+            "cql_filter": cql,
+            "count": tam_pagina,
+            "startIndex": inicio,
+        }
+        params.update(extra or {})
+        dados = _get(sessao, url, params).json()
+        feicoes = dados.get("features", [])
+        if feicoes:
+            partes.append(gpd.GeoDataFrame.from_features(feicoes, crs=CRS_GEOGRAFICO))
+        if len(feicoes) < tam_pagina:
+            break
+        inicio += tam_pagina
+    return partes
+
+
+def _concatenar(partes: list[gpd.GeoDataFrame], colunas: list[str]) -> gpd.GeoDataFrame:
+    if not partes:
+        return gpd.GeoDataFrame({c: [] for c in colunas}, geometry=[], crs=CRS_GEOGRAFICO)
+    gdf = gpd.GeoDataFrame(
+        pd.concat(partes, ignore_index=True), geometry="geometry", crs=CRS_GEOGRAFICO
+    )
+    existentes = [c for c in colunas if c in gdf.columns]
+    return gdf[[*existentes, "geometry"]]
+
+
+# --------------------------------------------------------------------------- imóveis do CAR
+
+
+def baixar_imoveis(
+    codigo_ibge: int | str, uf: str, saida: Path, sessao=None, tam_pagina: int = 2000
+) -> Path:
+    """Imóveis do CAR do município (WFS público do Sicar), sem nome nem CPF."""
+    sessao = sessao or sessao_http()
+    camada = f"sicar:sicar_imoveis_{uf.lower()}"
+    partes = _paginar_wfs(
+        sessao,
+        URL_CAR_WFS,
+        camada,
+        f"cod_municipio_ibge={int(codigo_ibge)}",
+        tam_pagina,
+        {"sortBy": "cod_imovel", "srsName": CRS_GEOGRAFICO},
+    )
+    gdf = _concatenar(partes, COLUNAS_IMOVEIS)
+    return _salvar(gdf, saida, "imoveis")
+
+
+# --------------------------------------------------------------------------- PRODES
+
+
+def baixar_prodes(
+    bioma: str,
+    bbox: tuple[float, float, float, float],
+    saida: Path,
+    sessao=None,
+    ano_minimo: int | None = None,
+    tam_pagina: int = 5000,
+) -> Path:
+    """Desmatamento anual do PRODES (WFS do INPE) dentro do retângulo (lon/lat), com o ano."""
+    sessao = sessao or sessao_http()
+    ws = BIOMA_PRODES[bioma]
+    x0, y0, x1, y1 = bbox
+    cql = f"BBOX(geom,{x0},{y0},{x1},{y1},'EPSG:4326')"
+    if ano_minimo:
+        cql += f" AND year>={int(ano_minimo)}"
+    partes = _paginar_wfs(
+        sessao,
+        URL_PRODES_WFS.format(ws=ws),
+        f"{ws}:yearly_deforestation",
+        cql,
+        tam_pagina,
+        {"sortBy": "uuid", "srsName": CRS_GEOGRAFICO},
+    )
+    gdf = _concatenar(partes, COLUNAS_PRODES)
+    return _salvar(gdf, saida, "prodes")
+
+
+def hectares_dentro(gdf: gpd.GeoDataFrame, limite: gpd.GeoDataFrame, epsg: int) -> float:
+    """Área (ha) das feições dentro do limite, calculada na projeção métrica `epsg`."""
+    if gdf.empty:
+        return 0.0
+    a = gdf.to_crs(epsg).geometry.make_valid()
+    lim = limite.to_crs(epsg).geometry.make_valid().union_all()
+    return float(a.intersection(lim).area.sum() / 10_000)
+
+
+# --------------------------------------------------------------------------- cobertura
+
+
+def tiles_worldcover(bbox: tuple[float, float, float, float]) -> list[str]:
+    """Nomes dos blocos de 3 x 3 graus (canto sudoeste) que cobrem o retângulo."""
+    x0, y0, x1, y1 = bbox
+    nomes = []
+    for lat in range(math.floor(y0 / 3) * 3, math.floor(y1 / 3) * 3 + 1, 3):
+        for lon in range(math.floor(x0 / 3) * 3, math.floor(x1 / 3) * 3 + 1, 3):
+            ns = "N" if lat >= 0 else "S"
+            ew = "E" if lon >= 0 else "W"
+            nomes.append(f"{ns}{abs(lat):02d}{ew}{abs(lon):03d}")
+    return nomes
+
+
+def baixar_worldcover(
+    bbox: tuple[float, float, float, float],
+    saida: Path,
+    ano: int = 2021,
+    versao: str = "v200",
+    margem: float = 0.005,
+) -> Path:
+    """Recorta o ESA WorldCover 10 m (COG público na AWS, CC BY 4.0) para o retângulo."""
+    import rasterio
+    from rasterio.merge import merge
+
+    x0, y0, x1, y1 = bbox
+    area = (x0 - margem, y0 - margem, x1 + margem, y1 + margem)
+    urls = [URL_WORLDCOVER.format(versao=versao, ano=ano, tile=t) for t in tiles_worldcover(area)]
+    abertos = [rasterio.open(u) for u in urls]
+    try:
+        dados, transform = merge(abertos, bounds=area, nodata=0)
+        perfil = abertos[0].profile
+    finally:
+        for d in abertos:
+            d.close()
+    perfil.update(
+        driver="GTiff",
+        height=dados.shape[1],
+        width=dados.shape[2],
+        transform=transform,
+        compress="deflate",
+        tiled=True,
+        blockxsize=256,
+        blockysize=256,
+        nodata=0,
+    )
+    saida = Path(saida)
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(saida, "w", **perfil) as dst:
+        dst.write(dados)
+    return saida
+
+
+def baixar_mapbiomas(
+    bbox: tuple[float, float, float, float], saida: Path, colecao: str, ano: int, sessao=None
+) -> Path:
+    """Tenta o GeoTIFF anual do MapBiomas em armazenamento público; falha com clareza."""
+    import rasterio
+    from rasterio.windows import from_bounds
+
+    sessao = sessao or sessao_http()
+    url = URL_MAPBIOMAS.format(colecao=colecao, ano=ano)
+    r = sessao.get(url, headers={"Range": "bytes=0-3"}, timeout=TIMEOUT)
+    if r.status_code not in (200, 206):
+        raise FonteIndisponivel(
+            f"MapBiomas coleção {colecao} {ano}: HTTP {r.status_code} sem conta em {url}. "
+            "Baixar pela plataforma (exige login) ou usar baixar_worldcover()."
+        )
+    with rasterio.open(url) as src:
+        janela = from_bounds(*bbox, transform=src.transform).round_offsets().round_lengths()
+        dados = src.read(1, window=janela)
+        perfil = src.profile
+        transform = src.window_transform(janela)
+    perfil.update(
+        height=dados.shape[0],
+        width=dados.shape[1],
+        transform=transform,
+        count=1,
+        compress="deflate",
+    )
+    Path(saida).parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(saida, "w", **perfil) as dst:
+        dst.write(np.asarray(dados), 1)
+    return Path(saida)
+
+
+# --------------------------------------------------------------------------- orquestração
+
+
+def baixar_area(
+    codigo_ibge: int | str,
+    uf: str,
+    bioma: str,
+    pasta: Path,
+    ano_prodes_minimo: int | None = 2020,
+) -> dict[str, Path]:
+    """Baixa limite, imóveis, PRODES e cobertura de um município para `pasta`."""
+    pasta = Path(pasta)
+    sessao = sessao_http()
+    out = {"limite": baixar_limite(codigo_ibge, pasta / "limite.gpkg", sessao)}
+    bbox = tuple(gpd.read_file(out["limite"]).total_bounds)
+    out["imoveis"] = baixar_imoveis(codigo_ibge, uf, pasta / "imoveis.gpkg", sessao)
+    out["prodes"] = baixar_prodes(
+        bioma, bbox, pasta / "prodes.gpkg", sessao, ano_minimo=ano_prodes_minimo
+    )
+    out["cobertura"] = baixar_worldcover(bbox, pasta / "cobertura.tif")
+    return out
+
+
+def bbox_do_limite(caminho: Path) -> tuple[float, float, float, float]:
+    return tuple(gpd.read_file(caminho).to_crs(CRS_GEOGRAFICO).total_bounds)
+
+
+def _retangulo(bbox):  # utilidade para testes e mapas
+    return box(*bbox)
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description="Baixa os dados abertos de um município.")
+    p.add_argument("--codigo-ibge", required=True)
+    p.add_argument("--uf", required=True)
+    p.add_argument("--bioma", required=True, choices=sorted(BIOMA_PRODES))
+    p.add_argument("--saida", required=True, type=Path)
+    a = p.parse_args(argv)
+    for nome, caminho in baixar_area(a.codigo_ibge, a.uf, a.bioma, a.saida).items():
+        print(nome, caminho)
+
+
+if __name__ == "__main__":
+    main()

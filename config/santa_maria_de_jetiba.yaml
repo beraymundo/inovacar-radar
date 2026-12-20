@@ -1,0 +1,30 @@
+# Configuração da área. Caminhos relativos à raiz do projeto.
+nome: Santa Maria de Jetibá
+uf: ES
+codigo_ibge: 3204559
+epsg: 31984  # SIRGAS 2000 / UTM 24S
+bioma: mata_atlantica
+
+dados:
+  limite: dados/santa_maria_de_jetiba/limite.gpkg
+  imoveis: dados/santa_maria_de_jetiba/imoveis.gpkg
+  prodes: dados/santa_maria_de_jetiba/prodes.gpkg
+  cobertura: dados/santa_maria_de_jetiba/cobertura.tif
+
+# Base de vegetação nativa: ESA WorldCover v200 (2021), 10 m. O MapBiomas não tem acesso
+# anônimo (ver docs/dados.md). Classes nativas: 10 árvores, 20 arbustos, 90 áreas úmidas
+# herbáceas, 95 mangue. A classe 30 (campo) fica fora: mistura pasto e campo nativo.
+cobertura:
+  fonte: ESA WorldCover v200 2021
+  classes_nativas: [10, 20, 90, 95]
+
+epocas:
+  validacao:
+    antes: ["2024-06-01", "2024-08-31"]
+    depois: ["2025-06-01", "2025-08-31"]
+  atual:
+    antes: ["2025-06-01", "2025-08-31"]
+    depois: ["2026-06-01", "2026-08-31"]
+
+prodes:
+  ano_referencia: 2025  # PRODES 2025 (ago/2024 a jul/2025), referência da validação
