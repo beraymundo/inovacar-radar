@@ -45,7 +45,32 @@ Os dados não vêm no repositório. Baixe-os uma vez por área (cerca de 2 minut
 python -m inovacar.fontes --codigo-ibge 2105922 --uf MA --bioma cerrado --saida dados/lagoa_do_mato
 ```
 
-Para testar rápido (cerca de 3 minutos), acrescente `--janela-km 5` ao `executar` da seção seguinte. Numa janela pequena não sobra metade do município para validar: a CLI avisa e mostra a concordância da área toda, que foi usada na calibração.
+## Fluxo rápido (janela de 5 km, ~10 min)
+
+Do clone limpo ao produto completo numa janela de 5 km no centro de Lagoa do Mato. Tempos medidos em 20/12/2026: instalar cerca de 2,5 min, dados cerca de 2 min, cada `executar` cerca de 2 min, os demais comandos 4 a 6 s. Numa janela pequena não sobra metade do município para validar: a CLI avisa e mostra a concordância da área toda, que foi usada na calibração.
+
+```bash
+# 1. fontes (uma vez por área)
+python -m inovacar.fontes --codigo-ibge 2105922 --uf MA --bioma cerrado --saida dados/lagoa_do_mato
+# 2. época de validação, calibrando os limiares
+inovacar executar --config config/lagoa_do_mato.yaml --epoca validacao --calibrar --janela-km 5
+# 3. época atual, com os limiares calibrados (sem recalibrar)
+inovacar executar --config config/lagoa_do_mato.yaml --epoca atual \
+    --limiares saidas/lagoa_do_mato/validacao/limiares.json --janela-km 5
+# 4. une as duas épocas no produto e gera as saídas (versão interna)
+inovacar unir      --config config/lagoa_do_mato.yaml
+inovacar cruzar    --config config/lagoa_do_mato.yaml --epoca produto
+inovacar base      --config config/lagoa_do_mato.yaml --epoca produto
+inovacar mapa      --config config/lagoa_do_mato.yaml --epoca produto
+inovacar relatorio --config config/lagoa_do_mato.yaml --epoca produto
+# 5. versão anonimizada (sem código de imóvel; não aceita --com-autorizacoes)
+inovacar mapa      --config config/lagoa_do_mato.yaml --epoca produto --anonimizar
+inovacar relatorio --config config/lagoa_do_mato.yaml --epoca produto --anonimizar
+# 6. amostra para rotulagem manual
+inovacar amostrar  --config config/lagoa_do_mato.yaml --epoca produto
+```
+
+A pasta `produto` não tem imagens próprias, então o `amostrar` nela avisa "Sem imagens (rgb ou mosaico): PNGs não gerados" e grava só a tabela de pontos. Para os PNGs antes/depois, rode o `executar` dos passos 2 e 3 com `--com-rgb` (gera `rgb_base.tif` e `rgb_final.tif`) e use `amostrar --epoca atual` (ou `validacao`), que têm as imagens. Opcional: `inovacar autorizacoes --config ... --epoca produto` e, depois, `mapa`/`relatorio` com `--com-autorizacoes` (só na versão interna; a versão `--anonimizar` recusa a combinação).
 
 ## Uso
 

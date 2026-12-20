@@ -542,11 +542,18 @@ def _area_km2(cfg: Configuracao, janela_km: float | None) -> float | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for fluxo in (sys.stdout, sys.stderr):  # acentos corretos em pipe no Windows (cp1252)
+        try:
+            fluxo.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass  # fluxo trocado (ex.: captura do pytest) sem reconfigure
     parser = _parser()
     args = parser.parse_args(argv)
     if not args.comando:
         parser.print_help()
         return 0
+    if args.anonimizar and getattr(args, "com_autorizacoes", False):
+        raise SystemExit("Recusado: classes de autorização não saem em versão anonimizada.")
     cfg = carregar(args.config)
     t0 = time.time()
     with ex.etapa(args.comando, cfg.saida(args.epoca), args, _area_km2(cfg, args.janela_km)):

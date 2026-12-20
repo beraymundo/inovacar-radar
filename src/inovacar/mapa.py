@@ -154,6 +154,8 @@ def mapa_html(
     """
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
+    if anonimizar:  # classes de autorizacao nao saem em versao anonimizada
+        perda = perda.drop(columns=["classe_autorizacao"], errors="ignore")
     lim = limite.to_crs(4326)
     minx, miny, maxx, maxy = lim.total_bounds
     m = folium.Map(location=[(miny + maxy) / 2, (minx + maxx) / 2], tiles="OpenStreetMap")
@@ -249,6 +251,7 @@ def figura_png(
     if anonimizar:
         imoveis = imoveis.iloc[0:0]
         titulo = "Perda de vegetacao nativa (indicios)"
+        perda = perda.drop(columns=["classe_autorizacao"], errors="ignore")
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(9, 9), dpi=130)

@@ -274,6 +274,16 @@ def area(tmp_path):
     return tmp_path
 
 
+def sem_classes(texto: str) -> bool:
+    """True se o texto nao traz classe, coluna nem secao do cruzamento com autorizacoes."""
+    t = texto.lower()
+    marcas = ("ha_sem_autoriza", "ha_parcial", "ha_com_autoriza", "classe_autoriza",
+              "sem autorização encontrada", "sem autorizacao encontrada",
+              "com autorização registrada", "com autorizacao registrada",
+              "cruzamento com autoriza", "parcial / a conferir")  # fmt: skip
+    return not any(m in t for m in marcas)
+
+
 def rodar(area, *args):
     cfg = str(area / "config" / "area.yaml")
     assert cli.main([args[0], "--config", cfg, "--epoca", "atual", *args[1:]]) == 0
@@ -291,17 +301,52 @@ def test_cli_autorizacoes_mapa_relatorio(area):
     assert fila.loc[1, "ha_sem_autorizacao"] == pytest.approx(1.0, abs=1e-2)
     assert "nu_car_imovel" not in fila.columns
 
-    rodar(area, "mapa", "--com-autorizacoes", "--anonimizar")
-    rodar(area, "relatorio", "--com-autorizacoes", "--anonimizar")
+    rodar(area, "mapa", "--com-autorizacoes")
+    rodar(area, "relatorio", "--com-autorizacoes")
+    interno = (pasta / "relatorio.html").read_text(encoding="utf-8")
+    assert "sem autorização encontrada nas bases consultadas" in interno
+
+    # versao anonima (sem a flag): nada de autorizacao, mesmo com perda_autorizacao.gpkg na pasta
+    rodar(area, "mapa", "--anonimizar")
+    rodar(area, "relatorio", "--anonimizar")
     anon = (pasta / "relatorio_anonimo.html").read_text(encoding="utf-8")
     assert "SEGREDO" not in anon and "OUTRO-456" not in anon
-    assert "sem autorização encontrada nas bases consultadas" in anon
-    assert "ilegal" not in anon.lower().replace("nao prova irregularidade", "")
-    mapa = (pasta / "mapa_anonimo.html").read_text(encoding="utf-8")
-    assert "SEGREDO" not in mapa and "sem autorização encontrada" in mapa
+    assert sem_classes(anon)
+    assert "SEGREDO" not in (pasta / "mapa_anonimo.html").read_text(encoding="utf-8")
     csv_anon = (pasta / "imoveis_prioridade_anonimizado.csv").read_text(encoding="utf-8")
-    assert "SEGREDO" not in csv_anon and "ha_sem_autorizacao" in csv_anon
+    assert "SEGREDO" not in csv_anon and sem_classes(csv_anon)
 
     rodar(area, "relatorio")  # sem a flag: nada de autorizacao
     normal = (pasta / "relatorio.html").read_text(encoding="utf-8")
     assert "Cruzamento com autorizacoes" not in normal
+
+
+def test_cli_recusa_anonimizar_com_autorizacoes(area, capsys):
+    pasta = area / "saidas" / "area" / "atual"
+    cfg = str(area / "config" / "area.yaml")
+    for cmd in ("mapa", "relatorio", "executar"):
+        with pytest.raises(SystemExit) as erro:
+            cli.main([cmd, "--config", cfg, "--epoca", "atual", "--anonimizar",
+                      "--com-autorizacoes"])  # fmt: skip
+        assert "não saem em versão anonimizada" in str(erro.value)
+    assert not (pasta / "mapa_anonimo.html").exists()
+    assert not (pasta / "relatorio_anonimo.html").exists()
+
+
+def test_funcoes_anonimas_ignoram_autorizacao_por_codigo(area):
+    from inovacar import mapa as mp
+    from inovacar import relatorio as rl
+
+    pasta = area / "saidas" / "area" / "atual"
+    rodar(area, "autorizacoes")
+    # relatorio chamado por codigo com as duas opcoes: autorizacao e ignorada
+    rl.gerar_relatorio(pasta, "X", "ep", "base", anonimizar=True, com_autorizacoes=True)
+    assert sem_classes((pasta / "relatorio_anonimo.html").read_text(encoding="utf-8"))
+    assert sem_classes((pasta / "imoveis_prioridade_anonimizado.csv").read_text(encoding="utf-8"))
+    # mapa chamado por codigo com perda ja classificada
+    perda = gpd.read_file(pasta / "perda_autorizacao.gpkg")
+    assert "classe_autorizacao" in perda.columns
+    limite = perda.copy()
+    imoveis = gpd.read_file(pasta / "imoveis_prioridade.gpkg")
+    mp.mapa_html(limite, perda, imoveis, pasta / "m.html", anonimizar=True)
+    assert sem_classes((pasta / "m.html").read_text(encoding="utf-8"))

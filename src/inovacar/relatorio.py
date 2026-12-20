@@ -106,11 +106,10 @@ def anonimizar_linhas(linhas: list[dict]) -> list[dict]:
     return saida
 
 
-def gravar_csv_anonimizado(
-    linhas: list[dict], caminho: Path, com_autorizacoes: bool = False
-) -> Path:
+def gravar_csv_anonimizado(linhas: list[dict], caminho: Path) -> Path:
+    """CSV anonimizado: nunca grava colunas de autorizacao (nao saem em versao anonima)."""
     caminho = Path(caminho)
-    colunas = COLUNAS_ANONIMAS + (COLUNAS_AUTORIZACAO if com_autorizacoes else [])
+    colunas = COLUNAS_ANONIMAS
     campos = [c for c, _ in colunas if linhas and c in linhas[0]] or [c for c, _ in colunas]
     with open(caminho, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=campos, extrasaction="ignore")
@@ -220,14 +219,14 @@ def gerar_relatorio(
     'Imovel NN' e grava imoveis_prioridade_anonimizado.csv ao lado.
     """
     pasta = Path(pasta)
+    if anonimizar:  # classes de autorizacao nao saem em versao anonimizada
+        com_autorizacoes = False
     nome = "relatorio_anonimo.html" if anonimizar else "relatorio.html"
     saida_html = Path(saida_html) if saida_html else pasta / nome
     linhas = _ler_tabela(pasta / "imoveis_prioridade.csv")
     if anonimizar:
         linhas = anonimizar_linhas(linhas)
-        gravar_csv_anonimizado(
-            linhas, pasta / "imoveis_prioridade_anonimizado.csv", com_autorizacoes
-        )
+        gravar_csv_anonimizado(linhas, pasta / "imoveis_prioridade_anonimizado.csv")
     acuracia = None
     if (pasta / "acuracia.json").exists():
         acuracia = json.loads((pasta / "acuracia.json").read_text(encoding="utf-8"))
