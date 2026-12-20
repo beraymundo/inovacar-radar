@@ -21,7 +21,7 @@ Linguagem: o que está aqui é "concordância com o PRODES/INPE" e "indício de 
 
 Limiares usados em todas as rodadas (calibrados só em Lagoa do Mato, validação, metade "calibração" do xadrez de blocos de 5 km): queda de NDVI 0,30; NDVI final máximo 0,50; camada de manchas grandes (>= 12 ha): queda de NBR 0,30 e NBR final máximo 0,20. Não foram recalibrados nas demais rodadas (`limiares_usados.json` registra a origem). Grade de Lagoa do Mato: 4.669 x 5.959 pixels de 10 m. Todas as rodadas tiveram 0,0% de pixel sem dado (mediana de 18 a 22 cenas válidas por pixel em Lagoa do Mato; 9 a 11 no ES).
 
-Índice de defasagem da base: Lagoa do Mato validação, 5.964,4 ha de 217.113,0 ha de vegetação nativa da base = 2,747%; atual, 1,617%; ES, 24,7 de 63.168,3 ha = 0,039%; WorldCover, 6.033,6 de 223.697,1 ha = 2,697%. A rodada atual detecta menos que a de validação mesmo cobrindo um intervalo maior (2024 x 2026 contra 2024 x 2025). Não investiguei a causa; hipóteses (não testadas): estação de 2026 mais úmida e verde (pastagem e rebrota passam do limiar de NDVI), rebrota de áreas limpas em 2025, ou diferença de mosaico. Não tratar como "menos desmatamento em 2026". Vale uma investigação antes de apresentar essa rodada como produto.
+Índice de defasagem da base: Lagoa do Mato validação, 5.964,4 ha de 217.113,0 ha de vegetação nativa da base = 2,747%; atual, 1,617%; ES, 24,7 de 63.168,3 ha = 0,039%; WorldCover, 6.033,6 de 223.697,1 ha = 2,697%. A rodada atual detecta menos que a de validação mesmo cobrindo um intervalo maior; causa investigada em 2026-12-20, ver o parágrafo "Por que a atual detecta menos" abaixo. Não tratar como "menos desmatamento em 2026".
 
 ## Concordância com o PRODES 2025 (por área, pixels de 10 m)
 
@@ -80,6 +80,8 @@ Interpretação: a taxa de alarme falso é o complemento da precisão, 70%, mas 
 
 Sem PRODES de referência para 2025-2026 na época atual (acurácia não se aplica). Só indícios: 3.510,0 ha em 136 polígonos; 2.850,3 ha dentro de imóveis do CAR e 659,7 ha fora; 195 imóveis com indício (68 alta, 57 média, 70 baixa).
 
+**Por que a atual detecta menos (E2-02, investigado em 2026-12-20; contas minhas, aproximação em pixels de 10 m).** Os mosaicos base de validação e atual são idênticos (mesmas 18 cenas, mesmos valores nas bandas red, nir e swir22, diferença máxima 0), então a diferença vem do mosaico final. O de 2025 é escuro em todas as classes (NDVI médio da vegetação fora do PRODES 2025: 0,713 em 2024, 0,584 em 2025, 0,682 em 2026; pasto estável: 0,420, 0,334, 0,483), e o de 2026 volta ao nível de 2024. Nas áreas do PRODES 2025 com vegetação na base (5.883 ha), o NDVI vai de 0,776 (2024) a 0,363 (2025) e 0,557 (2026): 82% dos pixels ficam abaixo de 0,50 em 2025 e só 34% em 2026. Dos 5.964 ha da validação, 3.944 ha somem na atual, quase todos por falharem nas duas condições (queda de NDVI acima de 0,30 e NDVI final abaixo de 0,50). Dos hectares detectados, 77,6% caem no PRODES 2025 na validação e 55,6% na atual. Conclusão: a diferença é esperada num detector de duas datas (área limpa em 2025 que reverdece até 2026 sai do alerta) e não é defeito do mosaico; os 3.510 ha são "perda ainda não recuperada em 2026". Também há indício de que 2025 foi anômalo (escuro até em pasto), por razão não investigada. Recomendação: declarar a diferença, não recalibrar, e, se for preciso capturar limpezas revegetadas, usar uma época intermediária (2025) com união das detecções (7.454 ha), em vez de "mínimo do NDVI". Detalhes e números em `docs\bugs.md` (E2-02) e `saidas\exp_atual\comparacao_validacao_atual.json`.
+
 ## Tempo, memória e disco
 
 Todas as rodadas de mosaico correram em paralelo na mesma máquina (rede de cerca de 6,7 MB/s no total, 9,8 GB de RAM, cerca de 0,6 a 1,8 GB livres durante as rodadas). Os tempos de mosaico estão, portanto, inflados pela concorrência e pela rede; não use como tempo de produto.
@@ -109,7 +111,7 @@ Em cada pasta de rodada (validação e atual de Lagoa do Mato, ES): `base_atuali
 
 ## Pendências e observações
 
-- Investigar por que a rodada atual detecta 41% menos hectares que a validação (acima).
+- Rodada atual com 41% menos hectares que a validação: investigado, ver parágrafo "Por que a atual detecta menos". Falta só decidir se entra a época intermediária 2025.
 - Os mosaicos de Lagoa do Mato (validação) foram feitos antes da correção de BUG-02 (cenas por tile) e os de Santa Maria de Jetibá e atual depois, ou durante; o coordenador disse que o mosaico segue válido. Não refiz para comparar.
 - O ES tem poucos polígonos de referência e quase todos pequenos; para medir alarme falso de forma robusta é preciso mais de um município de Mata Atlântica ou mais de um ano.
 - A acurácia da área toda e a do teste divergem em poucos pontos; citar o teste.
