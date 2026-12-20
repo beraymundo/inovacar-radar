@@ -7,6 +7,9 @@ from pathlib import Path
 
 import yaml
 
+# Epoca derivada (sem datas): uniao das deteccoes de varias epocas (comando 'unir').
+EPOCA_PRODUTO = "produto"
+
 
 @dataclass
 class Epoca:
@@ -31,6 +34,10 @@ class Configuracao:
     resolucao: float = 10.0
     cobertura_fonte: str = ""
     raiz: Path = Path()
+
+    def rotulo_epoca(self, epoca: str) -> str:
+        """Ano em que a epoca termina (ex.: "2026"); serve de rotulo em epoca_deteccao."""
+        return self.epocas[epoca].final[1][:4]
 
     def saida(self, epoca: str) -> Path:
         return self.raiz / "saidas" / self.slug / epoca

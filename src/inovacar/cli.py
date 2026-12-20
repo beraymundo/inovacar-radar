@@ -20,11 +20,12 @@ from inovacar import deteccao as dt
 from inovacar import mapa as mp
 from inovacar import mosaico as ms
 from inovacar import relatorio as rl
-from inovacar.configuracao import Configuracao, carregar
+from inovacar import uniao as un
+from inovacar.configuracao import EPOCA_PRODUTO, Configuracao, carregar
 
 SUBCOMANDOS = (
     "mosaico", "detectar", "cruzar", "acuracia", "mapa", "base", "relatorio", "executar", "rgb",
-    "amostrar", "acuracia-pontos",
+    "amostrar", "acuracia-pontos", "unir",
 )  # fmt: skip
 
 
@@ -203,9 +204,38 @@ def cmd_base(cfg: Configuracao, epoca: str, args) -> None:
     print(f"Indice de defasagem: {resumo['indice_defasagem_pct']}% da vegetacao nativa da base")
 
 
+def cmd_unir(cfg: Configuracao, epoca: str, args) -> None:
+    """Une (OU) as perdas de varias epocas num produto, com o atributo epoca_deteccao."""
+    nomes = args.epocas or ["validacao", "atual"]
+    destino = args.saida_epoca or EPOCA_PRODUTO
+    caminhos = {}
+    for nome in nomes:
+        _epoca(cfg, nome)
+        tif = cfg.saida(nome) / "perda.tif"
+        if not tif.exists():
+            raise SystemExit(f"Falta {tif}: rode 'detectar' na epoca '{nome}' antes de unir.")
+        caminhos[cfg.rotulo_epoca(nome)] = tif
+    try:
+        res = un.unir(caminhos, cfg.saida(destino), args.area_min_ha, cfg.resolucao)
+    except ValueError as erro:
+        raise SystemExit(f"Nao foi possivel unir: {erro}") from erro
+    res["epocas_origem"] = nomes
+    _gravar_json(cfg.saida(destino) / "uniao.json", res)
+    print(f"Produto '{destino}': {res['n_poligonos']} poligonos, {res['area_ha']} ha")
+    for r, v in res["por_epoca_deteccao"].items():
+        print(f"  {r}: {v['n_poligonos']} poligonos, {v['area_ha']} ha")
+
+
 def cmd_relatorio(cfg: Configuracao, epoca: str, args) -> None:
-    ep = _epoca(cfg, epoca)
-    epocas = f"{ep.base[0]} a {ep.base[1]} contra {ep.final[0]} a {ep.final[1]}"
+    if epoca == EPOCA_PRODUTO:
+        epocas = "uniao das deteccoes " + " e ".join(
+            f"{cfg.epocas[n].base[0]} a {cfg.epocas[n].base[1]} contra "
+            f"{cfg.epocas[n].final[0]} a {cfg.epocas[n].final[1]}"
+            for n in ("validacao", "atual") if n in cfg.epocas
+        )  # fmt: skip
+    else:
+        ep = _epoca(cfg, epoca)
+        epocas = f"{ep.base[0]} a {ep.base[1]} contra {ep.final[0]} a {ep.final[1]}"
     caminho = rl.gerar_relatorio(
         cfg.saida(epoca), cfg.nome, epocas, cfg.cobertura_fonte or "base de cobertura da area",
         anonimizar=args.anonimizar,
@@ -306,6 +336,8 @@ def _parser() -> argparse.ArgumentParser:
         s.add_argument(
             "--anonimizar", action="store_true", help="relatorio e mapa sem codigo de imovel"
         )
+        s.add_argument("--epocas", nargs="+", default=None, help="'unir': epocas a unir")
+        s.add_argument("--saida-epoca", default=None, help="'unir': pasta de saida (produto)")
         s.add_argument("--n-perda", type=int, default=50, help="comando 'amostrar'")
         s.add_argument("--n-estavel", type=int, default=30, help="comando 'amostrar'")
         s.add_argument("--n-outros", type=int, default=20, help="comando 'amostrar'")
