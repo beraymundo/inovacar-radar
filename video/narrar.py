@@ -14,7 +14,10 @@ from pathlib import Path
 import yaml
 
 RAIZ = Path(__file__).resolve().parents[1]
-MODELO_PIPER = RAIZ / "ferramentas" / "piper" / "pt_BR-faber-medium.onnx"
+# Voz padrão; outra voz (ex.: a do autor, treinada à parte) pela variável INOVACAR_VOZ.
+MODELO_PIPER = Path(
+    os.environ.get("INOVACAR_VOZ", RAIZ / "ferramentas" / "piper" / "pt_BR-faber-medium.onnx")
+)
 PRONUNCIA = Path(__file__).resolve().parent / "pronuncia.yaml"
 
 
