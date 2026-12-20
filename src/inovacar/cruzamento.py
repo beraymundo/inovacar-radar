@@ -1,0 +1,112 @@
+"""Cruzamento das areas de perda com os imoveis do CAR."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import geopandas as gpd
+import pandas as pd
+from shapely import make_valid
+
+CANDIDATOS_CODIGO = ("cod_imovel", "cod_imovel_car", "codigo", "cod_car", "car")
+
+
+def achar_coluna_codigo(imoveis: gpd.GeoDataFrame) -> str | None:
+    minusculas = {c.lower(): c for c in imoveis.columns}
+    for nome in CANDIDATOS_CODIGO:
+        if nome in minusculas:
+            return minusculas[nome]
+    return None
+
+
+def prioridade(perda_ha: float, perda_pct: float) -> str:
+    if perda_ha >= 5 or perda_pct >= 20:
+        return "alta"
+    if perda_ha >= 1 or perda_pct >= 5:
+        return "media"
+    return "baixa"
+
+
+def cruzar(
+    perda: gpd.GeoDataFrame,
+    imoveis: gpd.GeoDataFrame,
+    epsg: int,
+    coluna_codigo: str | None = None,
+) -> tuple[gpd.GeoDataFrame, dict]:
+    """Hectares de perda por imovel, ordenados do maior para o menor.
+
+    Imoveis sobrepostos sao comuns no CAR: cada imovel recebe a sua perda, mas o total geral
+    e calculado sobre a uniao das geometrias, sem contar duas vezes.
+    Retorna (imoveis com perda, resumo).
+    """
+    crs = f"EPSG:{epsg}"
+    perda = perda.to_crs(crs)
+    imoveis = imoveis.to_crs(crs).copy()
+    imoveis["geometry"] = imoveis.geometry.apply(make_valid)
+    coluna_codigo = coluna_codigo or achar_coluna_codigo(imoveis)
+    if coluna_codigo is None:
+        imoveis["cod_imovel"] = [f"sem_codigo_{i}" for i in range(len(imoveis))]
+        coluna_codigo = "cod_imovel"
+    imoveis = imoveis.reset_index(drop=True)
+    imoveis["_idx"] = imoveis.index
+    imoveis["area_imovel_ha"] = imoveis.geometry.area / 10_000
+
+    total_perda_ha = float(perda.geometry.area.sum() / 10_000)
+    resumo = {
+        "n_poligonos_perda": int(len(perda)),
+        "perda_total_ha": round(total_perda_ha, 2),
+        "n_imoveis_analisados": int(len(imoveis)),
+    }
+    colunas = [coluna_codigo, "area_imovel_ha", "perda_ha", "perda_pct", "n_poligonos",
+               "prioridade", "geometry"]  # fmt: skip
+    if perda.empty or imoveis.empty:
+        resumo.update(n_imoveis_com_perda=0, perda_em_imoveis_ha=0.0, perda_fora_imoveis_ha=
+                      round(total_perda_ha, 2))  # fmt: skip
+        vazio = gpd.GeoDataFrame(columns=colunas, geometry="geometry", crs=crs)
+        return vazio, resumo
+
+    inter = gpd.overlay(
+        imoveis[["_idx", "geometry"]], perda[["id_perda", "geometry"]],
+        how="intersection", keep_geom_type=True,
+    )  # fmt: skip
+    inter["ha"] = inter.geometry.area / 10_000
+    por_imovel = inter.groupby("_idx").agg(
+        perda_ha=("ha", "sum"), n_poligonos=("id_perda", "nunique")
+    )
+    resultado = imoveis.join(por_imovel, on="_idx", how="inner")
+    resultado["perda_pct"] = resultado["perda_ha"] / resultado["area_imovel_ha"] * 100
+    resultado["prioridade"] = [
+        prioridade(h, p) for h, p in zip(resultado["perda_ha"], resultado["perda_pct"], strict=True)
+    ]
+    resultado = resultado.sort_values("perda_ha", ascending=False).reset_index(drop=True)
+    resultado.insert(0, "ordem", resultado.index + 1)
+    resultado = resultado[["ordem", *colunas]]
+    for c in ("area_imovel_ha", "perda_ha", "perda_pct"):
+        resultado[c] = resultado[c].round(3)
+
+    uniao_imoveis = imoveis.geometry.union_all()
+    dentro_ha = float(perda.geometry.intersection(uniao_imoveis).area.sum() / 10_000)
+    soma_por_imovel = float(resultado["perda_ha"].sum())
+    resumo.update(
+        n_imoveis_com_perda=int(len(resultado)),
+        perda_em_imoveis_ha=round(dentro_ha, 2),
+        perda_fora_imoveis_ha=round(total_perda_ha - dentro_ha, 2),
+        soma_perda_por_imovel_ha=round(soma_por_imovel, 2),
+        nota_sobreposicao=(
+            "A soma por imovel pode passar de perda_em_imoveis_ha porque imoveis do CAR se "
+            "sobrepoem; o total geral usa a uniao dos imoveis, sem contar duas vezes."
+        ),
+        contagem_prioridade={k: int(v) for k, v in resultado["prioridade"].value_counts().items()},
+    )
+    return gpd.GeoDataFrame(resultado, geometry="geometry", crs=crs), resumo
+
+
+def gravar(resultado: gpd.GeoDataFrame, pasta: Path) -> tuple[Path, Path]:
+    """Grava CSV (sem geometria) e GeoPackage."""
+    pasta = Path(pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    csv = pasta / "imoveis_prioridade.csv"
+    gpkg = pasta / "imoveis_prioridade.gpkg"
+    pd.DataFrame(resultado.drop(columns="geometry")).to_csv(csv, index=False)
+    resultado.to_file(gpkg, layer="imoveis_prioridade", driver="GPKG")
+    return csv, gpkg

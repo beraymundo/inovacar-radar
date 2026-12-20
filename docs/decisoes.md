@@ -24,13 +24,17 @@ Motivo: ver `docs\plano.md`, seção 11 (mudança espalhada em muitos polígonos
 ## Épocas
 
 - **Validação:** junho a agosto de 2024 contra junho a agosto de 2025. Corresponde aproximadamente ao PRODES 2025 (ago/2024 a jul/2025), usado como referência de acurácia.
-- **Produto atual:** junho a agosto de 2025 contra junho a agosto de 2026, para mostrar o radar com dados recentes.
+- **Produto atual:** junho a agosto de **2024** (ano da base MapBiomas) contra junho a agosto de 2026 (mudado em 19/12: com 2025 x 2026, a perda de 2024-2025 ficaria fora e a base seguiria errada ali sem alerta).
 - Sempre a mesma estação do ano nas duas épocas, para a seca não parecer desmatamento.
 
 ## Dados
 
 - Sentinel-2 L2A: Earth Search (STAC, `https://earth-search.aws.element84.com/v1`, coleção `sentinel-2-l2a`), leitura de recortes COG, 10 m.
 - Base de vegetação nativa: MapBiomas, coleção mais recente disponível, último ano publicado; classes naturais (floresta, savana, campo e outras formações naturais não florestais).
+  - **2026-12-19:** o MapBiomas não abriu sem login (403 no armazenamento público). Base provisória: **ESA WorldCover 2021, 10 m** (CC BY 4.0), classes 10, 20, 90 e 95; campo (30) fica fora por misturar pasto, o que torna o radar conservador em campo nativo. Volta ao MapBiomas se houver acesso aberto, ou se o Bernardo baixar o arquivo com a conta dele.
+  - **2026-12-19, depois:** achado acesso aberto ao MapBiomas Coleção 10 (2019 a 2024, 30 m) num espelho público de terceiros (WRI, Source Cooperative), licença declarada CC BY-SA 4.0. **Base principal: MapBiomas 2024**, classes 3, 4, 5, 6, 11, 12, 49, 50 (campo nativo incluído; pastagem fora). WorldCover fica como teste de sensibilidade (`config\*_worldcover.yaml`). Dizer nos textos que é espelho não oficial e que a Coleção 11 oficial exige login. Área mínima de 1 ha volta a se justificar pela borda 30 m x 10 m.
+  - Vegetação da base: tirar dela o que o PRODES já marcou como desmatado de 2020 a 2024 (a base de 2024 pode não ter captado tudo).
+  - Acurácia: só dentro do limite do município e onde há dado; reportar também sem os dois maiores polígonos do PRODES 2025 (42% da área) e por classe de tamanho. Limiares calibrados em Lagoa do Mato (validação) são aplicados sem recalibrar à época atual e ao ES. Linguagem: "concordância com o PRODES/INPE", não "acerto" nem "desmatamento real"; "indício de perda", não "perda".
 - Imóveis: WFS público do Sicar (`geoserver.car.gov.br`), só geometria, código do imóvel, área, situação. Sem nome nem CPF.
 - Referências: PRODES (WFS do INPE) para acurácia; DETER e MapBiomas Alerta só como conferência.
 - Limite municipal: API de malhas do IBGE.

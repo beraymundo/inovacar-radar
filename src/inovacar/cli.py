@@ -1,18 +1,218 @@
 """Linha de comando do InovaCAR."""
 
+from __future__ import annotations
+
 import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import geopandas as gpd
 
 from inovacar import __version__
+from inovacar import acuracia as ac
+from inovacar import cruzamento as cz
+from inovacar import deteccao as dt
+from inovacar import mapa as mp
+from inovacar import mosaico as ms
+from inovacar.configuracao import Configuracao, carregar
+
+SUBCOMANDOS = ("mosaico", "detectar", "cruzar", "acuracia", "mapa", "executar")
+
+
+def _epoca(cfg: Configuracao, nome: str):
+    if nome not in cfg.epocas:
+        raise SystemExit(f"Epoca '{nome}' nao existe na configuracao ({list(cfg.epocas)}).")
+    return cfg.epocas[nome]
+
+
+def _gravar_json(caminho: Path, dados: dict) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    caminho.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _limites(cfg: Configuracao, janela_km: float | None):
+    limite = gpd.read_file(cfg.limite).to_crs(cfg.epsg)
+    xmin, ymin, xmax, ymax = limite.total_bounds
+    if janela_km:
+        cx, cy = limite.geometry.union_all().representative_point().coords[0]
+        r = janela_km * 500
+        xmin, ymin, xmax, ymax = cx - r, cy - r, cx + r, cy + r
+    return (xmin, ymin, xmax, ymax)
+
+
+def cmd_mosaico(cfg: Configuracao, epoca: str, args) -> None:
+    ep = _epoca(cfg, epoca)
+    saida = cfg.saida(epoca)
+    limites = _limites(cfg, args.janela_km)
+    for rotulo, (ini, fim) in (("base", ep.base), ("final", ep.final)):
+        destino = saida / f"mosaico_{rotulo}.tif"
+        print(f"Mosaico {rotulo} ({ini} a {fim})...")
+        rel = ms.montar_mosaico(
+            limites, f"EPSG:{cfg.epsg}", ini, fim, destino, cfg.resolucao,
+            nuvem_max=args.nuvem_max, max_cenas=args.max_cenas,
+        )  # fmt: skip
+        print(f"  {rel['n_cenas_usadas']} cenas, {rel['pct_pixels_sem_dado']}% sem dado, "
+              f"{rel['tempo_s']} s")  # fmt: skip
+
+
+def _limite_se_janela(cfg: Configuracao):
+    return gpd.read_file(cfg.limite)
+
+
+def _entradas(cfg: Configuracao, saida: Path):
+    """Mosaicos, vegetacao da base (sem o que o PRODES de anos anteriores ja marcou) e PRODES."""
+    prodes = gpd.read_file(cfg.prodes) if cfg.prodes is not None and cfg.prodes.exists() else None
+    excluir = ac.anteriores(prodes, cfg.prodes_ano) if prodes is not None else None
+    ent = dt.preparar_entradas(
+        saida / "mosaico_base.tif", saida / "mosaico_final.tif", cfg.cobertura,
+        cfg.classes_nativas, _limite_se_janela(cfg), excluir,
+    )  # fmt: skip
+    return ent, prodes
+
+
+def _ler_limiares(caminho: Path) -> dt.Limiares:
+    dados = json.loads(caminho.read_text(encoding="utf-8"))
+    chaves = ("queda_ndvi", "ndvi_final_max", "queda_nbr")
+    return dt.Limiares(**{k: dados[k] for k in chaves if k in dados})
+
+
+def _limiares_para_usar(args, saida: Path) -> tuple[dt.Limiares, str]:
+    """Ordem: --limiares arquivo; padrao se --limiares-padrao; senao os desta pasta; senao padrao.
+
+    Os limiares NAO sao recalibrados aqui: calibrar so com o comando 'acuracia' (ou
+    'executar --calibrar').
+    """
+    if args.limiares:
+        return _ler_limiares(args.limiares), f"arquivo {args.limiares}"
+    arq = saida / "limiares.json"
+    if arq.exists() and not args.limiares_padrao:
+        return _ler_limiares(arq), f"calibrados nesta pasta ({arq})"
+    return dt.Limiares(args.queda_ndvi, args.ndvi_final), "padrao da linha de comando"
+
+
+def cmd_detectar(cfg: Configuracao, epoca: str, args) -> None:
+    saida = cfg.saida(epoca)
+    ent, _ = _entradas(cfg, saida)
+    lim, origem = _limiares_para_usar(args, saida)
+    print(f"Limiares ({origem}): {lim}")
+    mascara = dt.detectar_perda(
+        ent["ndvi_base"], ent["ndvi_final"], ent["vegetacao"], lim,
+        ent["nbr_base"], ent["nbr_final"], area_min_ha=args.area_min_ha, resolucao=cfg.resolucao,
+    )  # fmt: skip
+    gdf = dt.vetorizar(mascara, ent["transform"], ent["crs"], args.area_min_ha)
+    gdf.to_file(saida / "perda.gpkg", layer="perda", driver="GPKG")
+    dt.gravar_mascara(saida / "perda.tif", mascara, ent["transform"], ent["crs"])
+    _gravar_json(saida / "limiares_usados.json", {**lim.dict(), "origem": origem})
+    print(f"Perda: {len(gdf)} poligonos, {gdf['area_ha'].sum():.1f} ha")
+
+
+def cmd_cruzar(cfg: Configuracao, epoca: str, args) -> None:
+    saida = cfg.saida(epoca)
+    perda = gpd.read_file(saida / "perda.gpkg")
+    imoveis = gpd.read_file(cfg.imoveis)
+    resultado, resumo = cz.cruzar(perda, imoveis, cfg.epsg)
+    csv, gpkg = cz.gravar(resultado, saida)
+    usados = saida / "limiares_usados.json"
+    resumo["limiares"] = (
+        json.loads(usados.read_text(encoding="utf-8")) if usados.exists() else "nao registrados"
+    )
+    _gravar_json(saida / "resumo.json", resumo)
+    print(f"{resumo['n_imoveis_com_perda']} imoveis com perda; tabela em {csv}")
+
+
+def cmd_acuracia(cfg: Configuracao, epoca: str, args) -> None:
+    if cfg.prodes is None or not cfg.prodes.exists():
+        raise SystemExit("Sem PRODES (config 'prodes'): nao ha como medir a acuracia.")
+    saida = cfg.saida(epoca)
+    ent, prodes = _entradas(cfg, saida)
+    ref_gdf = ac.filtrar_ano(prodes, cfg.prodes_ano)
+    ref = ac.rasterizar_referencia(
+        prodes, ent["transform"], ent["crs"], ent["ndvi_base"].shape, cfg.prodes_ano
+    )
+    dados = dict(resolucao=cfg.resolucao, bloco_m=args.bloco_m, dentro=ent["dentro"],
+                 prodes_ref=ref_gdf, crs=ent["crs"])  # fmt: skip
+    if args.limiares:
+        lim, rel, _ = ac.avaliar(
+            ent["ndvi_base"], ent["ndvi_final"], ent["vegetacao"], ref, ent["transform"],
+            limiares=_ler_limiares(args.limiares), **dados,
+        )  # fmt: skip
+        _gravar_json(saida / "acuracia_sem_recalibrar.json", rel)
+    else:
+        lim, rel, _ = ac.avaliar(
+            ent["ndvi_base"], ent["ndvi_final"], ent["vegetacao"], ref, ent["transform"], **dados
+        )  # fmt: skip
+        _gravar_json(saida / "limiares.json", lim.dict())
+        _gravar_json(saida / "acuracia.json", rel)
+        print("Limiares gravados em limiares.json; rode 'detectar' de novo para usa-los.")
+    t = rel["teste_resumo"]
+    print(f"Concordancia: precisao {t['precisao']}, revocacao {t['revocacao']}, F1 {t['f1']}")
+
+
+def cmd_mapa(cfg: Configuracao, epoca: str, args) -> None:
+    saida = cfg.saida(epoca)
+    limite = gpd.read_file(cfg.limite).to_crs(cfg.epsg)
+    perda = gpd.read_file(saida / "perda.gpkg")
+    imoveis = gpd.read_file(saida / "imoveis_prioridade.gpkg")
+    mp.mapa_html(limite, perda, imoveis, saida / "mapa.html")
+    mp.figura_png(limite, perda, imoveis, saida / "mapa.png")
+    print(f"Mapa em {saida / 'mapa.html'}")
+
+
+def cmd_executar(cfg: Configuracao, epoca: str, args) -> None:
+    cmd_mosaico(cfg, epoca, args)
+    if args.calibrar:
+        cmd_acuracia(cfg, epoca, args)
+    elif args.limiares and cfg.prodes is not None and cfg.prodes.exists() and epoca == "validacao":
+        cmd_acuracia(cfg, epoca, args)
+    cmd_detectar(cfg, epoca, args)
+    cmd_cruzar(cfg, epoca, args)
+    cmd_mapa(cfg, epoca, args)
+
+
+def _parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="inovacar", description="Radar de mapa desatualizado para o CAR."
+    )
+    p.add_argument("--version", action="version", version=f"inovacar {__version__}")
+    sub = p.add_subparsers(dest="comando")
+    for nome in SUBCOMANDOS:
+        s = sub.add_parser(nome, help=f"Etapa '{nome}'")
+        s.add_argument("--config", required=True, type=Path, help="config\\<area>.yaml")
+        s.add_argument("--epoca", default="validacao", help="validacao ou atual")
+        s.add_argument("--janela-km", type=float, default=None, help="recorta NxN km no centro")
+        s.add_argument("--nuvem-max", type=float, default=60.0)
+        s.add_argument("--max-cenas", type=int, default=40)
+        s.add_argument("--queda-ndvi", type=float, default=0.25)
+        s.add_argument("--ndvi-final", type=float, default=0.55)
+        s.add_argument("--area-min-ha", type=float, default=1.0)
+        s.add_argument("--bloco-m", type=float, default=5000.0, help="lado do bloco do xadrez")
+        s.add_argument("--limiares-padrao", action="store_true", help="ignora limiares.json")
+        s.add_argument(
+            "--limiares",
+            type=Path,
+            default=None,
+            help="limiares.json calibrado em outra area/epoca (nao recalibra)",
+        )
+        s.add_argument(
+            "--calibrar",
+            action="store_true",
+            help="em 'executar': calibra os limiares (so na validacao de Lagoa do Mato)",
+        )
+    return p
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="inovacar",
-        description="Radar de mapa desatualizado para o CAR.",
-    )
-    parser.add_argument("--version", action="version", version=f"inovacar {__version__}")
-    parser.parse_args(argv)
-    parser.print_help()
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if not args.comando:
+        parser.print_help()
+        return 0
+    cfg = carregar(args.config)
+    t0 = time.time()
+    globals()[f"cmd_{args.comando}"](cfg, args.epoca, args)
+    print(f"Concluido em {time.time() - t0:.0f} s", file=sys.stderr)
     return 0
 
 

@@ -1,0 +1,83 @@
+import json
+
+import geopandas as gpd
+import pytest
+
+from inovacar.cli import main
+from inovacar.cruzamento import cruzar
+from inovacar.mapa import figura_png, mapa_html
+from tests.conftest import CRS, EPSG
+
+
+def test_mapa_html_e_png(cenario, tmp_path):
+    perda = gpd.GeoDataFrame(
+        {"id_perda": [1], "area_ha": [16.0]}, geometry=[cenario["caixa"](20, 60, 20, 60)], crs=CRS
+    )
+    res, _ = cruzar(perda, cenario["imoveis"], EPSG)
+    limite = gpd.read_file(cenario["pasta"] / "limite.gpkg")
+    html = mapa_html(limite, perda, res, tmp_path / "m.html")
+    png = figura_png(limite, perda, res, tmp_path / "m.png")
+    texto = html.read_text(encoding="utf-8")
+    assert "Perda detectada" in texto
+    assert '"A"' not in texto  # nao expoe codigo do imovel
+    assert png.stat().st_size > 1000
+
+
+def test_cli_sem_argumentos():
+    assert main([]) == 0
+
+
+def test_cli_ponta_a_ponta_offline(cenario, tmp_path):
+    p = cenario["pasta"]
+    raiz = tmp_path / "proj"
+    (raiz / "config").mkdir(parents=True)
+    saida = raiz / "saidas" / "teste" / "validacao"
+    saida.mkdir(parents=True)
+    for f in ("mosaico_base.tif", "mosaico_final.tif"):
+        (saida / f).write_bytes((p / f).read_bytes())
+    cfg = raiz / "config" / "teste.yaml"
+    cfg.write_text(
+        f"""
+nome: teste
+epsg: {EPSG}
+caminhos:
+  limite: {(p / "limite.gpkg").as_posix()}
+  imoveis: {(p / "imoveis.gpkg").as_posix()}
+  prodes: {(p / "prodes.gpkg").as_posix()}
+  cobertura: {(p / "cobertura.tif").as_posix()}
+epocas:
+  validacao:
+    base: [2024-06-01, 2024-08-31]
+    final: [2025-06-01, 2025-08-31]
+classes_vegetacao_nativa: [3]
+prodes_ano: 2025
+""",
+        encoding="utf-8",
+    )
+    # caminhos absolutos: Path(raiz) / absoluto = absoluto
+    base = ["--config", str(cfg), "--epoca", "validacao"]
+    assert main(["acuracia", *base, "--bloco-m", "500"]) == 0
+    assert (saida / "limiares.json").exists()
+    assert main(["detectar", *base]) == 0
+    assert main(["cruzar", *base]) == 0
+    assert main(["mapa", *base]) == 0
+    resumo = json.loads((saida / "resumo.json").read_text(encoding="utf-8"))
+    assert resumo["perda_total_ha"] == pytest.approx(17.0, abs=0.5)
+    assert (saida / "imoveis_prioridade.csv").exists() and (saida / "mapa.html").exists()
+    acc = json.loads((saida / "acuracia.json").read_text(encoding="utf-8"))
+    assert acc["teste_resumo"]["f1"] > 0.9
+    # 3: o resumo registra os limiares efetivamente usados (os calibrados), nao os padroes
+    usados = json.loads((saida / "limiares_usados.json").read_text(encoding="utf-8"))
+    assert resumo["limiares"]["queda_ndvi"] == usados["queda_ndvi"]
+    calibrados = json.loads((saida / "limiares.json").read_text(encoding="utf-8"))
+    assert usados["queda_ndvi"] == calibrados["queda_ndvi"]
+    # 4: aplicar limiares de outra rodada sem recalibrar
+    outro = tmp_path / "outro.json"
+    outro.write_text(json.dumps({"queda_ndvi": 0.33, "ndvi_final_max": 0.5}), encoding="utf-8")
+    (saida / "limiares.json").unlink()
+    assert main(["detectar", *base, "--limiares", str(outro)]) == 0
+    usados = json.loads((saida / "limiares_usados.json").read_text(encoding="utf-8"))
+    assert usados["queda_ndvi"] == 0.33
+    assert main(["acuracia", *base, "--limiares", str(outro)]) == 0
+    assert (saida / "acuracia_sem_recalibrar.json").exists()
+    assert not (saida / "limiares.json").exists()  # nao recalibrou

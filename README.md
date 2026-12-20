@@ -26,7 +26,36 @@ python -m venv .venv
 
 ## Uso
 
-Em construção. Ver `docs/decisoes.md` para o método e `docs/dados.md` para as fontes.
+Cada area tem um arquivo em `config/<area>.yaml` (nome, UF, codigo IBGE, EPSG metrico, caminhos dos dados, periodos das epocas, classes de vegetacao nativa e ano do PRODES). Os dados ficam em `dados/<area>/` e as saidas em `saidas/<area>/<epoca>/`.
+
+```bash
+inovacar executar --config config/lagoa_do_mato.yaml --epoca validacao --calibrar   # tudo em sequencia, calibrando
+inovacar executar --config config/santa_maria_de_jetiba.yaml --epoca validacao \
+    --limiares saidas/lagoa_do_mato/validacao/limiares.json   # outra area, sem recalibrar
+```
+
+Etapas separadas (todas aceitam `--config` e `--epoca validacao|atual`):
+
+| Comando | O que faz | Saidas |
+|---|---|---|
+| `mosaico` | busca Sentinel-2 no Earth Search, mascara pelo SCL e grava a mediana das duas epocas | `mosaico_base.tif`, `mosaico_final.tif` (COG) e `.json` com o relatorio |
+| `acuracia` | calibra os limiares em metade da area (xadrez de blocos) e mede precisao, revocacao e F1 contra o PRODES na outra metade | `acuracia.json`, `limiares.json` |
+| `detectar` | perda de vegetacao nativa (queda de NDVI) com area minima de 1 ha; usa `limiares.json` se existir | `perda.gpkg`, `perda.tif` |
+| `cruzar` | hectares de perda por imovel do CAR, sem contar duas vezes no total | `imoveis_prioridade.csv`, `.gpkg`, `resumo.json` |
+| `mapa` | mapa interativo e figura | `mapa.html`, `mapa.png` |
+
+Os limiares so sao calibrados com `acuracia` (ou `executar --calibrar`); `--limiares arquivo.json` aplica limiares de outra area ou epoca sem recalibrar, e `limiares_usados.json` registra o que foi usado. A acuracia e medida so dentro do municipio e onde ha dado, e o PRODES de anos anteriores ao de referencia sai da mascara de vegetacao.
+
+Opcoes uteis: `--janela-km 10` (testa so um quadrado de 10 km no centro do municipio), `--max-cenas`, `--nuvem-max`, `--queda-ndvi`, `--ndvi-final`, `--area-min-ha`.
+
+Testes e verificacao de estilo:
+
+```bash
+python -m pytest -q
+python -m ruff check .
+```
+
+Ver `docs/decisoes.md` para o metodo e `docs/dados.md` para as fontes.
 
 ## Licença
 
