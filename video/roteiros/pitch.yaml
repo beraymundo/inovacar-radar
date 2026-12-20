@@ -1,10 +1,12 @@
-titulo: Pitch InovaCAR v0 (provisório)
+# Números de docs\numeros.md (20/12/2026); texto igual à narração de docs\videos\roteiro_pitch.md.
+# Os slides s01, s05, s06 e s07 ainda precisam mostrar esses números antes de gerar o vídeo.
+titulo: Pitch InovaCAR v1 (números reais)
 cenas:
   - html: ../slides/pitch/s01.html
-    texto: "O mapa que confere 5,4 milhões de cadastros rurais envelhece mais rápido do que se consegue refazê-lo. Aqui, em um município do Maranhão, o satélite indica áreas onde a vegetação registrada na base já não bate com o terreno."
+    texto: "O mapa que confere 5,4 milhões de cadastros rurais envelhece mais rápido do que se consegue refazê-lo. Num município do Maranhão, o satélite indica que mais de sete mil hectares já não batem com o terreno."
     pausa: 0.4
   - html: ../slides/pitch/s02.html
-    texto: "Com mapa velho, a fila de análise não anda. O sistema confere cada cadastro contra esses mapas, e refazer um deles custa milhões e leva anos. Enquanto isso, a analista confere tudo à mão."
+    texto: "O sistema confere cada cadastro contra esses mapas, e refazer um deles custa milhões e leva anos. Enquanto isso, a analista confere tudo à mão."
   - html: ../slides/pitch/s03.html
     js_passos: ["mostrar(2)"]
     espera_ms: 600
@@ -12,10 +14,10 @@ cenas:
   - html: ../slides/pitch/s04.html
     texto: "O INPE e o MapBiomas já mostram onde houve desmatamento. O radar responde a outra pergunta: em que ponto a base usada para analisar o Cadastro ficou errada, e quais imóveis reanalisar por isso. Funciona com qualquer base e em qualquer estado, e medimos a concordância numa área que não usamos para ajustar."
   - html: ../slides/pitch/s05.html
-    texto: "E já funciona. O protótipo roda de ponta a ponta num notebook comum. Em Lagoa do Mato, apontou uma lista de imóveis com indício de perda a analisar. Contra o mapa de desmatamento do INPE, medimos a concordância numa metade do município não usada no ajuste. O código tem testes automáticos e documentação."
+    texto: "E já funciona, de ponta a ponta, num notebook comum. Em Lagoa do Mato, apontou 382 imóveis com indício de perda a analisar. Numa metade do município não usada no ajuste, três quartos do que o radar marcou coincidem com o mapa do INPE, e ele achou três quartos do que o INPE mapeou; nas manchas pequenas, bem menos."
   - html: ../slides/pitch/s06.html
-    texto: "O mesmo comando rodou na Mata Atlântica, no Espírito Santo, trocando só um arquivo. Os dados cobrem o país inteiro. Medimos o tempo de um município e, dividindo o trabalho entre máquinas, estimamos o de um estado inteiro. Na Fase 2: execução mensal, base oficial de cada estado e integração com o Sicar."
+    texto: "Os dados cobrem o país inteiro, e cada município é só um arquivo de configuração. Na Mata Atlântica, sem reajuste, o radar não alarmou em excesso, mas achou pouco: cada bioma pede limites próprios. O Maranhão inteiro levaria, por estimativa, de 550 a 730 horas de máquina, divididas entre várias máquinas. Na Fase 2: execução mensal e integração com o Sicar."
   - html: ../slides/pitch/s07.html
-    texto: "E custa pouco. Sem licença, operar um estado por um ano, com execução mensal e uma pessoa técnica em tempo parcial, custa uma fração do que custa refazer o mapa, por estimativa nossa. O prêmio da Fase 2 vai para desenvolvimento e um piloto com um estado. A sustentação vem de implantação e suporte como serviço, pago por projeto, não por usuário."
+    texto: "E custa pouco. Sem licença, operar um estado por um ano, com execução mensal e uma pessoa técnica em tempo parcial, custa cerca de 45 mil reais, por estimativa nossa. O prêmio da Fase 2 vai para desenvolvimento e um piloto com um estado. A sustentação vem de implantação e suporte como serviço, pago por projeto."
   - html: ../slides/pitch/s08.html
     texto: "Radar de Mapa Desatualizado: o mapa do Cadastro em dia onde mais importa, com custo baixo e código de todos."
