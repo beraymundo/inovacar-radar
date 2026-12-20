@@ -17,6 +17,7 @@ from inovacar import amostragem as am
 from inovacar import base_atualizada as ba
 from inovacar import cruzamento as cz
 from inovacar import deteccao as dt
+from inovacar import execucao as ex
 from inovacar import mapa as mp
 from inovacar import mosaico as ms
 from inovacar import relatorio as rl
@@ -417,6 +418,16 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
+def _area_km2(cfg: Configuracao, janela_km: float | None) -> float | None:
+    """Area processada: a janela (N x N km) ou a do limite; None se nao der para calcular."""
+    if janela_km:
+        return janela_km * janela_km
+    try:
+        return float(gpd.read_file(cfg.limite).to_crs(cfg.epsg).area.sum()) / 1e6
+    except Exception:
+        return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -425,7 +436,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     cfg = carregar(args.config)
     t0 = time.time()
-    globals()[f"cmd_{args.comando.replace('-', '_')}"](cfg, args.epoca, args)
+    with ex.etapa(args.comando, cfg.saida(args.epoca), args, _area_km2(cfg, args.janela_km)):
+        globals()[f"cmd_{args.comando.replace('-', '_')}"](cfg, args.epoca, args)
     print(f"Concluido em {time.time() - t0:.0f} s", file=sys.stderr)
     return 0
 

@@ -13,6 +13,7 @@ Mudança vista por satélite não prova irregularidade: pode haver supressão au
 3. **União das épocas**: o produto une as detecções 2024 x 2025 e 2024 x 2026, e cada mancha guarda a época em que apareceu.
 4. **Cruzamento com o CAR**: soma os hectares de indício por imóvel, sem contar duas vezes onde os imóveis se sobrepõem.
 5. **Saídas**: tabela priorizada (CSV), camadas (GeoPackage), base de vegetação atualizada (GeoTIFF COG) e mapa interativo (HTML).
+   Cada etapa da CLI também acrescenta (tempo, pico de memória, km², cenas, versão, argumentos) a `execucao.json` na pasta da época.
 6. **Concordância com o PRODES/INPE**: limiares ajustados numa metade da área (xadrez de blocos de 5 km) e concordância medida na outra.
 
 Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, basta trocar o arquivo em `config/`. Método completo em `docs/metodologia.md`.
