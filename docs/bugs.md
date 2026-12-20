@@ -102,7 +102,7 @@ Nenhum encontrado. Hectares estao em projecao metrica nos pontos testados (cruza
 - Memoria: raster de Lagoa do Mato tem ~4670 x 5960 px (27,8 milhoes). Mosaico de 3 bandas ~330 MB por epoca; o pico fica em `avaliar` (30 combinacoes de limiares, cada uma com `label` int32 e varios bool/float32) e `preparar_entradas` (dois mosaicos em float32 mais indices), estimado entre 2 e 4 GB: cabe nos 10 GB. O mosaico passa a ter 5 bandas na copia de trabalho atual de `mosaico.py` (alteracao nao commitada de outro agente): +66% de memoria nas leituras, ainda ok.
 - A copia de trabalho de `src\inovacar\mosaico.py` (nao commitada, de outro agente) tem linha com 112 colunas (:240) que faz `ruff check` falhar com E501; os testes novos passam com essa copia.
 
-### BUG-E2-01 (achado pelo executor das rodadas reais, 2026-12-20) `relatorio --anonimizar` sobrescreve `relatorio.html`
+### BUG-E2-01 [CORRIGIDO 2026-12-20: relatorio --anonimizar grava relatorio_anonimo.html e mapa --anonimizar grava mapa_anonimo.html] (achado pelo executor das rodadas reais, 2026-12-20) `relatorio --anonimizar` sobrescreve `relatorio.html`
 - Reproduzir: `inovacar relatorio --config config\lagoa_do_mato.yaml --epoca atual` e depois com `--anonimizar`: os dois gravam `saidas\...\relatorio.html`, o segundo apaga o primeiro. Esperado: nome diferente (por exemplo `relatorio_anonimo.html`), como ja acontece com `imoveis_prioridade_anonimizado.csv`.
 
 ### Observacao E2-02: rodada `atual` de Lagoa do Mato detecta menos que a de validacao

@@ -20,6 +20,14 @@ METODOLOGIA = [
     "Poligonos de perda sao cruzados com os imoveis do CAR; a fila ordena por hectares perdidos.",
     "Base atualizada = vegetacao nativa da base menos a perda detectada (indice de defasagem).",
 ]
+ATRIBUICAO = (
+    "Dados: contem dados modificados do Copernicus Sentinel-2 (via Earth Search); MapBiomas "
+    "Project - Collection 10 of the Annual Land Use Land Cover Maps of Brazil (CC BY-SA 4.0); "
+    "PRODES/DETER, INPE/TerraBrasilis (CC BY-SA 4.0; Assis et al. 2019, "
+    "doi:10.3390/ijgi8110513); ESA WorldCover 2021 (CC BY 4.0; doi:10.5281/zenodo.7254221); "
+    "limite municipal: IBGE, Malha Municipal; imoveis: SFB/MGI, Sicar, consulta publica. "
+    "Resultado indicativo, nao ato oficial. Codigo: Apache 2.0."
+)
 COLUNAS = [
     ("ordem", "#"),
     ("cod_imovel", "Imovel"),
@@ -94,12 +102,14 @@ def gerar_relatorio(
 ) -> Path:
     """Monta relatorio.html a partir dos arquivos da pasta de saida do pipeline.
 
+    A versao anonima grava relatorio_anonimo.html (nao sobrescreve relatorio.html).
     Le imoveis_prioridade.csv (obrigatorio), acuracia.json, mapa.png e
     base_atualizada.json (opcionais). Com anonimizar=True o codigo do imovel vira
     'Imovel NN' e grava imoveis_prioridade_anonimizado.csv ao lado.
     """
     pasta = Path(pasta)
-    saida_html = Path(saida_html) if saida_html else pasta / "relatorio.html"
+    nome = "relatorio_anonimo.html" if anonimizar else "relatorio.html"
+    saida_html = Path(saida_html) if saida_html else pasta / nome
     linhas = _ler_tabela(pasta / "imoveis_prioridade.csv")
     if anonimizar:
         linhas = anonimizar_linhas(linhas)
@@ -132,6 +142,7 @@ def gerar_relatorio(
 <style>body{{font-family:sans-serif;max-width:960px;margin:2em auto;padding:0 1em;color:#222}}
 table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #ccc;padding:4px 8px;
 text-align:left}}.p-alta td{{background:#f4c7c3}}.p-media td{{background:#fce5cd}}
+.rodape{{margin-top:2em;border-top:1px solid #ccc;padding-top:.6em;font-size:.8em;color:#555}}
 .aviso{{background:#fff3cd;border:1px solid #e0c060;padding:.6em 1em}}</style></head><body>
 <h1>Relatorio de perda de vegetacao nativa - {e(municipio)}</h1>
 <p>Epocas: {e(epocas)} | Base: {e(base)} | Gerado em {e(data or date.today().isoformat())}</p>
@@ -140,6 +151,7 @@ text-align:left}}.p-alta td{{background:#f4c7c3}}.p-media td{{background:#fce5cd
 <h2>Fila priorizada de imoveis</h2>{_tabela(linhas, max_linhas)}
 <h2>Mapa</h2>{mapa or "<p>Mapa nao disponivel.</p>"}
 <h2>Metodologia</h2><ol>{metodo}</ol>
+<footer class="rodape">{e(ATRIBUICAO)}</footer>
 </body></html>"""
     saida_html.write_text(doc, encoding="utf-8")
     return saida_html

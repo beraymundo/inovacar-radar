@@ -85,3 +85,28 @@ def gerar_base_atualizada(
         },  # fmt: skip
         "arquivo": str(saida_tif),
     }
+
+
+def gerar_estavel(
+    base_atualizada_tif: Path, saida_tif: Path, faixa: int = FAIXA_LINHAS
+) -> dict:
+    """Raster 0/1 de vegetacao estavel (base nativa e sem perda), na grade da base atualizada.
+
+    1 = valor 1 de base_atualizada.tif. Processa em faixas de linhas.
+    """
+    saida_tif = Path(saida_tif)
+    saida_tif.parent.mkdir(parents=True, exist_ok=True)
+    n = 0
+    with rasterio.open(base_atualizada_tif) as src:
+        perfil = dict(
+            driver="GTiff", dtype="uint8", count=1, height=src.height, width=src.width,
+            crs=src.crs, transform=src.transform, nodata=255, tiled=True,
+            blockxsize=256, blockysize=256, compress="deflate",
+        )  # fmt: skip
+        with rasterio.open(saida_tif, "w", **perfil) as dst:
+            for linha in range(0, src.height, faixa):
+                jan = Window(0, linha, src.width, min(faixa, src.height - linha))
+                est = (src.read(1, window=jan) == VALOR_VEGETACAO).astype(np.uint8)
+                dst.write(est, 1, window=jan)
+                n += int(est.sum())
+    return {"pixels_estaveis": n, "arquivo": str(saida_tif)}

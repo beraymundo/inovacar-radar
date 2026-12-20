@@ -13,6 +13,7 @@ import geopandas as gpd
 
 from inovacar import __version__
 from inovacar import acuracia as ac
+from inovacar import amostragem as am
 from inovacar import base_atualizada as ba
 from inovacar import cruzamento as cz
 from inovacar import deteccao as dt
@@ -23,6 +24,7 @@ from inovacar.configuracao import Configuracao, carregar
 
 SUBCOMANDOS = (
     "mosaico", "detectar", "cruzar", "acuracia", "mapa", "base", "relatorio", "executar", "rgb",
+    "amostrar", "acuracia-pontos",
 )  # fmt: skip
 
 
@@ -185,9 +187,10 @@ def cmd_mapa(cfg: Configuracao, epoca: str, args) -> None:
                         ("rgb_depois", "rgb_final.tif")):  # fmt: skip
         if (saida / nome).exists():
             extras[chave] = saida / nome
-    mp.mapa_html(limite, perda, imoveis, saida / "mapa.html", anonimizar=args.anonimizar, **extras)
+    nome = "mapa_anonimo.html" if args.anonimizar else "mapa.html"
+    mp.mapa_html(limite, perda, imoveis, saida / nome, anonimizar=args.anonimizar, **extras)
     mp.figura_png(limite, perda, imoveis, saida / "mapa.png")
-    print(f"Mapa em {saida / 'mapa.html'}")
+    print(f"Mapa em {saida / nome}")
 
 
 def cmd_base(cfg: Configuracao, epoca: str, args) -> None:
@@ -208,6 +211,52 @@ def cmd_relatorio(cfg: Configuracao, epoca: str, args) -> None:
         anonimizar=args.anonimizar,
     )  # fmt: skip
     print(f"Relatorio em {caminho}")
+
+
+def cmd_amostrar(cfg: Configuracao, epoca: str, args) -> None:
+    """Sorteia pontos estratificados e gera os PNGs antes/depois para rotulagem manual."""
+    saida = cfg.saida(epoca)
+    if not (saida / "perda.tif").exists():
+        raise SystemExit("Falta perda.tif: rode 'detectar' antes.")
+    estavel = args.estavel
+    if estavel is None and (saida / "base_atualizada.tif").exists():
+        estavel = saida / "estavel.tif"
+        ba.gerar_estavel(saida / "base_atualizada.tif", estavel)
+    elif estavel is None:
+        print("Sem base_atualizada.tif: estrato 'estavel' ficara vazio (rode 'base' antes).")
+    limite = gpd.read_file(cfg.limite)
+    pontos, info = am.sortear_pontos(
+        saida / "perda.tif", estavel, limite,
+        tamanhos={"perda": args.n_perda, "estavel": args.n_estavel, "outros": args.n_outros},
+        semente=args.semente,
+    )  # fmt: skip
+    am.exportar_pontos(pontos, saida / "amostra" / "pontos", info)
+    antes = next(
+        (p for p in (saida / "rgb_base.tif", saida / "mosaico_base.tif") if p.exists()), None
+    )
+    depois = next(
+        (p for p in (saida / "rgb_final.tif", saida / "mosaico_final.tif") if p.exists()), None
+    )
+    if antes and depois:
+        am.gerar_pngs(
+            pontos, antes, depois, saida / "amostra" / "png",
+            falsa_cor=not antes.name.startswith("rgb"),
+        )  # fmt: skip
+    else:
+        print("Sem imagens (rgb ou mosaico): PNGs nao gerados.")
+    print(f"{len(pontos)} pontos em {saida / 'amostra'}; preencha a coluna 'rotulo' do CSV.")
+
+
+def cmd_acuracia_pontos(cfg: Configuracao, epoca: str, args) -> None:
+    """Acuracia ajustada por area a partir do CSV de pontos rotulados."""
+    if args.rotulos is None:
+        raise SystemExit("Informe --rotulos <csv com a coluna 'rotulo' preenchida>.")
+    saida = cfg.saida(epoca)
+    res = am.acuracia_de_arquivos(
+        args.rotulos, saida / "amostra" / "pontos.csv", saida / "amostra" / "pontos_estratos.json"
+    )
+    _gravar_json(saida / "acuracia_pontos.json", res)
+    print(f"Acuracia por pontos em {saida / 'acuracia_pontos.json'}")
 
 
 def cmd_executar(cfg: Configuracao, epoca: str, args) -> None:
@@ -257,6 +306,12 @@ def _parser() -> argparse.ArgumentParser:
         s.add_argument(
             "--anonimizar", action="store_true", help="relatorio e mapa sem codigo de imovel"
         )
+        s.add_argument("--n-perda", type=int, default=50, help="comando 'amostrar'")
+        s.add_argument("--n-estavel", type=int, default=30, help="comando 'amostrar'")
+        s.add_argument("--n-outros", type=int, default=20, help="comando 'amostrar'")
+        s.add_argument("--semente", type=int, default=42, help="comando 'amostrar'")
+        s.add_argument("--estavel", type=Path, default=None, help="raster 0/1 de vegetacao estavel")
+        s.add_argument("--rotulos", type=Path, default=None, help="'acuracia-pontos': CSV rotulado")
         s.add_argument("--com-rgb", action="store_true", help="em 'executar': gera tambem o RGB")
         s.add_argument("--resolucao-rgb", type=float, default=20.0, help="metros, comando 'rgb'")
         s.add_argument(
@@ -275,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     cfg = carregar(args.config)
     t0 = time.time()
-    globals()[f"cmd_{args.comando}"](cfg, args.epoca, args)
+    globals()[f"cmd_{args.comando.replace('-', '_')}"](cfg, args.epoca, args)
     print(f"Concluido em {time.time() - t0:.0f} s", file=sys.stderr)
     return 0
 

@@ -17,6 +17,11 @@ from matplotlib.patches import Patch  # noqa: E402
 
 VERDE = (46, 139, 87)
 VERMELHO = (215, 25, 28)
+ATRIBUICAO = (
+    "Contains modified Copernicus Sentinel data (via Earth Search) | MapBiomas Project, "
+    "Collection 10 | INPE PRODES/DETER (CC BY-SA 4.0), Assis et al. 2019 | "
+    "ESA WorldCover 2021 (CC BY 4.0) | IBGE | SFB/MGI Sicar"
+)
 COR = {"alta": "#b2182b", "media": "#ef8a62", "baixa": "#fddbc7"}
 
 
@@ -98,6 +103,14 @@ def _legenda(m, tem_base: bool) -> None:
     m.get_root().html.add_child(folium.Element(html))
 
 
+def _rodape_atribuicao(m) -> None:
+    html = (
+        '<div style="position:fixed;bottom:0;right:0;z-index:9999;background:rgba(255,255,255,.85);'
+        f'padding:2px 6px;font:10px sans-serif;max-width:60%">{ATRIBUICAO}</div>'
+    )
+    m.get_root().html.add_child(folium.Element(html))
+
+
 def mapa_html(
     limite: gpd.GeoDataFrame,
     perda: gpd.GeoDataFrame,
@@ -159,6 +172,7 @@ def mapa_html(
             tooltip=folium.GeoJsonTooltip(fields=["area_ha"], aliases=["Area (ha)"]),
         ).add_to(m)  # fmt: skip
     _legenda(m, any(n.startswith("Vegetacao") for n in adicionadas))
+    _rodape_atribuicao(m)
     folium.LayerControl().add_to(m)
     m.save(str(caminho))
     return caminho

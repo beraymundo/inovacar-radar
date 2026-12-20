@@ -75,9 +75,9 @@ def test_cli_completa_offline(projeto):
     for nome in ("perda.gpkg", "perda.tif", "limiares.json", "limiares_usados.json",
                  "acuracia.json", "imoveis_prioridade.csv", "imoveis_prioridade.gpkg",
                  "resumo.json", "base_atualizada.tif", "base_atualizada.json",
-                 "mapa.html", "mapa.png"):  # fmt: skip
+                 "mapa_anonimo.html", "relatorio_anonimo.html", "mapa.png"):  # fmt: skip
         assert (saida / nome).exists(), nome
-    html_rel = [p for p in saida.glob("*.html") if p.name != "mapa.html"]
+    html_rel = [p for p in saida.glob("*.html") if p.name != "mapa_anonimo.html"]
     assert html_rel, "relatorio HTML nao gerado"
 
     # hectares: 16 ha (bloco 1) + ~1 ha (bloco 2); classe 21 nao conta. Tolerancia de 1 pixel
@@ -103,7 +103,7 @@ def test_cli_completa_offline(projeto):
     # anonimizacao: nenhum codigo de imovel em HTML, mapa nem CSV anonimizado
     produtos = [*saida.glob("*.html"), *saida.glob("*anonim*")]
     assert (saida / "imoveis_prioridade_anonimizado.csv").exists()
-    assert (saida / "mapa.html") in produtos
+    assert (saida / "mapa_anonimo.html") in produtos
     for arq in produtos:
         texto = arq.read_text(encoding="utf-8", errors="ignore")
         for cod in CODIGOS:
