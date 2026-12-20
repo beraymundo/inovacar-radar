@@ -27,8 +27,7 @@ METODOLOGIA_PRODUTO = [
     "2024 x 2026; a uniao a mantem. Cada poligono traz epoca_deteccao (2025, 2026 ou 2025 e 2026).",
     "Perda = queda de NDVI em pixel que era vegetacao nativa na base (MapBiomas), com a mesma "
     "limpeza (abertura e area minima) aplicada a uniao.",
-    "Limiares calibrados em Lagoa do Mato (validacao) e aplicados sem recalibrar; nao ha PRODES "
-    "2026, entao o produto nao tem medida de concordancia propria.",
+    "Limiares calibrados em Lagoa do Mato (validacao) e aplicados sem recalibrar na epoca atual.",
     "Poligonos sao cruzados com os imoveis do CAR; a fila ordena por hectares perdidos.",
     "Base atualizada = vegetacao nativa da base menos a perda detectada (indice de defasagem).",
 ]
@@ -103,6 +102,19 @@ def _tabela(linhas: list[dict], limite: int) -> str:
     return f"<table><thead><tr>{cab}</tr></thead><tbody>{''.join(corpo)}</tbody></table>{nota}"
 
 
+def _frase_acuracia_temporal(d: dict) -> str:
+    """Frase de concordancia do produto (JSON opcional acuracia_temporal.json)."""
+    def n(v):
+        return str(v).replace(".", ",")
+
+    return (
+        f"Concordancia com {d.get('referencia', 'o PRODES/INPE')}, {d.get('escopo', '')}: "
+        f"precisao {n(d['precisao'])}, revocacao {n(d['revocacao'])}, F1 {n(d['f1'])}"
+        + (f" ({d['nota']})" if d.get("nota") else "")
+        + "."
+    ).replace(" ,", ",")
+
+
 def gerar_relatorio(
     pasta: Path,
     municipio: str,
@@ -152,7 +164,16 @@ def gerar_relatorio(
     uniao = None
     if (pasta / "uniao.json").exists():
         uniao = json.loads((pasta / "uniao.json").read_text(encoding="utf-8"))
-    metodo = "".join(f"<li>{e(m)}</li>" for m in (METODOLOGIA_PRODUTO if uniao else METODOLOGIA))
+    temporal = None
+    if uniao and (pasta / "acuracia_temporal.json").exists():
+        temporal = json.loads((pasta / "acuracia_temporal.json").read_text(encoding="utf-8"))
+        bloco_acuracia = f"<p>{e(_frase_acuracia_temporal(temporal))}</p>"
+    else:
+        bloco_acuracia = _bloco_acuracia(acuracia)
+    itens_metodo = list(METODOLOGIA_PRODUTO if uniao else METODOLOGIA)
+    if temporal:
+        itens_metodo.insert(3, _frase_acuracia_temporal(temporal))
+    metodo = "".join(f"<li>{e(m)}</li>" for m in itens_metodo)
     bloco_epoca = ""
     if uniao:
         itens = "".join(
@@ -171,7 +192,7 @@ text-align:left}}.p-alta td{{background:#f4c7c3}}.p-media td{{background:#fce5cd
 <h1>Relatorio de perda de vegetacao nativa - {e(municipio)}</h1>
 <p>Epocas: {e(epocas)} | Base: {e(base)} | Gerado em {e(data or date.today().isoformat())}</p>
 <p class="aviso">{e(AVISO)}</p>
-<h2>Base de referencia</h2>{defasagem}{_bloco_acuracia(acuracia)}{bloco_epoca}
+<h2>Base de referencia</h2>{defasagem}{bloco_acuracia}{bloco_epoca}
 <h2>Fila priorizada de imoveis</h2>{_tabela(linhas, max_linhas)}
 <h2>Mapa</h2>{mapa or "<p>Mapa nao disponivel.</p>"}
 <h2>Metodologia</h2><ol>{metodo}</ol>

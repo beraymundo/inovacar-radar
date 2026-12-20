@@ -158,3 +158,20 @@ def test_mapa_e_relatorio_do_produto(cenario, tmp_path):
     assert "Perda detectada em 2025 e 2026" in html
     rel = gerar_relatorio(tmp_path, "Area", "x", "y", anonimizar=True).read_text(encoding="utf-8")
     assert "rebrota" in rel and "Epoca de deteccao" in rel and "Perda por epoca" in rel
+
+
+def test_relatorio_do_produto_mostra_acuracia_temporal_so_se_houver_json(tmp_path):
+    from inovacar.relatorio import gerar_relatorio
+
+    (tmp_path / "imoveis_prioridade.csv").write_text(
+        "ordem,cod_imovel,prioridade\n1,X,alta\n", encoding="utf-8")
+    (tmp_path / "uniao.json").write_text(
+        json.dumps({"por_epoca_deteccao": {}}), encoding="utf-8")
+    sem = gerar_relatorio(tmp_path, "A", "x", "y").read_text(encoding="utf-8")
+    assert "teste temporal" not in sem
+    (tmp_path / "acuracia_temporal.json").write_text(json.dumps(
+        {"referencia": "PRODES/INPE 2025 + 2026 (preliminar)", "escopo": "no municipio todo",
+         "precisao": 0.78, "revocacao": 0.7, "f1": 0.74, "nota": "teste temporal"}),
+        encoding="utf-8")  # fmt: skip
+    com = gerar_relatorio(tmp_path, "A", "x", "y").read_text(encoding="utf-8")
+    assert "precisao 0,78, revocacao 0,7, F1 0,74" in com
