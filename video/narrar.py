@@ -3,6 +3,7 @@
 O Piper (piper-tts 1.9.x) é GPL-3.0-or-later. Para o código deste repositório (Apache 2.0)
 não importar a biblioteca, o Piper é chamado só como processo externo (`python -m piper`).
 """
+import os
 import re
 import subprocess
 import sys
@@ -44,8 +45,11 @@ def comando_piper(modelo: Path, saida: Path) -> list[str]:
 
 def sintetizar_piper(texto: str, saida: Path) -> Path:
     """Gera WAV chamando o Piper em outro processo (modelo local, sem internet)."""
+    # Força UTF-8 no processo do Piper: sem isso, no Windows ele pode ler a entrada na
+    # página de código local e falar "A til libra" no lugar de "ão" (visto no pitch v1).
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     r = subprocess.run(comando_piper(MODELO_PIPER, saida), input=texto.encode("utf-8"),
-                       capture_output=True)
+                       capture_output=True, env=env)
     if r.returncode or not Path(saida).exists():
         raise RuntimeError("Piper falhou: " + r.stderr.decode("utf-8", "replace")[-500:])
     return saida

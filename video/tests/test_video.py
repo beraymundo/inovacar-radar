@@ -122,3 +122,25 @@ def test_descobrir_variaveis_sem_camadas_extras_e_erro():
     assert "IMO=null" in gq._js(v, "")
     with pytest.raises(ValueError):
         gq.descobrir_variaveis("<html></html>")
+
+
+def test_piper_recebe_utf8(monkeypatch, tmp_path):
+    """O processo do Piper tem de rodar em UTF-8 (senão fala "A til libra" no lugar de "ão")."""
+    import narrar
+
+    visto = {}
+
+    def falso(cmd, input, capture_output, env):
+        visto["env"] = env
+        (tmp_path / "v.wav").write_bytes(b"x")
+
+        class R:
+            returncode = 0
+            stderr = b""
+
+        return R()
+
+    monkeypatch.setattr(narrar.subprocess, "run", falso)
+    narrar.sintetizar_piper("não", tmp_path / "v.wav")
+    assert visto["env"]["PYTHONUTF8"] == "1"
+    assert visto["env"]["PYTHONIOENCODING"] == "utf-8"
