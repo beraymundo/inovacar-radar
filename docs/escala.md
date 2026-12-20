@@ -1,10 +1,10 @@
 # Plano de escala (versão 0.1)
 
-Escrito em 2026-12-19 pelo planejador (tarefa S1 de `docs\backlog.md`). Revisado no mesmo dia conforme `docs\revisao_R0.md` (base MapBiomas, números de imóveis, custo com pessoa, mapa público sem código de imóvel); versão anterior em `docs\copias\escala_2026-12-19_antes_R0.md`. Base: `docs\decisoes.md`, `docs\plano.md`, `docs\formulario.md` (Fase 2), `docs\custo.md` e o código em `src\inovacar\` e `config\` como estava em 19/12. A versão 1 (S2) entra com o tempo medido em E2 e E5.
+Escrito em 2026-12-19 pelo planejador (tarefa S1 de `docs\backlog.md`). Revisado no mesmo dia conforme `docs\revisao_R0.md` (base MapBiomas, números de imóveis, custo com pessoa, mapa público sem código de imóvel); versão anterior em `docs\copias\escala_2026-12-19_antes_R0.md`. Base: `docs\decisoes.md`, `docs\plano.md`, `docs\formulario.md` (Fase 2), `docs\custo.md` e o código em `src\inovacar\` e `config\` como estava em 19/12. Versão 1 de 2026-12-20 (tarefa C2, analista de dados): tempo do estado com o tempo medido nos `mosaico_*.json` (ver `docs\custo.md` seção 4); versão anterior em `docs\copias\escala_2026-12-20.md`. O tempo medido é teto (rodadas em paralelo no notebook do projeto) e a extrapolação é estimativa.
 
 Responde ao critério 4 do edital (7.10), "Potencial de escala", e prepara a conversa da Fase 2 (aceleração, que foca modelo de negócio e sustentabilidade).
 
-Convenção: `[MEDIR]` sai de rodada; `[ESTIMATIVA]` é conta do planejador; `[CONFERIR]` precisa de checagem.
+Convenção: "medido" sai de arquivo de rodada citado; `[ESTIMATIVA]` é conta do planejador; `[CONFERIR]` precisa de checagem.
 
 ## 1. Pronto hoje, Fase 2, depois
 
@@ -17,7 +17,7 @@ Só entra em "pronto hoje" o que está no código em 19/12/2026. O protótipo ai
 | Memória limitada | sim: leitura e mediana em blocos de 512 x 512 pixels (`mosaico.py`, `blocos`) | – | – |
 | Saídas abertas | sim: COG (`gravar_cog`), GeoPackage, CSV, HTML | publicar por serviço OGC | – |
 | Acurácia declarada | sim: divisão calibração/teste em xadrez e métricas contra PRODES (`acuracia.py`) | acurácia por pontos com intervalo de confiança (D3, D4) em cada bioma | painel de acurácia por estado e por ano |
-| Medir tempo e memória | não (D2) | sim, em toda execução | – |
+| Medir tempo e memória | parcial (conferido em 20/12): `execucao.json` (D2) grava duração e pico de memória por etapa, mas os arquivos existentes só trazem etapas rápidas (mapa, relatório, acurácia por pontos); o tempo dos mosaicos vem do campo `tempo_s` de `mosaico_*.json` | sim, em toda execução, inclusive mosaicos | – |
 | Rodar por quadrícula do satélite | não: a grade hoje é o retângulo do município | sim | – |
 | Várias áreas em paralelo | não | sim, um processo por quadrícula | fila de trabalhos em cluster |
 | Execução mensal automática | não | sim (agendador, sem pessoa) | – |
@@ -41,7 +41,7 @@ Fontes: áreas da API de malhas do IBGE v3 (`servicodados.ibge.gov.br/api/v3/mal
 ### Como cresce
 
 1. **Município.** Como hoje: um comando, um arquivo de configuração, retângulo em volta do município.
-2. **Estado.** Unidade de trabalho passa a ser a quadrícula do Sentinel-2, não o município: cada quadrícula vira um processo independente (mosaico, detecção), e só no fim o resultado é cortado por município e cruzado com os imóveis. Assim nenhum pixel é processado duas vezes e não há sobra de retângulo. Tempo do estado = horas por quadrícula x quadrículas / processos em paralelo (`[TEMPO_ESTADO]`, `[MEDIR]` em S2).
+2. **Estado.** Unidade de trabalho passa a ser a quadrícula do Sentinel-2, não o município: cada quadrícula vira um processo independente (mosaico, detecção), e só no fim o resultado é cortado por município e cruzado com os imóveis. Assim nenhum pixel é processado duas vezes e não há sobra de retângulo. Tempo do estado = horas por 1.000 km² x área / 1.000 / processos em paralelo. Com o tempo medido (`docs\custo.md` seção 4.1: de 2,22 a 3,63 horas por 1.000 km² para o produto de três mosaicos, central 2,86 medido em Lagoa do Mato), estimativa para o Maranhão (329.651 km²): de 731 a 1.195 horas de máquina, central 943 h; com 4 processos em paralelo, cerca de 183 a 299 h de relógio (central 236 h, 10 dias); com um processo por quadrícula (33), cerca de 22 a 36 h (central 29 h). Para o Espírito Santo (46.074 km²): de 102 a 167 h de máquina, central 132 h. Contas minhas, extrapolação linear; não inclui limite de rede, reprojeção entre quadrículas nem memória. Estimativa, não medida.
 3. **País.** Mesma lógica, com configuração por bioma (seis biomas terrestres) e base de vegetação por estado. Uma passada nacional é um lote de algumas centenas a mil e poucos processos, que cabe numa fila de trabalhos comum (por exemplo, um servidor com vários núcleos ou um grupo de máquinas virtuais desligadas no fim). Custo por passada em `docs\custo.md` seção 4.
 
 ### Calibração por bioma
@@ -57,7 +57,7 @@ Objetivo: sair de "funciona em dois municípios" para "um estado roda todo mês 
 | 1 | Processamento por quadrícula e em paralelo; registro de tempo e custo por execução | Maranhão inteiro processado uma vez, com tempo e custo reais |
 | 2 | Base oficial de vegetação do estado-piloto no lugar do MapBiomas de espelho; limiares por bioma; amostra de pontos conferidos em imagem, para medir a acurácia sem depender do PRODES | acurácia declarada por bioma no estado-piloto |
 | 3 | Execução mensal automática; camadas publicadas por serviço OGC (WMS para ver, OGC API Features ou WFS para baixar), em GeoServer, o mesmo programa que o Sicar já usa para seus serviços públicos | a camada do mês abre no QGIS por URL, sem baixar arquivo |
-| 3 a 4 | Teste com uma equipe estadual de análise: a fila priorizada usada numa rotina real | relatório de uso: quantos imóveis analisados a partir da fila, tempo por análise `[MEDIR]` |
+| 3 a 4 | Teste com uma equipe estadual de análise: a fila priorizada usada numa rotina real | relatório de uso: quantos imóveis analisados a partir da fila, tempo por análise (a medir no teste; não existe medida hoje) |
 | 4 | Pacote de implantação: imagem Docker, guia de instalação, manual da analista, modelo de contrato de serviço | outro estado consegue instalar seguindo só o guia |
 
 Quem opera: o próprio estado (órgão ambiental estadual), em servidor próprio ou nuvem contratada, ou um serviço federal centralizado que processa o país e publica uma camada por estado. Os dois modelos usam o mesmo código; a escolha é do MGI e dos estados.
@@ -77,7 +77,7 @@ Modelo: **código aberto e gratuito + serviço pago de implantação, suporte e 
 - Receita: contratos de implantação por estado (configuração, calibração, treinamento), suporte e operação mensal, e evolução sob encomenda (nova fonte de dados, novo bioma, integração). Preço por projeto ou por mês de operação, nunca por usuário ou por imóvel.
 - Instrumentos de contratação pública a avaliar com o MGI: Contrato Público para Solução Inovadora (Marco Legal das Startups, Lei Complementar 182/2021) e encomenda tecnológica (Lei 10.973/2004, art. 20). `[CONFERIR]` com quem conhece compras públicas antes de citar no pitch; hoje o pitch só diz "implantação e suporte como serviço".
 - Outras fontes possíveis: fundos e programas ambientais que financiam monitoramento e o CAR, e parceria com universidades para calibração por bioma. `[CONFERIR]` nomes e regras antes de citar.
-- Custo para o governo continuar sozinho, se quiser: computação de centenas a poucos milhares de reais por estado por passada e uma pessoa técnica em tempo parcial. Somados, para um estado do porte do Maranhão com execução mensal, ordem de R$ 45 mil por ano no cenário médio, dos quais cerca de 80% é a pessoa (`docs\custo.md`, seção 5; `[ESTIMATIVA]`).
+- Custo para o governo continuar sozinho, se quiser: computação de cerca de mil reais por estado do porte do Maranhão por passada (de R$ 800 a R$ 1.300, estimativa a partir do tempo medido) e uma pessoa técnica em tempo parcial. Somados, para esse estado com execução mensal, cerca de R$ 48 mil por ano no cenário central (faixa de R$ 46 mil a R$ 52 mil), dos quais cerca de 75% é a pessoa (`docs\custo.md`, seção 5; `[ESTIMATIVA]`).
 - Uso do prêmio da Fase 2 (até R$ 50 mil, condicionado a presença e entregas, Manual v3): `docs\custo.md`, seção 6.
 
 ## 6. Riscos
@@ -94,6 +94,6 @@ Modelo: **código aberto e gratuito + serviço pago de implantação, suporte e 
 
 ## 7. O que muda na versão 1 (S2)
 
-- Trocar `[TEMPO_ESTADO]` pela conta com o tempo medido: horas por 1.000 km² (E2, E5) x área / processos em paralelo, com a conta à vista.
+- Feito em 20/12/2026: tempo do estado com a conta à vista (seção 2, "Como cresce"). Falta rodada isolada, sem concorrência, para trocar o teto por tempo real.
 - Contar as quadrículas MGRS reais de MA, ES e Brasil por script.
 - Revisar a coluna "pronto hoje" com o que E2, E5 e D2 entregarem.
