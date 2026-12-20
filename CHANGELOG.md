@@ -1,0 +1,75 @@
+# Registro de mudanças
+
+Todas as mudanças relevantes deste projeto ficam registradas aqui.
+
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números da próxima versão vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
+
+## [Não lançado]
+
+Vai virar a versão 1.0.0.
+
+### Adicionado
+
+- Produto atual como **união das detecções** 2024 x 2025 e 2024 x 2026, com a época de detecção de cada mancha no mapa, no relatório e na fila de imóveis (subcomando `unir`).
+- **Camada de manchas grandes por NBR** (manchas de 12 ha ou mais), unida à camada de NDVI, e calibração em duas etapas.
+- **Base de vegetação atualizada** (base menos os indícios, em GeoTIFF COG) e índice de defasagem da base (subcomando `base`).
+- **Relatório HTML** para a equipe de análise, com a concordância temporal do produto quando houver `acuracia_temporal.json` (subcomando `relatorio`).
+- Opção `--anonimizar` no mapa e no relatório: grava `mapa_anonimo.html`, `relatorio_anonimo.html` e `imoveis_prioridade_anonimizado.csv`, sem código, contorno nem área de imóvel, sem sobrescrever os arquivos completos.
+- **Amostragem estratificada** e estimador de acurácia ajustado por área de Olofsson et al. (2014), com painéis antes/depois por ponto (subcomandos `amostrar` e `acuracia-pontos`); teste que reproduz o exemplo numérico do artigo.
+- `execucao.json` em cada pasta de época: tempo, pico de memória, área, cenas, versão, commit e argumentos de cada etapa.
+- Opção `--ajuste-controle` e diagnóstico de ano atípico (queda de NDVI na vegetação estável), como opção e não como padrão.
+- Opção `--limiares` para aplicar em outra área ou época os limiares calibrados em Lagoa do Mato, sem recalibrar.
+- Mosaico em cor natural (RGB) e mapa interativo com camadas: base, base atualizada, antes e depois.
+- Rodapé de atribuição das fontes de dados no relatório e no mapa.
+- Imagem Docker construída na CI e publicada no `ghcr.io` a cada tag.
+- Mapa anonimizado de Lagoa do Mato no site do GitHub Pages.
+- Gerador de vídeo: quadros que descobrem sozinhos as camadas do mapa; vídeo do protótipo v0 e pitch v1 com números reais.
+- Teste de ponta a ponta da CLI sem internet, com checagem de anonimização.
+- Documentos: resultados das rodadas reais (`docs/resultados.md`), experimentos de detecção descartados (`docs/experimentos_deteccao.md`), fontes de dados, licenças e atribuições no README.
+
+### Modificado
+
+- Época atual passa a comparar 2024 (ano da base MapBiomas) com 2026.
+- Metodologia reescrita para descrever o que o código faz: produto como união, base em COG, limiares e camada NBR reais, tempo e custo unificados.
+- Mensagem clara quando faltam os dados de uma área ("faltam os dados de <area>"), em vez de erro do GDAL.
+- Janela pequena (`--janela-km`) sem metade de teste: a CLI avisa e mostra a concordância da área toda, em vez de `None`.
+- `resumo.json` grava a origem dos limiares com caminho relativo, sem o caminho da máquina.
+- Prioridade "alta" passa a exigir 5 ha ou mais de indício, ou 20% do imóvel e pelo menos 1 ha.
+
+### Corrigido
+
+- Imóvel sem geometria ou com `GeometryCollection` derrubava o cruzamento (BUG-03, BUG-04).
+- Perda ligada só pela diagonal sumia na vetorização (BUG-06).
+- Seleção de cenas podia descartar todas as cenas de uma tile nublada (BUG-02).
+- Acurácia e `detectar` aplicavam limiares diferentes (BUG-12); calibração sem referência escolhia o canto da grade em silêncio (BUG-09); PRODES sem coluna de ano ou com ano nulo (BUG-10, BUG-11).
+- Reflectância acima de 3,2767 dava a volta no `int16` (BUG-01); CRS em graus e CRS do mosaico final não conferidos (BUG-07, BUG-08).
+- `relatorio --anonimizar` sobrescrevia `relatorio.html` (BUG-E2-01).
+- Voz do vídeo lia os acentos como símbolos: o Piper agora recebe o texto em UTF-8.
+- Acentos do `ci.yml`; `libexpat1` na imagem Docker.
+
+### Resultados desta versão (de `docs/resultados.md`)
+
+- Lagoa do Mato (MA), validação 2024 x 2025, metade de teste: concordância com o PRODES/INPE 2025 com precisão 0,75, revocação 0,74 e F1 0,75.
+- Produto (união) contra o PRODES 2025 mais o PRODES 2026 preliminar, município todo: precisão 0,78, revocação 0,70, F1 0,74.
+- Santa Maria de Jetibá (ES), sem recalibrar: F1 0,22 contra uma referência pequena (41,6 ha).
+
+## [0.1.0] - 2026-12-19
+
+Primeira versão pública: o radar roda de ponta a ponta numa janela de 10 km.
+
+### Adicionado
+
+- Pipeline de ponta a ponta: mosaico Sentinel-2 sem nuvem (mediana da estação seca), detecção de indícios de perda por queda de NDVI dentro da vegetação nativa da base, cruzamento com os imóveis do CAR, concordância com o PRODES/INPE e mapa interativo, pela CLI `inovacar`.
+- Download das fontes abertas (IBGE, Sicar WFS, PRODES, ESA WorldCover) e configuração das duas áreas: Lagoa do Mato (MA) e Santa Maria de Jetibá (ES).
+- MapBiomas Coleção 10 (2024) como base principal de vegetação; WorldCover como teste de sensibilidade.
+- Gerador de vídeo narrado automático (Playwright, Piper chamado como programa separado, ffmpeg), com dicionário de pronúncia.
+- Página de apresentação no GitHub Pages.
+- Metodologia, estimativa de custo e plano de escala (versão 0).
+- Estrutura do pacote, licença Apache 2.0, CI (ruff e pytest em Python 3.13 e 3.14) e CD que publica a Release em cada tag `v*`.
+
+### Resultados desta versão
+
+- Janela de 10 km em Lagoa do Mato, metade de teste: concordância com o PRODES/INPE 2025 com precisão 0,96, revocação 0,44 e F1 0,60.
+
+[Não lançado]: https://github.com/beraymundo/inovacar-radar/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/beraymundo/inovacar-radar/releases/tag/v0.1.0
