@@ -1,0 +1,21 @@
+titulo: Pitch InovaCAR v0 (provisório)
+cenas:
+  - html: ../slides/pitch/s01.html
+    texto: "O mapa que confere 5,4 milhões de cadastros rurais envelhece mais rápido do que se consegue refazê-lo. Aqui, em um município do Maranhão, o satélite indica áreas onde a vegetação registrada na base já não bate com o terreno."
+    pausa: 0.4
+  - html: ../slides/pitch/s02.html
+    texto: "Com mapa velho, a fila de análise não anda. O sistema confere cada cadastro contra esses mapas, e refazer um deles custa milhões e leva anos. Enquanto isso, a analista confere tudo à mão."
+  - html: ../slides/pitch/s03.html
+    js_passos: ["mostrar(2)"]
+    espera_ms: 600
+    texto: "O Radar de Mapa Desatualizado não refaz o mapa inteiro: ele vigia o mapa. Com imagens de satélite gratuitas, mostra onde a vegetação registrada na base já não aparece e entrega à equipe do estado uma lista priorizada de imóveis a analisar. É código aberto e sem dependência de fornecedor."
+  - html: ../slides/pitch/s04.html
+    texto: "O INPE e o MapBiomas já mostram onde houve desmatamento. O radar responde a outra pergunta: em que ponto a base usada para analisar o Cadastro ficou errada, e quais imóveis reanalisar por isso. Funciona com qualquer base e em qualquer estado, e medimos a concordância numa área que não usamos para ajustar."
+  - html: ../slides/pitch/s05.html
+    texto: "E já funciona. O protótipo roda de ponta a ponta num notebook comum. Em Lagoa do Mato, apontou uma lista de imóveis com indício de perda a analisar. Contra o mapa de desmatamento do INPE, medimos a concordância numa metade do município não usada no ajuste. O código tem testes automáticos e documentação."
+  - html: ../slides/pitch/s06.html
+    texto: "O mesmo comando rodou na Mata Atlântica, no Espírito Santo, trocando só um arquivo. Os dados cobrem o país inteiro. Medimos o tempo de um município e, dividindo o trabalho entre máquinas, estimamos o de um estado inteiro. Na Fase 2: execução mensal, base oficial de cada estado e integração com o Sicar."
+  - html: ../slides/pitch/s07.html
+    texto: "E custa pouco. Sem licença, operar um estado por um ano, com execução mensal e uma pessoa técnica em tempo parcial, custa uma fração do que custa refazer o mapa, por estimativa nossa. O prêmio da Fase 2 vai para desenvolvimento e um piloto com um estado. A sustentação vem de implantação e suporte como serviço, pago por projeto, não por usuário."
+  - html: ../slides/pitch/s08.html
+    texto: "Radar de Mapa Desatualizado: o mapa do Cadastro em dia onde mais importa, com custo baixo e código de todos."

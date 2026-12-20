@@ -1,0 +1,31 @@
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#f4efe6;color:#2b2a26;font-family:"Segoe UI",Arial,sans-serif;position:relative}
+.area{position:absolute;left:120px;right:120px;top:90px;bottom:300px;display:flex;flex-direction:column;justify-content:center}
+h1{font-size:92px;margin:0 0 24px;color:#1f4d3a;font-weight:700;line-height:1.1}
+h2{font-size:64px;margin:0 0 28px;color:#1f4d3a;font-weight:700}
+p{font-size:44px;line-height:1.35;margin:0 0 16px}
+.sub{font-size:40px;color:#6b5a43}
+.num{font-size:200px;font-weight:700;color:#1f4d3a;line-height:1}
+.marca{display:inline-block;background:#e9d9a8;color:#5b4408;border:3px dashed #a37f12;border-radius:10px;padding:2px 16px;font-weight:600}
+.prov{position:absolute;top:36px;left:50%;transform:translateX(-50%);background:#a8412b;color:#fff;font-size:34px;font-weight:700;padding:8px 36px;border-radius:8px;letter-spacing:1px;z-index:5}
+.faixa{position:absolute;left:0;right:0;top:0;height:14px;background:#1f4d3a}
+.rodape{position:absolute;left:120px;right:120px;bottom:290px;font-size:30px;color:#6b5a43;border-top:2px solid #cdbf9f;padding-top:12px}
+.cols{display:flex;gap:60px}
+.col{flex:1;background:#fff;border-radius:18px;padding:48px;border-top:12px solid #1f4d3a;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.col.terra{border-top-color:#8a5a2b}
+.col h2{font-size:52px}
+.col p{font-size:40px}
+.passos{display:flex;align-items:center;gap:30px}
+.passo{flex:1;background:#fff;border-radius:18px;padding:44px 36px;text-align:center;border-bottom:12px solid #1f4d3a;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.passo b{display:block;font-size:84px;color:#8a5a2b}
+.passo span{font-size:40px;font-weight:600;color:#1f4d3a}
+.seta{font-size:80px;color:#8a5a2b}
+.radar{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#2f5d46,#12301f 70%)}
+.radar::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.06) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.06) 2px,transparent 2px);background-size:120px 120px}
+.mancha{position:absolute;border-radius:50%;background:rgba(200,50,40,.65);filter:blur(4px)}
+.bloco{position:absolute;color:#fff}
+table{border-collapse:collapse;font-size:38px;width:100%}
+th{background:#1f4d3a;color:#fff;text-align:left;padding:14px 22px}
+td{padding:14px 22px;border-bottom:2px solid #d8ccb0;background:#fff}
+.kpi{font-size:56px;font-weight:700;color:#1f4d3a}
+.kpil{font-size:34px;color:#6b5a43;margin-bottom:22px}
