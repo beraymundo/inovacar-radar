@@ -22,3 +22,8 @@ docs/*
 !docs/arquitetura.md
 !docs/metodologia.md
 !docs/acuracia.md
+
+# Video: saidas geradas e ferramentas baixadas
+video/saida/
+video/capturas/
+ferramentas/

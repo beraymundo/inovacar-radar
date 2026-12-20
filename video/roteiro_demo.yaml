@@ -1,0 +1,8 @@
+titulo: Demonstração
+cenas:
+  - html: slides/demo1.html
+    texto: "Este é o InovaCAR, um protótipo que atualiza o mapa de vegetação usado pelo Sicar."
+  - html: slides/demo2.html
+    texto: "Ele lê imagens do Sentinel-2 apenas na janela da área, calcula o NDVI, detecta a perda de vegetação e cruza o resultado com os imóveis do CAR."
+  - html: slides/demo3.html
+    texto: "O resultado é uma tabela de imóveis ordenada pela área de perda, toda em código aberto e sem custo."

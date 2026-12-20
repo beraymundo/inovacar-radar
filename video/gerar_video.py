@@ -1,0 +1,113 @@
+"""Gera mp4 narrado (1080p, H.264 + AAC) a partir de um roteiro YAML.
+
+Uso:  python video/gerar_video.py video/roteiro_demo.yaml [-o saida.mp4] [--legenda] [--motor piper|sapi]
+
+Roteiro:
+  titulo: Demo
+  cenas:
+    - html: slides/s1.html      # arquivo (relativo ao roteiro) ou URL http(s)
+      texto: "Texto narrado."
+      js_passos: ["map.setZoom(10)"]   # opcional: JS executado entre capturas (ex.: navegar no mapa)
+      pausa: 0.6                       # opcional: silêncio ao fim da cena (s)
+"""
+import argparse
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import imageio_ffmpeg
+import yaml
+
+sys.path.insert(0, str(Path(__file__).parent))
+from narrar import duracao_wav, sintetizar
+
+FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+L, A = 1920, 1080
+CSS_LEGENDA = ("position:fixed;left:6%;right:6%;bottom:4%;padding:14px 24px;background:rgba(0,0,0,.72);"
+               "color:#fff;font:34px/1.3 Segoe UI,Arial,sans-serif;text-align:center;border-radius:10px;z-index:99999")
+
+
+def url_da_cena(html: str, base: Path) -> str:
+    if re.match(r"^https?://", html):
+        return html
+    return (base / html).resolve().as_uri()
+
+
+def capturar(cena: dict, base: Path, destino: Path, legenda: bool) -> list[Path]:
+    """Captura 1 imagem (ou 1 por passo de js_passos) da cena com o Chrome instalado."""
+    from playwright.sync_api import sync_playwright
+    imgs = []
+    with sync_playwright() as p, tempfile.TemporaryDirectory(dir=destino) as perfil:
+        ctx = p.chromium.launch_persistent_context(perfil, channel="chrome", headless=True,
+                                                   viewport={"width": L, "height": A})
+        pg = ctx.new_page()
+        pg.goto(url_da_cena(cena["html"], base), wait_until="networkidle" if cena["html"].startswith("http") else "load")
+        pg.wait_for_timeout(int(cena.get("espera_ms", 800)))
+        if legenda:
+            pg.evaluate("""([t,c])=>{const d=document.createElement('div');d.style.cssText=c;d.textContent=t;document.body.appendChild(d)}""",
+                        [cena["texto"], CSS_LEGENDA])
+        passos = [None] + list(cena.get("js_passos", []))
+        for i, js in enumerate(passos):
+            if js:
+                pg.evaluate(js)
+                pg.wait_for_timeout(int(cena.get("espera_ms", 800)))
+            f = destino / f"quadro_{i}.png"
+            pg.screenshot(path=str(f))
+            imgs.append(f)
+        ctx.close()
+    return imgs
+
+
+def ffmpeg(*args):
+    r = subprocess.run([FFMPEG, "-y", "-loglevel", "error", *map(str, args)])
+    if r.returncode:
+        raise RuntimeError("ffmpeg falhou")
+
+
+def montar_cena(imgs, wav, dur, saida: Path):
+    """Imagens divididas igualmente na duração; áudio AAC com silêncio até completar."""
+    lista = saida.with_suffix(".txt")
+    por = dur / len(imgs)
+    linhas = []
+    for im in imgs:
+        linhas += [f"file '{im.as_posix()}'", f"duration {por:.3f}"]
+    linhas.append(f"file '{imgs[-1].as_posix()}'")
+    lista.write_text("\n".join(linhas), encoding="utf-8")
+    ffmpeg("-f", "concat", "-safe", "0", "-i", lista, "-i", wav,
+           "-af", "aresample=44100,apad", "-t", f"{dur:.3f}",
+           "-vf", f"scale={L}:{A},format=yuv420p,fps=25", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+           "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", saida)
+
+
+def gerar(roteiro: Path, saida: Path, legenda=False, motor="piper"):
+    cfg = yaml.safe_load(roteiro.read_text(encoding="utf-8"))
+    base = roteiro.parent
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=saida.parent) as tmp:
+        tmp = Path(tmp)
+        clipes = []
+        for n, cena in enumerate(cfg["cenas"], 1):
+            d = tmp / f"c{n}"; d.mkdir()
+            wav = sintetizar(cena["texto"], d / "voz.wav", motor)
+            dur = duracao_wav(wav) + float(cena.get("pausa", 0.6))
+            imgs = capturar(cena, base, d, legenda)
+            clipe = tmp / f"cena{n}.mp4"
+            montar_cena(imgs, wav, dur, clipe)
+            clipes.append(clipe)
+            print(f"cena {n}: {dur:.1f}s")
+        lista = tmp / "todas.txt"
+        lista.write_text("\n".join(f"file '{c.as_posix()}'" for c in clipes), encoding="utf-8")
+        ffmpeg("-f", "concat", "-safe", "0", "-i", lista, "-c", "copy", "-movflags", "+faststart", saida)
+    print("gerado:", saida)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("roteiro", type=Path)
+    ap.add_argument("-o", "--saida", type=Path, default=Path("video/saida/demo.mp4"))
+    ap.add_argument("--legenda", action="store_true", help="queima legenda na imagem")
+    ap.add_argument("--motor", default="piper", choices=["piper", "sapi"])
+    a = ap.parse_args()
+    gerar(a.roteiro.resolve(), a.saida.resolve(), a.legenda, a.motor)
