@@ -28,6 +28,26 @@ def sem_omitidas(texto: str) -> list[str]:
     return [ln for ln in texto.splitlines() if not any(o in ln for o in OMITIR)]
 
 
+CMD_JETIBA = ["detectar", "--config", "config/santa_maria_de_jetiba.yaml", "--epoca", "validacao",
+              "--limiares", "saidas/lagoa_do_mato/validacao/limiares.json"]
+
+
+def capturar_jetiba() -> dict:
+    """Roda de verdade o detectar em Santa Maria de Jetibá (caminhos relativos; lê mosaicos prontos)
+    e lê a linha final de resumo.json. Devolve o comando exato e as linhas de saída."""
+    saida = rodar(CMD_JETIBA).splitlines()
+    linhas = [ln for ln in saida if ln.startswith(("Limiares", "Perda:"))]
+    resumo = json.loads((RAIZ / "saidas/santa_maria_de_jetiba/validacao/resumo.json")
+                        .read_text(encoding="utf-8"))
+    ha = f"{resumo['perda_total_ha']:.1f}".replace(".", ",")
+    return {
+        "comando": "inovacar " + " ".join(CMD_JETIBA),
+        "saida": linhas,
+        "resumo": (f"resumo.json: n_poligonos_perda = {resumo['n_poligonos_perda']}, "
+                   f"perda_total_ha = {ha}"),
+    }
+
+
 def main() -> None:
     versao = rodar(["--version"])
     ajuda = sem_omitidas(rodar(["--help"]))
@@ -47,6 +67,7 @@ def main() -> None:
                "relatorio_anonimo.html", "resumo.json")
     saida["dir"] = [f"{max(1, (pasta / n).stat().st_size // 1024):>8} KB  {n}"
                     for n in mostrar if (pasta / n).exists()]
+    saida["jetiba"] = capturar_jetiba()
     SAIDA.parent.mkdir(parents=True, exist_ok=True)
     corpo = json.dumps(saida, ensure_ascii=False, indent=1)
     SAIDA.write_text("const REAL = " + corpo + ";", encoding="utf-8")

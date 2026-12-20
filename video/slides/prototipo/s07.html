@@ -1,13 +1,17 @@
 <!doctype html><meta charset=utf-8><link rel=stylesheet href=prototipo.css>
 <body class=escuro>
-<div class=terml>Terminal: o mesmo comando, só trocando o arquivo de configuração</div>
-<div class=term id=t style="bottom:830px"></div>
+<div class=terml>Terminal: saída real (trecho). O mesmo comando, só trocando o arquivo de configuração</div>
+<div class=term id=t style="bottom:740px;font-size:25px;top:44px"></div>
+<script src="../../saida/terminal_real.js"></script>
 <script>
-document.getElementById('t').innerHTML="<span class=p>PS H:\\agentes\\InovaCAR&gt;</span> <span class=c>inovacar executar --config config\\<b style='color:#f2c94c'>santa_maria_de_jetiba</b>.yaml --epoca validacao</span>\nSanta Maria de Jetibá (ES), Mata Atlântica: mesmos limites de Lagoa do Mato, sem reajuste\nIndício de perda: 14 manchas, 24,7 ha";
+const J=REAL.jetiba;
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const cmd=esc(J.comando).replace('santa_maria_de_jetiba','<b style="color:#f2c94c">santa_maria_de_jetiba</b>');
+document.getElementById('t').innerHTML="<span class=p>PS inovacar&gt;</span> <span class=c>"+cmd+"</span>\n"+J.saida.map(esc).join("\n").replace('Perda:','<span class=ok>Perda:</span>')+"\n<span class=d>"+esc(J.resumo)+"</span>";
 </script>
-<div style="position:absolute;left:60px;right:60px;top:290px;display:flex;gap:40px">
+<div style="position:absolute;left:60px;right:60px;top:380px;display:flex;gap:40px">
 <div class=col style="background:#1b1b1b;color:#fff"><div class=kpil style="color:#ccc">Marcado, sem reajuste</div><div class=num style="font-size:96px;color:#e9d9a8">25 ha</div><div style="font-size:30px;color:#ccc">em 14 manchas</div></div>
 <div class=col style="background:#1b1b1b;color:#fff"><div class=kpil style="color:#ccc">Concordância com o PRODES/INPE</div><div class=num style="font-size:96px;color:#e9d9a8">F1 0,22</div><div style="font-size:30px;color:#ccc">revocação 0,18</div></div>
 <div class=col style="background:#1b1b1b;color:#fff"><div class=kpil style="color:#ccc">Referência pequena</div><div class=num style="font-size:96px;color:#e9d9a8">41,6 ha</div><div style="font-size:30px;color:#ccc">de PRODES (45 polígonos): número pouco robusto</div></div>
 </div>
-<div style="position:absolute;left:60px;right:60px;top:640px;font-size:32px;color:#ccc">Nesta área o radar precisa de limites próprios. Sem mapa de imóveis nesta cena.</div>
+<div style="position:absolute;left:60px;right:60px;top:770px;font-size:32px;color:#ccc">Nesta área o radar precisa de limites próprios. Sem mapa de imóveis nesta cena.</div>
