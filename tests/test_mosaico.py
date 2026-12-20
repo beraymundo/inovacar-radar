@@ -182,3 +182,71 @@ def test_contagem_cenas_acumulada_igual_a_direta():
     vazio = ContagemCenas()
     vazio.somar(np.zeros((2, 2), np.uint16))
     assert vazio.mediana_positiva == 0.0 and vazio.pct_sem_dado == 100.0
+
+
+def test_ambiente_gdal_limita_cache_por_arquivo():
+    from inovacar import mosaico as ms
+
+    # o cache de rede e por arquivo aberto (dezenas de COGs): precisa ser pequeno
+    assert ms.VSI_CACHE_BYTES <= 4_000_000
+    assert ms.GDAL_CACHEMAX_MB <= 512
+    with ms._ambiente_gdal() as env:
+        assert env.options["VSI_CACHE_SIZE"] == str(ms.VSI_CACHE_BYTES)
+
+
+def test_mosaico_nao_aloca_proporcional_a_area(tmp_path, monkeypatch):
+    """Grade sintetica grande com blocos pequenos: o pico de alocacao nao pode seguir a area."""
+    import tracemalloc
+
+    from inovacar import mosaico as ms
+
+    class _CenaLeve:
+        def __init__(self, item, crs, transform, largura, altura, bandas=()):
+            self.id = item
+
+        def ler(self, janela):
+            r0, r1, c0, c1 = janela
+            h, w = r1 - r0, c1 - c0
+            return np.full((3, h, w), 0.2, np.float32), np.full((h, w), 4, np.uint8)
+
+        def fechar(self):
+            pass
+
+    monkeypatch.setattr(ms, "buscar_cenas", lambda *a, **k: ["S2_0", "S2_1", "S2_2"])
+    monkeypatch.setattr(ms, "_Cena", _CenaLeve)
+
+    def pico_para(lado_px: int) -> float:
+        limites = (500000.0, 9000000.0 - lado_px * 10, 500000.0 + lado_px * 10, 9000000.0)
+        tracemalloc.start()
+        ms.montar_mosaico(
+            limites, "EPSG:31983", "2024-06-01", "2024-08-31", tmp_path / f"g{lado_px}.tif",
+            10.0, tamanho_bloco=300, threads=1,
+        )  # fmt: skip
+        _, pico = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+        return pico
+
+    pequeno = pico_para(600)  # 0,36 Mpx
+    grande = pico_para(2400)  # 5,8 Mpx (16x): matriz de 5 bandas x 4 bytes seriam 115 MB
+    assert grande < pequeno * 1.2 + 2e6, (
+        f"pico {pequeno / 1e6:.0f} MB na area pequena e {grande / 1e6:.0f} MB na grande: "
+        "algo proporcional a area foi alocado"
+    )
+    assert grande < 60e6
+
+
+def test_nanpercentil_vetorizado_igual_ao_numpy():
+    from inovacar.mosaico import _nanpercentil_eixo0
+
+    rng = np.random.default_rng(7)
+    for n_cenas in (1, 2, 3, 7, 18):
+        a = rng.uniform(-1, 1, (n_cenas, 40, 30)).astype(np.float32)
+        a[rng.random(a.shape) < 0.4] = np.nan
+        a[:, 0, 0] = np.nan  # pixel sem nenhuma cena valida
+        for q in (0.0, 10.0, 25.0, 33.3, 50.0, 90.0, 100.0):
+            with np.errstate(all="ignore"), __import__("warnings").catch_warnings():
+                __import__("warnings").simplefilter("ignore")
+                esperado = np.nanpercentile(a, q, axis=0)
+            obtido = _nanpercentil_eixo0(a, q)
+            assert obtido.dtype == esperado.dtype
+            assert np.array_equal(obtido, esperado, equal_nan=True), (n_cenas, q)

@@ -82,6 +82,30 @@ def mediana_mascarada(
     return mediana.astype(np.float32), contagem
 
 
+def _nanpercentil_eixo0(a: np.ndarray, percentil: float) -> np.ndarray:
+    """Igual a `np.nanpercentile(a, percentil, axis=0)` (metodo linear), vetorizado.
+
+    O `nanpercentile` do numpy faz um laco em Python por pixel (cerca de 11 s por bloco de 250 x 250
+    com 3 cenas); aqui ordena-se uma vez o eixo das cenas (NaN vai para o fim) e interpola-se com a
+    mesma formula (`_lerp` do numpy), dando resultado identico bit a bit. NaN onde nao ha valor.
+    """
+    a = np.sort(a, axis=0)
+    n = np.isfinite(a).sum(axis=0)  # valores validos por pixel
+    q = percentil / 100
+    virtual = np.maximum(n - 1, 0) * q
+    anterior = np.floor(virtual).astype(np.intp)
+    proximo = np.minimum(anterior + 1, np.maximum(n - 1, 0))
+    gama = virtual - anterior  # float64, como no numpy
+    ini = np.take_along_axis(a, anterior[None], axis=0)[0]
+    fim = np.take_along_axis(a, proximo[None], axis=0)[0]
+    t = gama.astype(a.dtype)
+    dif = fim - ini
+    res = ini + dif * t
+    # como o numpy: para gama >= 0,5 interpola a partir do limite superior (1 - gama em float64)
+    res = np.where(gama >= 0.5, fim - dif * (1 - gama).astype(a.dtype), res)
+    return np.where(n > 0, res, np.nan).astype(a.dtype)
+
+
 def percentil_indices(
     bandas: np.ndarray,
     scl: np.ndarray,
@@ -101,7 +125,7 @@ def percentil_indices(
         ndvi = np.where(valido_todas, (nir - red) / (nir + red), np.nan)
         nbr = np.where(valido_todas, (nir - swir) / (nir + swir), np.nan)
         saida = np.stack(
-            [np.nanpercentile(ndvi, percentil, axis=0), np.nanpercentile(nbr, percentil, axis=0)]
+            [_nanpercentil_eixo0(ndvi, percentil), _nanpercentil_eixo0(nbr, percentil)]
         )
     return saida.astype(np.float32)
 
@@ -268,6 +292,26 @@ def buscar_cenas(
     return escolhidos
 
 
+# Cache de rede do GDAL (VSI_CACHE) e de blocos (GDAL_CACHEMAX). O VSI_CACHE_SIZE vale POR ARQUIVO
+# ABERTO: com 19 cenas x 4 arquivos (3 bandas + SCL) = 76 COGs, 50 MB cada davam ate 3,8 GB
+# (causa provavel do salto de RAM na quadricula inteira, 20/12/2026). Com 2 MB o teto e ~150 MB.
+VSI_CACHE_BYTES = 2_000_000
+GDAL_CACHEMAX_MB = 256
+
+
+def _ambiente_gdal() -> rasterio.Env:
+    """Ambiente GDAL para leitura remota com memoria limitada, independente do tamanho da area."""
+    return rasterio.Env(
+        GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+        CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+        GDAL_HTTP_MULTIPLEX="YES",
+        GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
+        VSI_CACHE="TRUE",
+        VSI_CACHE_SIZE=str(VSI_CACHE_BYTES),
+        GDAL_CACHEMAX=GDAL_CACHEMAX_MB,
+    )
+
+
 class _Cena:
     """Leitor de uma cena: abre os COGs sob demanda, ja reprojetados para a grade de saida."""
 
@@ -340,15 +384,7 @@ def montar_mosaico(
 
     cenas = [_Cena(i, crs, transform, largura, altura) for i in itens]
     contagem = ContagemCenas()
-    ambiente = rasterio.Env(
-        GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
-        CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
-        GDAL_HTTP_MULTIPLEX="YES",
-        GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
-        VSI_CACHE="TRUE",
-        VSI_CACHE_SIZE=str(50_000_000),
-        GDAL_CACHEMAX=256,
-    )
+    ambiente = _ambiente_gdal()
     n_bandas = len(BANDAS) + len(BANDAS_EXTRAS)
     try:
         # cada bloco e lido, calculado e gravado em disco; a memoria nao depende da area
@@ -501,15 +537,7 @@ def montar_rgb(
         raise RuntimeError(f"Nenhuma cena Sentinel-2 em {inicio}/{fim} para a area.")
     cenas = [_Cena(i, crs, transform, largura, altura, BANDAS_RGB) for i in itens]
     mediana = np.full((3, altura, largura), np.nan, np.float32)
-    ambiente = rasterio.Env(
-        GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
-        CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
-        GDAL_HTTP_MULTIPLEX="YES",
-        GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
-        VSI_CACHE="TRUE",
-        VSI_CACHE_SIZE=str(50_000_000),
-        GDAL_CACHEMAX=256,
-    )
+    ambiente = _ambiente_gdal()
     try:
         with ambiente, ThreadPoolExecutor(max_workers=threads) as pool:
             for janela in blocos(altura, largura, tamanho_bloco):
