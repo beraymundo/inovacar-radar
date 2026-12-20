@@ -24,6 +24,7 @@ Conferido em 2026-12-20 contra `git log`, e `pytest -q` (164 passed, 1 deselecte
 | E2-02 | observacao | rodada atual x validacao | atual detecta menos (3.510 contra 5.964 ha) | explicado, nao e defeito; decisao: uniao das epocas | 5bd8968, f662c2a |
 | E2-03 | observacao | mosaico de 2025 | escuro em todas as classes | explicado: sinal real (ano seco); opcao `--ajuste-controle` e aviso de ano atipico | b352065, ed33bfa |
 | T3-1 a T3-7 | ALTA a BAIXA | README, cli.py, relatorio.py | falhas da reproducao em clone limpo (download no README, erro claro sem dados, janela pequena, caminho local, anonimizacao, contagem de imoveis) | corrigidos | ebbe09a |
+| BUG-13 | MEDIA | cruzamento.py (`perda_por_epoca_deteccao_ha`) | total por epoca no resumo era soma por imovel (so dentro de imoveis, dupla contagem) | corrigido (2026-12-20), sem commit | - |
 
 ## ALTA
 
@@ -169,3 +170,9 @@ Clone de https://github.com/beraymundo/inovacar-radar (commit ed33bfa), Python 3
 - **T3-5 (CORRIGIDO 2026-12-20; baixa, README incoerente).** A tabela diz que `relatorio` grava `relatorio.html`; com `--anonimizar` grava `relatorio_anonimo.html` e tambem `imoveis_prioridade_anonimizado.csv` (relatorio.py linha 134-142), nenhum dos dois documentado. O mesmo vale para `mapa` (documentado) mas nao para o CSV.
 - **T3-6 (CORRIGIDO 2026-12-20; baixa, observacao).** `resumo.json` da janela de 5 km diz `n_imoveis_analisados: 1544` (municipio todo) enquanto a perda so existe na janela; o numero induz a erro em testes com `--janela-km`.
 - **T3-7 (CORRIGIDO 2026-12-20; baixa, anonimizacao).** O anonimato esta no codigo do imovel; os poligonos dos imoveis (geometria e area) continuam no mapa e no CSV (`area_imovel_ha`), o que permite reidentificar o imovel cruzando com o Sicar publico. Se a meta e anonimato real, declarar isso no README; hoje so se promete "sem codigo de imovel".
+
+### BUG-13 [CORRIGIDO 2026-12-20] `perda_por_epoca_deteccao_ha` do resumo era a soma por imovel (achado pelo analista)
+- Onde: `cruzamento.py`, bloco do resumo. O campo somava as colunas `ha_<epoca>` da tabela por imovel: so a parte dentro de imoveis e com dupla contagem onde imoveis se sobrepoem. Em Santa Maria de Jetiba dava 7,11 / 18,13 / 11,28 (soma 36,52 ha); o total real (`perda.gpkg`, `uniao.json`) e 9,24 / 19,76 / 15,12 (soma 44,12 ha).
+- Correcao: `perda_por_epoca_deteccao_ha` agora e o total por epoca a partir de todos os poligonos de perda (dentro ou fora de imoveis). A soma por imovel continua no resumo como `soma_perda_por_imovel_por_epoca_ha`, com `nota_perda_por_epoca` explicando. O relatorio ja lia `uniao.json` e nao mudou.
+- Teste: `test_uniao.py::test_perda_por_epoca_e_total_real_e_nao_soma_por_imovel` (poligono fora de imovel e dois imoveis sobrepostos).
+- Conferencia (produtos regerados): Lagoa do Mato 2.253,37 / 4.290,76 (2025 e 2026) / 909,45, soma 7.453,58 = `perda_total_ha`; Santa Maria de Jetiba 9,24 / 19,76 / 15,12; ambos iguais a `uniao.json`.

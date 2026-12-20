@@ -110,6 +110,32 @@ def test_cruzar_com_epoca_deteccao_gera_colunas_por_epoca(cenario):
     assert "perda_por_epoca_deteccao_ha" in resumo
 
 
+def test_perda_por_epoca_e_total_real_e_nao_soma_por_imovel():
+    """Poligono fora de imovel e imoveis sobrepostos: o total por epoca nao pode errar."""
+    from shapely.geometry import box
+
+    from inovacar.cruzamento import cruzar
+    from tests.conftest import EPSG
+
+    # perda 2025: 100 x 100 m = 1 ha, dentro de dois imoveis sobrepostos (conta em dobro por imovel)
+    # perda 2026: 1 ha totalmente fora de imoveis
+    perda = gpd.GeoDataFrame(
+        {"id_perda": [1, 2], "area_ha": [1.0, 1.0], "epoca_deteccao": ["2025", "2026"]},
+        geometry=[box(0, 0, 100, 100), box(1000, 1000, 1100, 1100)], crs=CRS,
+    )
+    imoveis = gpd.GeoDataFrame(
+        {"cod_imovel": ["A", "B"]},
+        geometry=[box(-50, -50, 200, 200), box(-20, -20, 150, 150)], crs=CRS,
+    )
+    _, resumo = cruzar(perda, imoveis, EPSG)
+    assert resumo["perda_por_epoca_deteccao_ha"] == {
+        "2025": pytest.approx(1.0), "2026": pytest.approx(1.0)}
+    assert resumo["soma_perda_por_imovel_por_epoca_ha"]["2025"] == pytest.approx(2.0)
+    assert "2026" not in resumo["soma_perda_por_imovel_por_epoca_ha"]
+    assert sum(resumo["perda_por_epoca_deteccao_ha"].values()) == pytest.approx(
+        resumo["perda_total_ha"])
+
+
 def test_limiares_herdados_pelo_produto(tmp_path):
     from inovacar.cli import _herdar_limiares
     from inovacar.configuracao import Epoca, carregar  # noqa: F401

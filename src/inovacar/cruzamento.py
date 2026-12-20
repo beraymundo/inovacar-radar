@@ -141,10 +141,25 @@ def cruzar(
             "sobrepoem; o total geral usa a uniao dos imoveis, sem contar duas vezes."
         ),
         **(
-            {"perda_por_epoca_deteccao_ha": {
-                c[3:].replace("_", " "): round(float(resultado[c].sum()), 2)
-                for c in colunas_epoca if c != "epocas"
-            }} if colunas_epoca else {}
+            {
+                # total real por epoca: todos os poligonos de perda, dentro ou fora de imoveis,
+                # sem dupla contagem de imoveis sobrepostos
+                "perda_por_epoca_deteccao_ha": {
+                    str(ep): round(float(ha), 2)
+                    for ep, ha in (perda.geometry.area / 10_000)
+                    .groupby(perda["epoca_deteccao"]).sum().items()
+                },
+                "soma_perda_por_imovel_por_epoca_ha": {
+                    c[3:].replace("_", " "): round(float(resultado[c].sum()), 2)
+                    for c in colunas_epoca if c != "epocas"
+                },
+                "nota_perda_por_epoca": (
+                    "perda_por_epoca_deteccao_ha e o total do municipio por epoca (todos os "
+                    "poligonos de perda). soma_perda_por_imovel_por_epoca_ha soma a perda de "
+                    "cada imovel: so a parte dentro de imoveis e com dupla contagem onde eles "
+                    "se sobrepoem; nao usar como total."
+                ),
+            } if colunas_epoca else {}
         ),
         contagem_prioridade={k: int(v) for k, v in resultado["prioridade"].value_counts().items()},
     )
