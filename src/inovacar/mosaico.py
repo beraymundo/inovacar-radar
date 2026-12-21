@@ -294,7 +294,7 @@ def buscar_cenas(
 
 # Cache de rede do GDAL (VSI_CACHE) e de blocos (GDAL_CACHEMAX). O VSI_CACHE_SIZE vale POR ARQUIVO
 # ABERTO: com 19 cenas x 4 arquivos (3 bandas + SCL) = 76 COGs, 50 MB cada davam ate 3,8 GB
-# (causa provavel do salto de RAM na quadricula inteira, 20/12/2026). Com 2 MB o teto e ~150 MB.
+# por si so. (O salto de RAM na quadricula inteira vinha de outra coisa: ver `_Cena.ler`.)
 VSI_CACHE_BYTES = 2_000_000
 GDAL_CACHEMAX_MB = 256
 
@@ -312,6 +312,38 @@ def _ambiente_gdal() -> rasterio.Env:
     )
 
 
+# Folga em volta da imagem da cena, em pixels de saida: cobre a borda da reamostragem bilinear e o
+# erro de aproximacao da reprojecao entre fusos.
+FOLGA_COBERTURA_PX = 32
+
+
+def janela_da_cena(item, ativo: str, crs, transform: Affine):
+    """Retangulo (linha0, linha1, col0, col1) da imagem da cena na grade de saida, com folga.
+
+    Vem de `proj:shape` e `proj:transform` do STAC. Devolve None se faltar metadado (a cena e
+    entao lida em todos os blocos, como antes).
+    """
+    extra = item.assets[ativo].extra_fields
+    forma = extra.get("proj:shape") or item.properties.get("proj:shape")
+    afim = extra.get("proj:transform") or item.properties.get("proj:transform")
+    origem = item.properties.get("proj:code") or item.properties.get("proj:epsg")
+    if not (forma and afim and origem):
+        return None
+    if isinstance(origem, int):
+        origem = f"EPSG:{origem}"
+    t = Affine(*afim[:6])
+    oeste, norte = t @ (0, 0)
+    leste, sul = t @ (forma[1], forma[0])
+    xmin, ymin, xmax, ymax = transform_bounds(origem, crs, oeste, sul, leste, norte, 101)
+    f = FOLGA_COBERTURA_PX
+    return (
+        math.floor((transform.f - ymax) / transform.a) - f,
+        math.ceil((transform.f - ymin) / transform.a) + f,
+        math.floor((xmin - transform.c) / transform.a) - f,
+        math.ceil((xmax - transform.c) / transform.a) + f,
+    )
+
+
 class _Cena:
     """Leitor de uma cena: abre os COGs sob demanda, ja reprojetados para a grade de saida."""
 
@@ -321,6 +353,7 @@ class _Cena:
         self.item = item
         self._args = dict(crs=crs, transform=transform, width=largura, height=altura)
         self._fontes: dict[str, tuple] = {}
+        self._cobertura = janela_da_cena(item, self.bandas[0], crs, transform)
 
     def _vrt(self, nome: str):
         if nome not in self._fontes:
@@ -339,15 +372,29 @@ class _Cena:
             self._fontes[nome] = (src, vrt, escala, desloc)
         return self._fontes[nome]
 
-    def ler(self, janela) -> tuple[np.ndarray, np.ndarray]:
+    def ler(self, janela) -> tuple[np.ndarray, np.ndarray] | None:
+        """(bandas, scl) do bloco, ou None se a cena nao tem nenhum pixel valido nele.
+
+        A busca traz as quadriculas vizinhas (236 cenas numa quadricula inteira); empilhar todas em
+        todo bloco custava varios GB. Pular as que nao contribuem nao muda o resultado.
+        """
         r0, r1, c0, c1 = janela
+        if self._cobertura is not None:
+            l0, l1, k0, k1 = self._cobertura
+            if r0 >= l1:  # os blocos vem de cima para baixo: esta cena ja ficou para tras
+                self.fechar()
+                return None
+            if r1 <= l0 or c1 <= k0 or c0 >= k1:
+                return None
         win = rasterio.windows.Window(c0, r0, c1 - c0, r1 - r0)
+        _, vrt_scl, _, _ = self._vrt("scl")
+        scl = vrt_scl.read(1, window=win)
+        if not mascara_scl(scl).any():  # so nuvem ou sem dado: nem baixa as bandas
+            return None
         bandas = []
         for nome in self.bandas:
             _, vrt, escala, desloc = self._vrt(nome)
             bandas.append(reflectancia(vrt.read(1, window=win), escala, desloc))
-        _, vrt_scl, _, _ = self._vrt("scl")
-        scl = vrt_scl.read(1, window=win)
         return np.stack(bandas), scl
 
     def fechar(self):
@@ -355,6 +402,16 @@ class _Cena:
             vrt.close()
             src.close()
         self._fontes.clear()
+
+
+def _ler_bloco(pool, cenas, janela, n_bandas: int) -> tuple[np.ndarray, np.ndarray]:
+    """Pilha (cenas, bandas, h, w) e SCL so das cenas que contribuem no bloco."""
+    partes = [p for p in pool.map(lambda c: c.ler(janela), cenas) if p is not None]
+    if not partes:  # nenhuma cena valida: uma camada toda sem dado mantem o calculo igual
+        r0, r1, c0, c1 = janela
+        h, w = r1 - r0, c1 - c0
+        return np.full((1, n_bandas, h, w), np.nan, np.float32), np.zeros((1, h, w), np.uint8)
+    return np.stack([p[0] for p in partes]), np.stack([p[1] for p in partes])
 
 
 def montar_mosaico(
@@ -396,14 +453,12 @@ def montar_mosaico(
             ) as gravador,
         ):
             for janela in blocos(altura, largura, tamanho_bloco):
-                partes = list(pool.map(lambda c, j=janela: c.ler(j), cenas))
-                b = np.stack([p[0] for p in partes])
-                s = np.stack([p[1] for p in partes])
+                b, s = _ler_bloco(pool, cenas, janela, len(BANDAS))
                 m, n = mediana_mascarada(b, s)
                 bloco = np.concatenate([m, percentil_indices(b, s, percentil)])
                 gravador.escrever(janela, bloco)
                 contagem.somar(n)
-                del partes, b, s, m, bloco
+                del b, s, m, bloco
     finally:
         for c in cenas:
             c.fechar()
@@ -542,9 +597,7 @@ def montar_rgb(
         with ambiente, ThreadPoolExecutor(max_workers=threads) as pool:
             for janela in blocos(altura, largura, tamanho_bloco):
                 r0, r1, c0, c1 = janela
-                partes = list(pool.map(lambda c, j=janela: c.ler(j), cenas))
-                b = np.stack([p[0] for p in partes])
-                s = np.stack([p[1] for p in partes])
+                b, s = _ler_bloco(pool, cenas, janela, len(BANDAS_RGB))
                 mediana[:, r0:r1, c0:c1], _ = mediana_mascarada(b, s)
     finally:
         for c in cenas:

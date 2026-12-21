@@ -126,6 +126,8 @@ Resposta ao limite da seção 8. `montar_mosaico` não guarda mais a matriz da �
 
 ### 9.1 Diagnóstico do salto de RAM na quadrícula inteira (20/12/2026)
 
+**Corrigido em 21/12: a causa apontada nesta seção estava errada. Ver a seção 9.2.** O texto fica como registro.
+
 Medição: `saidas\escala\tentativa_inteira_blocos_abortada_ram\pico_ram.csv` (23MPP, 10.980 x 10.980 px, 19 cenas). O RSS subiu devagar até cerca de 1,26 GB e saltou para 3,9 GB em segundos (aos 270 s); em quartos ficou em 0,4 a 1,1 GB (pico 2,1 GB).
 
 - **Causa provável (por leitura de código, sem rodar mosaico):** `VSI_CACHE_SIZE=50 MB` vale **por arquivo aberto**, não para o processo. Cada cena abre 4 COGs (red, nir, swir22 e SCL); com 19 cenas são 76 arquivos, e 76 x 50 MB = 3,8 GB, exatamente o teto observado (3.884 MB). Em quartos, cada arquivo lê menos bytes e o cache enche menos (pico 2,1 GB). O salto brusco é o cache dos arquivos enchendo quando a leitura chega a tiles grandes/remotos mais distantes. Isso cresce com a área lida e com o número de cenas, não com o bloco.
@@ -134,3 +136,13 @@ Medição: `saidas\escala\tentativa_inteira_blocos_abortada_ram\pico_ram.csv` (2
 - **A confirmar na rodada noturna:** (1) que o RSS da quadrícula inteira fica abaixo de cerca de 1,5 GB; (2) se o tempo piorou com o cache menor (se sim, tentar 8 MB); (3) se ainda houver salto, o próximo suspeito é a memória de trabalho do `WarpedVRT` (reprojeção, `warp_mem_limit`, 76 VRTs sobre a grade inteira) e o `GDAL_CACHEMAX` do cache de blocos; medir com `scripts\medir_ram_mosaico.py`.
 - **Achado extra (desempenho):** `np.nanpercentile` roda um laço Python por pixel e levava cerca de 11 s por bloco de 250 x 250 com 3 cenas (a maior parte do tempo do mosaico). Foi trocado por `_nanpercentil_eixo0` (ordena o eixo das cenas e interpola com a mesma fórmula do numpy), idêntico bit a bit em teste com q de 0 a 100, 1 a 18 cenas e pixels sem dado. O tempo real por bloco com 19 cenas deve cair bastante; medir na rodada noturna.
 - **Teste de memória:** `test_mosaico_nao_aloca_proporcional_a_area` mede o pico de alocação numpy (`tracemalloc`) em áreas de 0,36 e 5,8 Mpx (16x) e exige que não cresça (medido: cerca de 33 MB nas duas). Não cobre a memória nativa do GDAL (cache de rede), que é o que a correção do `VSI_CACHE_SIZE` ataca.
+
+### 9.2 Causa real do salto de RAM (21/12/2026)
+
+A rodada da quadrícula inteira com a correção da seção 9.1 (commit f931bc9) falhou do mesmo jeito: RSS parado em 1,26 GB até os 255 s e 5,2 GB aos 265 s, sem nenhum bloco gravado (`saidas\escala\tentativa_inteira_f931bc9\`).
+
+- **Causa:** a quadrícula inteira usa **236 cenas, não 19**. A busca devolve as cenas das 9 quadrículas que tocam o retângulo (a 23MPP e as vizinhas; 36 são da própria 23MPP), e cada bloco lia e empilhava todas, inclusive as que não têm imagem ali. Só a pilha de um bloco de 512 px dava 708 MB, e as cópias do cálculo da mediana multiplicavam isso. Um quarto da quadrícula usa 72 cenas. O número de 19 cenas das seções anteriores está errado.
+- **Correção:** cada bloco só lê as cenas cuja imagem o cobre (`janela_da_cena`, a partir dos metadados do STAC), pula as que estão todas inválidas nele pelo SCL, sem baixar as bandas, e fecha os arquivos das que já ficaram para trás.
+- **Resultado:** idêntico bit a bit. Em dados reais, zero pixels diferentes em duas janelas: 5 km em Lagoa do Mato (18 cenas) e 3 km no canto noroeste da 23MPP, onde quatro quadrículas se sobrepõem (72 cenas). Teste offline com cenas parciais, vizinhas e só com nuvem também dá igual.
+- **O que continua valendo da 9.1:** o limite do cache por arquivo e o percentil vetorizado, que não mudam o resultado.
+- **Pendente:** confirmar pico e tempo na quadrícula inteira.

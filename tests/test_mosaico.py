@@ -250,3 +250,104 @@ def test_nanpercentil_vetorizado_igual_ao_numpy():
             obtido = _nanpercentil_eixo0(a, q)
             assert obtido.dtype == esperado.dtype
             assert np.array_equal(obtido, esperado, equal_nan=True), (n_cenas, q)
+
+
+def _item_local(pasta, nome, x0, y1, scl_valor=4, lado=40, semente=0):
+    """Item STAC falso com COGs locais (red, nir, swir22, scl) de `lado` px de 10 m."""
+    from types import SimpleNamespace
+
+    rng = np.random.default_rng(semente)
+    t = rasterio.transform.from_origin(x0, y1, 10, 10)
+    ativos = {}
+    for banda in ("red", "nir", "swir22", "scl"):
+        cam = pasta / f"{nome}_{banda}.tif"
+        scl = banda == "scl"
+        dados = (
+            np.full((lado, lado), scl_valor, np.uint8)
+            if scl
+            else rng.integers(500, 4000, (lado, lado)).astype(np.uint16)
+        )
+        with rasterio.open(
+            cam, "w", driver="GTiff", dtype=dados.dtype, count=1, height=lado, width=lado,
+            crs="EPSG:31983", transform=t, nodata=0,
+        ) as d:  # fmt: skip
+            d.write(dados, 1)
+        ativos[banda] = SimpleNamespace(
+            href=str(cam),
+            extra_fields={"proj:shape": [lado, lado], "proj:transform": list(t)[:6]},
+        )
+    return SimpleNamespace(
+        id=nome, assets=ativos,
+        properties={"proj:code": "EPSG:31983", "earthsearch:boa_offset_applied": True},
+    )  # fmt: skip
+
+
+def test_pular_cenas_que_nao_cobrem_o_bloco_nao_muda_o_mosaico(tmp_path, monkeypatch):
+    """Cenas vizinhas, com sobreposicao parcial e so nuvem: igual a ler todas em todo bloco."""
+    from inovacar import mosaico as ms
+
+    x, y = 500000.0, 9000000.0
+    itens = [
+        _item_local(tmp_path, "a", x, y, semente=1),
+        _item_local(tmp_path, "b", x + 200, y - 200, semente=2),  # sobreposicao parcial
+        _item_local(tmp_path, "c", x + 600, y - 600, semente=3),  # vizinha, canto oposto
+        _item_local(tmp_path, "nuvem", x, y, scl_valor=9, semente=4),
+        _item_local(tmp_path, "longe", x + 90000, y, semente=5),
+    ]
+    monkeypatch.setattr(ms, "buscar_cenas", lambda *a, **k: itens)
+    monkeypatch.setattr(ms, "FOLGA_COBERTURA_PX", 2)
+    lidos = []
+    original = ms._ler_bloco
+
+    def espiar(pool, cenas, janela, n):
+        b, s = original(pool, cenas, janela, n)
+        lidos.append(len(b))
+        return b, s
+
+    def montar(nome):
+        ms.montar_mosaico(
+            (x, y - 1000, x + 1000, y), "EPSG:31983", "2024-06-01", "2024-08-31",
+            tmp_path / nome, 10.0, tamanho_bloco=16, threads=2,
+        )  # fmt: skip
+        with rasterio.open(tmp_path / nome) as d:
+            return d.read()
+
+    monkeypatch.setattr(ms, "_ler_bloco", espiar)
+    novo = montar("novo.tif")
+    assert max(lidos) == 2  # a e b; nunca a pilha das 5 cenas
+
+    # comportamento antigo: sem recorte por cobertura e sem descartar cena toda invalida
+    def ler_tudo(self, janela):
+        r0, r1, c0, c1 = janela
+        win = rasterio.windows.Window(c0, r0, c1 - c0, r1 - r0)
+        bandas = []
+        for nome in self.bandas:
+            _, vrt, escala, desloc = self._vrt(nome)
+            bandas.append(ms.reflectancia(vrt.read(1, window=win), escala, desloc))
+        return np.stack(bandas), self._vrt("scl")[1].read(1, window=win)
+
+    monkeypatch.setattr(ms._Cena, "ler", ler_tudo)
+    lidos.clear()
+    antigo = montar("antigo.tif")
+    assert set(lidos) == {5}
+    assert np.array_equal(novo, antigo)
+    assert (novo != -32768).any() and (novo == -32768).any()
+
+
+def test_janela_da_cena_outro_fuso_e_sem_metadado(tmp_path):
+    from inovacar import mosaico as ms
+
+    item = _item_local(tmp_path, "a", 500000.0, 9000000.0)
+    t = rasterio.transform.from_origin(500000.0, 9000000.0, 10, 10)
+    f = ms.FOLGA_COBERTURA_PX
+    assert ms.janela_da_cena(item, "red", "EPSG:31983", t) == (-f, 40 + f, -f, 40 + f)
+    # outro fuso: o retangulo tem de conter a imagem reprojetada
+    from rasterio.warp import transform as reproj
+
+    t2 = rasterio.transform.from_origin(-170000.0, 9000000.0, 10, 10)
+    l0, l1, k0, k1 = ms.janela_da_cena(item, "red", "EPSG:31984", t2)
+    xs, ys = reproj("EPSG:31983", "EPSG:31984", [500000, 500400] * 2, [9000000, 8999600] * 2)
+    for px, py in zip(xs, ys, strict=True):
+        assert k0 <= (px - t2.c) / 10 <= k1 and l0 <= (t2.f - py) / 10 <= l1
+    item.properties.pop("proj:code")
+    assert ms.janela_da_cena(item, "red", "EPSG:31983", t) is None
