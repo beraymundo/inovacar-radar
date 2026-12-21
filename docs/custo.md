@@ -73,7 +73,7 @@ Ressalvas (valem para tudo que vem depois):
 - Etapas depois dos mosaicos (detecção, cruzamento, mapa, relatório): segundos (`execucao.json` do produto: mapa 5,0 s, relatório 0,02 s); desprezíveis.
 - O custo de um estado em operação mensal talvez possa reaproveitar o mosaico base entre passadas; **não considerado** (só aumentaria a economia).
 
-**Atualização de 21/12/2026:** os cenários abaixo usam o tempo do código anterior e ficam como teto. Com o código atual, uma quadrícula inteira (12.056 km²) levou 2 h 07 por mosaico, rodando sozinha: 0,175 h por 1.000 km², ou 0,53 h para os três mosaicos do produto (`docs\escala.md`, seção 9.5). Com os mesmos preços da seção 4.3, uma passada no Maranhão seria de cerca de 173 h de máquina e R$ 190 em us-west-2 ou R$ 300 em sa-east-1 (estimativa linear a partir de uma única medição).
+**Atualização de 21/12/2026:** os cenários abaixo usam o tempo do código anterior e ficam como teto. Com o código atual, uma quadrícula inteira (12.056 km²) levou 2 h 07 por mosaico, rodando sozinha: 0,175 h por 1.000 km², ou 0,53 h para os três mosaicos do produto (`docs\escala.md`, seção 9.5). Com os mesmos preços da seção 4.3, uma passada no Maranhão seria de cerca de 173 h de máquina. O retângulo de Lagoa do Mato, também sozinho, rendeu metade disso (3.507 s, 0,35 h por 1.000 km² por mosaico). Com a faixa entre as duas medições: Maranhão de 173 a 346 h de máquina, R$ 190 a R$ 380 por passada em us-west-2 ou R$ 300 a R$ 600 em sa-east-1; com a pessoa da seção 5 (R$ 36 mil por ano), cerca de R$ 40 mil por ano (R$ 38 mil a R$ 43 mil). Estimativa linear.
 
 ### 4.2 Disco e memória (medidos)
 

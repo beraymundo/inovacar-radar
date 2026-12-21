@@ -178,6 +178,14 @@ A quadrícula 23MPP inteira (12.056 km², 10.980 x 10.980 px de 10 m, junho a ag
 | Pixels sem dado | 0,0% |
 | Disco | 1,4 GB (5 bandas) |
 
-- **Estimativa para um estado:** com três mosaicos por passada, 0,53 h por 1.000 km². Maranhão, cerca de 173 h de máquina (43 h com 4 processos; 5 h com 33, sem contar limite de rede). Extrapolação linear de uma quadrícula, não medida.
+- **Estimativa para um estado:** com três mosaicos por passada, 0,53 h por 1.000 km². Maranhão, cerca de 173 h de máquina (43 h com 4 processos). Com o ritmo de Lagoa do Mato (seção 9.6), o dobro. **Usar a faixa de 173 a 346 h**, sem contar limite de rede. Extrapolação linear, não medida.
 - **Comparação com o código anterior:** a média era 1,06 h por 1.000 km² por mosaico, cerca de 6 vezes mais. Parte da diferença não vem do código: aquelas rodadas dividiam a rede e a máquina com outras.
 - **Limites:** uma rodada só, num notebook, numa rede e num dia. O notebook estava ligado para uso normal.
+
+### 9.6 Lagoa do Mato com o código novo (21/12/2026)
+
+Mesmo retângulo, período e 18 cenas do mosaico base usado no produto, rodando sozinho.
+
+- **Tempo:** 3.507 s (58 min), contra 11.949 s na rodada antiga, que dividia a rede com outras. São 0,35 h por 1.000 km², o dobro da quadrícula. Não investiguei o motivo; hipóteses são a reprojeção entre sistemas de referência, que desalinha a leitura dos ladrilhos, e a rede no horário.
+- **Memória:** pico de 620 MB.
+- **Resultado quase idêntico:** 29 valores diferentes em 139.112.855, só na banda SWIR e no percentil do NBR, com diferença máxima de 0,0003. Red, NIR e percentil do NDVI saíram idênticos. A causa provável é o arredondamento na reamostragem da SWIR de 20 para 10 m, que depende do tamanho do bloco lido. Portanto, "idêntico bit a bit" nas seções 9.2 a 9.4 vale para as duas janelas testadas, não para qualquer área. A detecção não foi refeita com este mosaico.
