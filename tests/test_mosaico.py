@@ -93,15 +93,15 @@ class _CenaFalsa:
 
     def _campos(self):
         rng = np.random.default_rng(100 + self.k)
-        refl = rng.uniform(0.0, 0.6, (3, self.h, self.w)).astype(np.float32)
-        refl[:, rng.random((self.h, self.w)) < 0.03] = np.nan  # DN 0
+        dn = rng.integers(1, 6000, (3, self.h, self.w)).astype(np.uint16)
+        dn[:, rng.random((self.h, self.w)) < 0.03] = 0  # sem dado
         scl = rng.choice([4, 5, 6, 8, 9, 3], (self.h, self.w), p=[0.4, 0.2, 0.1, 0.1, 0.1, 0.1])
-        return refl, scl.astype(np.uint8)
+        return dn, scl.astype(np.uint8)
 
     def ler(self, janela):
         r0, r1, c0, c1 = janela
-        refl, scl = self._campos()
-        return refl[:, r0:r1, c0:c1], scl[r0:r1, c0:c1]
+        dn, scl = self._campos()
+        return dn[:, r0:r1, c0:c1], scl[r0:r1, c0:c1], [(0.0001, 0.0)] * 3
 
     def fechar(self):
         pass
@@ -123,7 +123,7 @@ def _referencia_antiga(n_cenas, h, w):
     """Calculo da versao anterior: area inteira de uma vez, quantizacao e gravacao em COG."""
     cenas = [_CenaFalsa(f"S2_{i}", None, None, w, h) for i in range(n_cenas)]
     partes = [c.ler((0, h, 0, w)) for c in cenas]
-    b = np.stack([p[0] for p in partes])
+    b = np.stack([reflectancia(p[0], 0.0001, 0.0) for p in partes])
     s = np.stack([p[1] for p in partes])
     m, n = mediana_mascarada(b, s)
     from inovacar.mosaico import percentil_indices
@@ -218,7 +218,8 @@ def test_mosaico_nao_aloca_proporcional_a_area(tmp_path, monkeypatch):
         def ler(self, janela):
             r0, r1, c0, c1 = janela
             h, w = r1 - r0, c1 - c0
-            return np.full((3, h, w), 0.2, np.float32), np.full((h, w), 4, np.uint8)
+            dn = np.full((3, h, w), 2000, np.uint16)
+            return dn, np.full((h, w), 4, np.uint8), [(0.0001, 0.0)] * 3
 
         def fechar(self):
             pass
@@ -331,11 +332,12 @@ def test_pular_cenas_que_nao_cobrem_o_bloco_nao_muda_o_mosaico(tmp_path, monkeyp
     def ler_tudo(self, janela):
         r0, r1, c0, c1 = janela
         win = rasterio.windows.Window(c0, r0, c1 - c0, r1 - r0)
-        bandas = []
+        bandas, ajustes = [], []
         for nome in self.bandas:
             _, vrt, escala, desloc = self._vrt(nome)
-            bandas.append(ms.reflectancia(vrt.read(1, window=win), escala, desloc))
-        return np.stack(bandas), self._vrt("scl")[1].read(1, window=win)
+            bandas.append(vrt.read(1, window=win))
+            ajustes.append((escala, desloc))
+        return np.stack(bandas), self._vrt("scl")[1].read(1, window=win), ajustes
 
     monkeypatch.setattr(ms._Cena, "ler", ler_tudo)
     lidos.clear()

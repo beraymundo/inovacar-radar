@@ -156,3 +156,11 @@ Com a memória resolvida, a quadrícula inteira passou do ponto de falha (pico d
 - **Leituras simultâneas:** de 6 para 16, a leitura por bloco caiu de cerca de 34 s para 20 s em média; 32 não melhorou.
 - **Mudança:** o padrão passou a blocos de leitura de 1.024 px, alinhados aos ladrilhos da cena que mais cobre a área, com o cálculo em pedaços de 512 px, e 16 leituras simultâneas. Resultado idêntico bit a bit nas duas janelas reais da seção 9.2.
 - Os tempos de município já publicados são do código anterior e não foram medidos de novo.
+
+### 9.4 Menos memória por bloco (21/12/2026)
+
+A quadrícula inteira com a leitura por ladrilho rodou 77 min e foi encerrada por pouca memória no notebook, sem terminar (pico do processo de 3,2 GB). Não há tempo final dessa rodada.
+
+- **Mudança:** as bandas lidas ficam em inteiro de 16 bits, como no arquivo, e só viram reflectância no pedaço em cálculo, que passou de 512 para 256 px.
+- **Medido:** janela de 5 km (18 cenas), pico de 632 para 377 MB; um bloco no canto noroeste da 23MPP (72 cenas, o caso mais pesado), 1.163 MB. Resultado idêntico bit a bit nas duas janelas reais da seção 9.2.
+- A medição passou a ser feita em quatro quartos em sequência, com retomada (`--quartos --continuar`), para uma queda não perder tudo.

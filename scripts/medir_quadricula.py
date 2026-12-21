@@ -85,7 +85,7 @@ def rodar_parte(parte: int, saida: Path, csvw, f, t0: float) -> tuple[int, int, 
         csvw.writerow([parte, round(time.time() - t0), round(rss / 2**20), round(livre / 2**20)])
         f.flush()
         if rss > TETO_BYTES:
-            abortou = f"RSS {rss / 2**30:.2f} GB acima do teto de 7 GB"
+            abortou = f"RSS {rss / 2**30:.2f} GB acima do teto de {TETO_BYTES / 2**30:.1f} GB"
         elif livre < PISO_LIVRE_BYTES:
             abortou = f"RAM livre do sistema {livre / 2**20:.0f} MB abaixo do piso"
         if abortou:
@@ -98,7 +98,7 @@ def rodar_parte(parte: int, saida: Path, csvw, f, t0: float) -> tuple[int, int, 
     return proc.returncode, pico, abortou
 
 
-def pai(partes: list[int]) -> int:
+def pai(partes: list[int], continuar: bool = False) -> int:
     saida = RAIZ / "saidas" / "escala" / f"quadricula_{QUADRICULA}"
     saida.mkdir(parents=True, exist_ok=True)
     ocupados = outros_mosaicos()
@@ -107,10 +107,27 @@ def pai(partes: list[int]) -> int:
         return 2
     t0 = time.time()
     pico_geral, abortou, codigos = 0, "", {}
-    with open(saida / "pico_ram.csv", "w", newline="") as f:
+    curva = saida / "pico_ram.csv"
+    prontas = [
+        p for p in partes
+        if continuar and p and (saida / f"mosaico_2024_q{p}.json").exists()
+        and (saida / f"mosaico_2024_q{p}.tif").exists()
+    ]
+    emendar = bool(prontas) and curva.exists()
+    if emendar:  # pico das partes ja prontas, da curva guardada
+        with open(curva, newline="") as f:
+            pico_geral = max(
+                (int(x["rss_mb"]) * 2**20 for x in csv.DictReader(f) if int(x["parte"]) in prontas),
+                default=0,
+            )
+    with open(curva, "a" if emendar else "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["parte", "t_s", "rss_mb", "livre_sistema_mb"])
+        if not emendar:
+            w.writerow(["parte", "t_s", "rss_mb", "livre_sistema_mb"])
         for parte in partes:
+            if parte in prontas:
+                codigos[parte] = 0
+                continue
             cod, pico, abortou = rodar_parte(parte, saida, w, f, t0)
             codigos[parte] = cod
             pico_geral = max(pico_geral, pico)
@@ -122,6 +139,7 @@ def pai(partes: list[int]) -> int:
         "quadricula": QUADRICULA, "partes": partes, "relogio_total_s": round(total, 1),
         "pico_rss_mb": round(pico_geral / 2**20), "abortado": abortou or None,
         "codigos_saida": codigos, "bytes_saida": disco,
+        "partes_ja_prontas_antes": prontas,  # se houver, relogio_total_s nao as inclui
         "outros_mosaicos_no_inicio": "nenhum",
         "maquina": {
             "so": platform.platform(), "cpus_logicas": psutil.cpu_count(),
@@ -159,6 +177,7 @@ if __name__ == "__main__":
     ap.add_argument("--filho", action="store_true")
     ap.add_argument("--parte", type=int, default=0, help="0 inteira; 1..4 quartos")
     ap.add_argument("--quartos", action="store_true", help="4 quartos em sequencia (pouca RAM)")
+    ap.add_argument("--continuar", action="store_true", help="pula os quartos ja prontos")
     ap.add_argument("--teto-gb", type=float, default=7.0, help="aborta se o processo passar disso")
     ap.add_argument("--piso-mb", type=float, default=300.0, help="aborta se a RAM livre cair abaixo")
     a = ap.parse_args()
@@ -168,4 +187,4 @@ if __name__ == "__main__":
     if a.filho:
         filho(a.parte, pasta)
     else:
-        sys.exit(pai([1, 2, 3, 4] if a.quartos else [0]))
+        sys.exit(pai([1, 2, 3, 4] if a.quartos else [0], a.continuar))

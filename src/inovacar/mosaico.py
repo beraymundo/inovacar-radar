@@ -380,8 +380,11 @@ class _Cena:
             self._fontes[nome] = (src, vrt, escala, desloc)
         return self._fontes[nome]
 
-    def ler(self, janela) -> tuple[np.ndarray, np.ndarray] | None:
-        """(bandas, scl) do bloco, ou None se a cena nao tem nenhum pixel valido nele.
+    def ler(self, janela) -> tuple[np.ndarray, np.ndarray, list] | None:
+        """(bandas, scl, ajustes) do bloco, ou None se a cena nao tem nenhum pixel valido nele.
+
+        As bandas ficam no inteiro de 16 bits do arquivo (metade da memoria do float32); `ajustes`
+        traz (escala, deslocamento) de cada uma, e `_empilhar` converte pedaco a pedaco.
 
         A busca traz as quadriculas vizinhas (236 cenas numa quadricula inteira); empilhar todas em
         todo bloco custava varios GB. Pular as que nao contribuem nao muda o resultado.
@@ -399,11 +402,12 @@ class _Cena:
         scl = vrt_scl.read(1, window=win)
         if not mascara_scl(scl).any():  # so nuvem ou sem dado: nem baixa as bandas
             return None
-        bandas = []
+        bandas, ajustes = [], []
         for nome in self.bandas:
             _, vrt, escala, desloc = self._vrt(nome)
-            bandas.append(reflectancia(vrt.read(1, window=win), escala, desloc))
-        return np.stack(bandas), scl
+            bandas.append(vrt.read(1, window=win))
+            ajustes.append((escala, desloc))
+        return np.stack(bandas), scl, ajustes
 
     def fechar(self):
         for src, vrt, _, _ in self._fontes.values():
@@ -415,7 +419,7 @@ class _Cena:
 # Os COGs do Sentinel-2 vem em ladrilhos de 1024 px: ler de 512 em 512 baixava cada ladrilho ate 4
 # vezes. O download e feito por ladrilho; o calculo, em pedacos menores, para poupar memoria.
 LADRILHO_PX = 1024
-CALCULO_PX = 512
+CALCULO_PX = 256
 THREADS_LEITURA = 16  # o tempo e quase todo de rede; acima disso nao houve ganho
 
 
@@ -434,8 +438,8 @@ def _fase_ladrilhos(cenas, altura: int, largura: int, tamanho: int) -> tuple[int
     return fase
 
 
-def _ler_bloco(pool, cenas, janela) -> list[tuple[np.ndarray, np.ndarray]]:
-    """(bandas, scl) do bloco, so das cenas que contribuem nele."""
+def _ler_bloco(pool, cenas, janela) -> list[tuple]:
+    """Saida de `_Cena.ler` no bloco, so das cenas que contribuem nele."""
     return [p for p in pool.map(lambda c: c.ler(janela), cenas) if p is not None]
 
 
@@ -445,10 +449,11 @@ def _empilhar(partes, sub, n_bandas: int) -> tuple[np.ndarray, np.ndarray]:
     if not partes:  # nenhuma cena valida: uma camada toda sem dado mantem o calculo igual
         h, w = r1 - r0, c1 - c0
         return np.full((1, n_bandas, h, w), np.nan, np.float32), np.zeros((1, h, w), np.uint8)
-    return (
-        np.stack([p[0][:, r0:r1, c0:c1] for p in partes]),
-        np.stack([p[1][r0:r1, c0:c1] for p in partes]),
-    )
+    pilha = np.empty((len(partes), n_bandas, r1 - r0, c1 - c0), np.float32)
+    for i, (bandas, _, ajustes) in enumerate(partes):
+        for k, (escala, desloc) in enumerate(ajustes):
+            pilha[i, k] = reflectancia(bandas[k, r0:r1, c0:c1], escala, desloc)
+    return pilha, np.stack([p[1][r0:r1, c0:c1] for p in partes])
 
 
 def montar_mosaico(
