@@ -8,7 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Alterado
 
-- **Mosaico por blocos com gravação incremental:** `montar_mosaico` grava cada bloco no disco assim que o calcula (novo `GravadorCOG`) e acumula só as estatísticas de cenas válidas (`ContagemCenas`), em vez de guardar a área inteira em memória. A memória passa a depender de cenas x bloco², não da área; resultado idêntico bit a bit ao anterior. Nova opção `--bloco-px` (padrão 512) e script `scripts/medir_ram_mosaico.py`.
+- **Leitura alinhada aos ladrilhos do Sentinel-2:** o mosaico lê blocos de 1.024 px alinhados aos COGs, com 16 leituras simultâneas, e não baixa mais o mesmo ladrilho várias vezes; resultado idêntico bit a bit.
+- **Mosaico por blocos com gravação incremental:** `montar_mosaico` grava cada bloco no disco assim que o calcula (novo `GravadorCOG`) e acumula só as estatísticas de cenas válidas (`ContagemCenas`), em vez de guardar a área inteira em memória. A memória passa a depender de cenas x bloco², não da área; resultado idêntico bit a bit ao anterior. Nova opção `--bloco-px` (padrão 1024) e script `scripts/medir_ram_mosaico.py`.
 
 ### Corrigido
 

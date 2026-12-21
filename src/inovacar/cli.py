@@ -478,7 +478,7 @@ def _parser() -> argparse.ArgumentParser:
         s.add_argument("--nuvem-max", type=float, default=60.0)
         s.add_argument("--max-cenas", type=int, default=40)
         s.add_argument(
-            "--bloco-px", type=int, default=512,
+            "--bloco-px", type=int, default=1024,
             help="lado (px) do bloco do mosaico; a RAM cresce com cenas x bloco^2, nao com a area",
         )
         s.add_argument("--queda-ndvi", type=float, default=0.25)

@@ -146,3 +146,13 @@ A rodada da quadrícula inteira com a correção da seção 9.1 (commit f931bc9)
 - **Resultado:** idêntico bit a bit. Em dados reais, zero pixels diferentes em duas janelas: 5 km em Lagoa do Mato (18 cenas) e 3 km no canto noroeste da 23MPP, onde quatro quadrículas se sobrepõem (72 cenas). Teste offline com cenas parciais, vizinhas e só com nuvem também dá igual.
 - **O que continua valendo da 9.1:** o limite do cache por arquivo e o percentil vetorizado, que não mudam o resultado.
 - **Pendente:** confirmar pico e tempo na quadrícula inteira.
+
+### 9.3 Leitura por ladrilho (21/12/2026)
+
+Com a memória resolvida, a quadrícula inteira passou do ponto de falha (pico de 1,9 GB no início, depois 0,5 a 0,7 GB), mas foi interrompida aos 30 min porque levaria de 8 a 11 h `[ESTIMATIVA]`. O tempo era quase todo de rede: por bloco de 512 px com 18 cenas, 24 a 42 s de leitura e 1,2 s de cálculo.
+
+- **Causa:** as bandas de 10 m vêm em ladrilhos de 1.024 px. Lendo de 512 em 512, cada bloco baixava de novo o ladrilho inteiro.
+- **Medido no interior da 23MPP (18 cenas, 16 leituras simultâneas, uma rodada por configuração, cada uma numa janela diferente):** uma área de 1.024 x 1.024 px em quatro blocos de 512 levou 60 a 66 s e baixou 378 a 388 MB; num bloco só, 16 a 20 s e 85 a 118 MB. Mudar o cache de rede não ajudou.
+- **Leituras simultâneas:** de 6 para 16, a leitura por bloco caiu de cerca de 34 s para 20 s em média; 32 não melhorou.
+- **Mudança:** o padrão passou a blocos de leitura de 1.024 px, alinhados aos ladrilhos da cena que mais cobre a área, com o cálculo em pedaços de 512 px, e 16 leituras simultâneas. Resultado idêntico bit a bit nas duas janelas reais da seção 9.2.
+- Os tempos de município já publicados são do código anterior e não foram medidos de novo.

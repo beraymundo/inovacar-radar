@@ -2,7 +2,7 @@
 
 Uso: python scripts/medir_quadricula.py [--quartos] [--teto-gb 4] [--piso-mb 400]
 O processo pai amostra a RAM do filho a cada 5 s (pico_ram.csv) e o mata se passar do teto.
-Parametros iguais aos da validacao: 10 m, nuvem_max 60, max_cenas 40, 6 threads, epoca 2024-06-01/08-31.
+Parametros iguais aos da validacao: 10 m, nuvem_max 60, max_cenas 40, threads padrao, epoca 2024-06-01/08-31.
 """
 # ruff: noqa: E501, B905
 from __future__ import annotations

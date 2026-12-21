@@ -24,6 +24,17 @@ def test_blocos_cobrem_tudo():
     assert area == 130 * 70
 
 
+def test_blocos_com_fase_cobrem_tudo_sem_repetir():
+    for fase in ((0, 0), (30, 7), (64, 100), (99, 1)):
+        cont = np.zeros((130, 90), int)
+        for r0, r1, c0, c1 in blocos(130, 90, 64, fase):
+            assert r1 > r0 and c1 > c0
+            cont[r0:r1, c0:c1] += 1
+        assert (cont == 1).all()
+    cortes = {r0 for r0, *_ in blocos(130, 90, 64, (30, 7))}
+    assert cortes == {0, 30, 94}
+
+
 def test_mascara_scl():
     scl = np.array([0, 1, 3, 4, 5, 6, 8, 9, 10, 11, 7])
     assert mascara_scl(scl).tolist() == [False, False, False, True, True, True, False, False,
@@ -299,10 +310,10 @@ def test_pular_cenas_que_nao_cobrem_o_bloco_nao_muda_o_mosaico(tmp_path, monkeyp
     lidos = []
     original = ms._ler_bloco
 
-    def espiar(pool, cenas, janela, n):
-        b, s = original(pool, cenas, janela, n)
-        lidos.append(len(b))
-        return b, s
+    def espiar(pool, cenas, janela):
+        partes = original(pool, cenas, janela)
+        lidos.append(len(partes))
+        return partes
 
     def montar(nome):
         ms.montar_mosaico(
@@ -351,3 +362,15 @@ def test_janela_da_cena_outro_fuso_e_sem_metadado(tmp_path):
         assert k0 <= (px - t2.c) / 10 <= k1 and l0 <= (t2.f - py) / 10 <= l1
     item.properties.pop("proj:code")
     assert ms.janela_da_cena(item, "red", "EPSG:31983", t) is None
+
+
+def test_fase_ladrilhos_usa_a_cena_que_mais_cobre():
+    from types import SimpleNamespace
+
+    from inovacar import mosaico as ms
+
+    f = ms.FOLGA_COBERTURA_PX
+    grande = SimpleNamespace(_cobertura=(-300 - f, 5000 + f, 100 - f, 5000 + f))
+    pequena = SimpleNamespace(_cobertura=(-50 - f, 200 + f, -10 - f, 90 + f))
+    assert ms._fase_ladrilhos([pequena, grande], 2000, 2000, 1024) == (724, 100)
+    assert ms._fase_ladrilhos([SimpleNamespace(_cobertura=None)], 2000, 2000, 1024) == (0, 0)

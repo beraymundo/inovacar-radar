@@ -50,11 +50,19 @@ def grade_alinhada(
     return from_origin(x0, y1, resolucao, resolucao), largura, altura
 
 
-def blocos(altura: int, largura: int, tamanho: int = 512):
-    """Gera janelas (linha0, linha1, col0, col1) cobrindo a grade."""
-    for r in range(0, altura, tamanho):
-        for c in range(0, largura, tamanho):
-            yield r, min(r + tamanho, altura), c, min(c + tamanho, largura)
+def blocos(altura: int, largura: int, tamanho: int = 512, fase: tuple[int, int] = (0, 0)):
+    """Gera janelas (linha0, linha1, col0, col1) cobrindo a grade, de cima para baixo.
+
+    `fase` = (linha, coluna) por onde passa uma divisa de bloco; os da borda ficam menores.
+    """
+
+    def faixas(total: int, inicio: int):
+        cortes = [0, *range(inicio % tamanho or tamanho, total, tamanho), total]
+        return list(zip(cortes[:-1], cortes[1:], strict=True))
+
+    for r0, r1 in faixas(altura, fase[0]):
+        for c0, c1 in faixas(largura, fase[1]):
+            yield r0, r1, c0, c1
 
 
 def mascara_scl(scl: np.ndarray, invalidos: tuple[int, ...] = SCL_INVALIDOS) -> np.ndarray:
@@ -404,14 +412,43 @@ class _Cena:
         self._fontes.clear()
 
 
-def _ler_bloco(pool, cenas, janela, n_bandas: int) -> tuple[np.ndarray, np.ndarray]:
-    """Pilha (cenas, bandas, h, w) e SCL so das cenas que contribuem no bloco."""
-    partes = [p for p in pool.map(lambda c: c.ler(janela), cenas) if p is not None]
+# Os COGs do Sentinel-2 vem em ladrilhos de 1024 px: ler de 512 em 512 baixava cada ladrilho ate 4
+# vezes. O download e feito por ladrilho; o calculo, em pedacos menores, para poupar memoria.
+LADRILHO_PX = 1024
+CALCULO_PX = 512
+THREADS_LEITURA = 16  # o tempo e quase todo de rede; acima disso nao houve ganho
+
+
+def _fase_ladrilhos(cenas, altura: int, largura: int, tamanho: int) -> tuple[int, int]:
+    """Alinhamento dos blocos com os ladrilhos da cena que mais cobre a area (so desempenho)."""
+    melhor, fase = 0, (0, 0)
+    for c in cenas:
+        cobertura = getattr(c, "_cobertura", None)
+        if cobertura is None:
+            continue
+        l0, l1, k0, k1 = cobertura
+        area = max(min(l1, altura) - max(l0, 0), 0) * max(min(k1, largura) - max(k0, 0), 0)
+        if area > melhor:
+            f = FOLGA_COBERTURA_PX
+            melhor, fase = area, ((l0 + f) % tamanho, (k0 + f) % tamanho)
+    return fase
+
+
+def _ler_bloco(pool, cenas, janela) -> list[tuple[np.ndarray, np.ndarray]]:
+    """(bandas, scl) do bloco, so das cenas que contribuem nele."""
+    return [p for p in pool.map(lambda c: c.ler(janela), cenas) if p is not None]
+
+
+def _empilhar(partes, sub, n_bandas: int) -> tuple[np.ndarray, np.ndarray]:
+    """Pilha (cenas, bandas, h, w) e SCL de um pedaco `sub` (relativo ao bloco lido)."""
+    r0, r1, c0, c1 = sub
     if not partes:  # nenhuma cena valida: uma camada toda sem dado mantem o calculo igual
-        r0, r1, c0, c1 = janela
         h, w = r1 - r0, c1 - c0
         return np.full((1, n_bandas, h, w), np.nan, np.float32), np.zeros((1, h, w), np.uint8)
-    return np.stack([p[0] for p in partes]), np.stack([p[1] for p in partes])
+    return (
+        np.stack([p[0][:, r0:r1, c0:c1] for p in partes]),
+        np.stack([p[1][r0:r1, c0:c1] for p in partes]),
+    )
 
 
 def montar_mosaico(
@@ -423,8 +460,8 @@ def montar_mosaico(
     resolucao: float = 10.0,
     nuvem_max: float = 60.0,
     max_cenas: int = 40,
-    tamanho_bloco: int = 512,
-    threads: int = 6,
+    tamanho_bloco: int = LADRILHO_PX,
+    threads: int = THREADS_LEITURA,
     url: str = URL_STAC,
     percentil: float = PERCENTIL_PADRAO,
 ) -> dict:
@@ -452,13 +489,19 @@ def montar_mosaico(
                 saida_tif, n_bandas, altura, largura, transform, crs, BANDAS + BANDAS_EXTRAS
             ) as gravador,
         ):
-            for janela in blocos(altura, largura, tamanho_bloco):
-                b, s = _ler_bloco(pool, cenas, janela, len(BANDAS))
-                m, n = mediana_mascarada(b, s)
-                bloco = np.concatenate([m, percentil_indices(b, s, percentil)])
-                gravador.escrever(janela, bloco)
-                contagem.somar(n)
-                del b, s, m, bloco
+            fase = _fase_ladrilhos(cenas, altura, largura, tamanho_bloco)
+            for janela in blocos(altura, largura, tamanho_bloco, fase):
+                r0, r1, c0, c1 = janela
+                partes = _ler_bloco(pool, cenas, janela)
+                for sub in blocos(r1 - r0, c1 - c0, CALCULO_PX):
+                    b, s = _empilhar(partes, sub, len(BANDAS))
+                    m, n = mediana_mascarada(b, s)
+                    bloco = np.concatenate([m, percentil_indices(b, s, percentil)])
+                    destino = (r0 + sub[0], r0 + sub[1], c0 + sub[2], c0 + sub[3])
+                    gravador.escrever(destino, bloco)
+                    contagem.somar(n)
+                    del b, s, m, bloco
+                del partes
     finally:
         for c in cenas:
             c.fechar()
@@ -571,7 +614,7 @@ def montar_rgb(
     nuvem_max: float = 60.0,
     max_cenas: int = 40,
     tamanho_bloco: int = 512,
-    threads: int = 6,
+    threads: int = THREADS_LEITURA,
     url: str = URL_STAC,
     estiramento: tuple[float, float] | None = None,
 ) -> dict:
@@ -597,7 +640,8 @@ def montar_rgb(
         with ambiente, ThreadPoolExecutor(max_workers=threads) as pool:
             for janela in blocos(altura, largura, tamanho_bloco):
                 r0, r1, c0, c1 = janela
-                b, s = _ler_bloco(pool, cenas, janela, len(BANDAS_RGB))
+                partes = _ler_bloco(pool, cenas, janela)
+                b, s = _empilhar(partes, (0, r1 - r0, 0, c1 - c0), len(BANDAS_RGB))
                 mediana[:, r0:r1, c0:c1], _ = mediana_mascarada(b, s)
     finally:
         for c in cenas:
