@@ -164,3 +164,20 @@ A quadrícula inteira com a leitura por ladrilho rodou 77 min e foi encerrada po
 - **Mudança:** as bandas lidas ficam em inteiro de 16 bits, como no arquivo, e só viram reflectância no pedaço em cálculo, que passou de 512 para 256 px.
 - **Medido:** janela de 5 km (18 cenas), pico de 632 para 377 MB; um bloco no canto noroeste da 23MPP (72 cenas, o caso mais pesado), 1.163 MB. Resultado idêntico bit a bit nas duas janelas reais da seção 9.2.
 - A medição passou a ser feita em quatro quartos em sequência, com retomada (`--quartos --continuar`), para uma queda não perder tudo.
+
+### 9.5 Quadrícula inteira medida (21/12/2026)
+
+A quadrícula 23MPP inteira (12.056 km², 10.980 x 10.980 px de 10 m, junho a agosto de 2024) rodou até o fim no notebook do projeto, sozinha, em quatro quartos em sequência. Fonte: `saidas\escala\quadricula_23MPP\medicao.json` e `pico_ram.csv`, commit 99e50f3.
+
+| Medida | Valor |
+|---|---|
+| Tempo de um mosaico | **7.602 s (2 h 07)**; por quarto: 1.503, 1.798, 1.745 e 2.558 s |
+| Por 1.000 km² | **0,175 h** por mosaico |
+| Pico de memória do processo | 2.323 MB (quarto 4); os outros, de 1.283 a 1.354 MB |
+| Cenas distintas | 235, com as das quadrículas vizinhas |
+| Pixels sem dado | 0,0% |
+| Disco | 1,4 GB (5 bandas) |
+
+- **Estimativa para um estado:** com três mosaicos por passada, 0,53 h por 1.000 km². Maranhão, cerca de 173 h de máquina (43 h com 4 processos; 5 h com 33, sem contar limite de rede). Extrapolação linear de uma quadrícula, não medida.
+- **Comparação com o código anterior:** a média era 1,06 h por 1.000 km² por mosaico, cerca de 6 vezes mais. Parte da diferença não vem do código: aquelas rodadas dividiam a rede e a máquina com outras.
+- **Limites:** uma rodada só, num notebook, numa rede e num dia. O notebook estava ligado para uso normal.
