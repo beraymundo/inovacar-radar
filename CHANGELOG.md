@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- **PRODES da Amazônia** em `inovacar.fontes` (`--bioma amazonia`) e configuração de Itanhangá (MT), para medir o método num terceiro bioma.
+
 ### Alterado
 
 - **Leitura alinhada aos ladrilhos do Sentinel-2:** o mosaico lê blocos de 1.024 px alinhados aos COGs, com 16 leituras simultâneas, e não baixa mais o mesmo ladrilho várias vezes. Em Lagoa do Mato inteira, 29 de 139 milhões de valores mudaram, só na SWIR e no NBR, no máximo 0,0003 (`docs/escala.md`, 9.6).
@@ -14,7 +18,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Corrigido
 
-- **Memória em áreas que tocam várias quadrículas do Sentinel-2:** cada bloco do mosaico lia e empilhava todas as cenas da busca, inclusive as das quadrículas vizinhas que não o cobrem (236 cenas numa quadrícula inteira). Agora só entram as que têm pixel válido no bloco; resultado idêntico bit a bit.
+- **Memória em áreas que tocam várias quadrículas do Sentinel-2:** cada bloco do mosaico lia e empilhava todas as cenas da busca, inclusive as das quadrículas vizinhas que não o cobrem (236 cenas numa quadrícula inteira). Agora só entram as que têm pixel válido no bloco; resultado idêntico nas duas janelas reais comparadas.
 
 ## [1.0.0] - 2026-12-20
 
