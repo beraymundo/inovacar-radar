@@ -154,6 +154,22 @@ Origem: `saidas\santa_maria_de_jetiba\produto\resumo.json`, `uniao.json`, `perda
 - **Teste temporal contra o PRODES 2026 preliminar: NÃO FEITO, a referência não existe.** Consultei em 2026-12-20 o WFS do TerraBrasilis (`prodes-mata-atlantica-nb`, camada `yearly_deforestation`, o mesmo usado pelo código): o ano mais recente é 2025; baixei o retângulo de Santa Maria de Jetibá com `year>=2020` e vieram 582 feições de 2020 a 2025, nenhuma de 2026 (`dados\prodes2026_ma\prodes_ma_2020_2026.gpkg`; os 45 polígonos de 2025, 75,0 ha no retângulo, coincidem com a cópia anterior). O PRODES Mata Atlântica não tem produto preliminar de 2026 nessa fonte. Por isso não há precisão, revocação nem F1 do produto do ES contra 2025 + 2026, e não foi gravado `acuracia_temporal.json` para o ES. Medir o produto só contra o PRODES 2025 subestimaria a precisão por construção (as detecções de 2026 contariam como erro), então não calculei. A única concordância medida no ES continua sendo a da validação 2024 x 2025 (F1 0,22, ver acima).
 - **Comparação com Lagoa:** no ES o produto é pequeno (44 ha em 73.527 ha avaliados na validação) e nenhuma conferência contra referência independente existe para 2025-2026. Não afirmar que o produto do ES "concorda com o PRODES".
 
+## Itanhangá (MT), Amazônia: validação 2024 x 2025 (22/12/2026)
+
+**O método, como está, não funcionou neste município.** Fica registrado como limitação.
+
+Escolha do município, fixada antes de ver qualquer resultado: maior área de PRODES 2025 entre os municípios ao sul de 7°S, com retângulo de até 5.000 km² e pelo menos 95% dentro do bioma Amazônia. Área avaliada: 290.749,7 ha; referência: 964,4 ha. Mosaicos de junho a agosto, com 72 e 80 cenas e 0,0% sem dado.
+
+| Rodada | Precisão | Revocação | F1 | Previsto (ha) | Referência (ha) | Coincidência com o PRODES (ha) |
+|---|---|---|---|---|---|---|
+| Limiares de Lagoa do Mato, sem recalibrar (área toda) | 0,000 | 0,000 | 0,000 | 125,7 | 964,4 | 0,0 |
+| Recalibrado, metade de **teste** | 0,068 | 0,080 | 0,073 | 259,1 | 221,3 | 17,6 |
+| Recalibrado, metade de calibração | 0,065 | 0,018 | 0,028 | 200,3 | 743,1 | 13,1 |
+
+**Causa provável.** Dentro dos polígonos do PRODES 2025, o NDVI mediano caiu só de 0,81 para 0,73 entre os dois invernos (em Lagoa do Mato, de 0,79 para 0,34). A série data a data dos 6 maiores polígonos mostra por quê: em 5 deles o NBR caiu de cerca de 0,6 para perto de 0 entre agosto e outubro de 2024 e, em junho de 2025, já tinha voltado a cerca de 0,5. A comparação de um inverno com o seguinte não vê a perda que acontece logo depois da janela e fica verde de novo antes da próxima. São 6 polígonos olhados por satélite, sem conferência em campo.
+
+**Consequência.** Os limiares e o intervalo de um ano valem para o que foi medido no Cerrado de Lagoa do Mato, e não devem ser levados para a Amazônia sem validação local.
+
 ## Acurácia por pontos (Olofsson)
 
 Medida independente do PRODES, feita em 20/12/2026 (tarefa E3). Lagoa do Mato, época validação (2024 x 2025), estimador de Olofsson et al. (2014) estratificado pelo mapa de perda do radar.
