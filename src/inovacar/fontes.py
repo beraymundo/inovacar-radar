@@ -61,7 +61,11 @@ CAMPOS_DATA_AUTORIZACAO = ("dt_valid_inicio", "dt_valid_fim", "dt_atualizacao")
 BIOMA_PRODES = {
     "cerrado": "prodes-cerrado-nb",
     "mata_atlantica": "prodes-mata-atlantica-nb",
+    "amazonia": "prodes-amazon-nb",
 }
+# Nome da camada anual em cada workspace; o da Amazônia é diferente dos demais.
+CAMADA_PRODES_PADRAO = "yearly_deforestation"
+CAMADA_PRODES = {"amazonia": "yearly_deforestation_biome"}
 
 # Classes MapBiomas Coleção 10 consideradas vegetação nativa: 3 formação florestal, 4 formação
 # savânica, 5 mangue, 6 floresta alagável, 11 área úmida, 12 formação campestre, 49 restinga
@@ -362,7 +366,7 @@ def baixar_prodes(
     partes = _paginar_wfs(
         sessao,
         URL_PRODES_WFS.format(ws=ws),
-        f"{ws}:yearly_deforestation",
+        f"{ws}:{CAMADA_PRODES.get(bioma, CAMADA_PRODES_PADRAO)}",
         cql,
         tam_pagina,
         {"sortBy": "uuid", "srsName": CRS_GEOGRAFICO},

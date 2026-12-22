@@ -119,6 +119,23 @@ def test_prodes_usa_bioma_e_bbox(tmp_path):
     assert gdf.year.tolist() == [2025]
 
 
+@pytest.mark.parametrize(
+    ("bioma", "camada"),
+    [
+        ("cerrado", "prodes-cerrado-nb:yearly_deforestation"),
+        ("amazonia", "prodes-amazon-nb:yearly_deforestation_biome"),
+    ],
+)
+def test_prodes_camada_de_cada_bioma(tmp_path, bioma, camada):
+    def resp(url, params):
+        assert camada.split(":")[0] in url
+        assert camada in params.values()
+        return {"features": [feicao(0, {"year": 2025, "class_name": "d2025", "area_km": 0.01})]}
+
+    bbox = (-57.0, -12.5, -56.0, -12.0)
+    fontes.baixar_prodes(bioma, bbox, tmp_path / "p.gpkg", SessaoFalsa(resp))
+
+
 def test_falha_de_rede_vira_fonte_indisponivel(monkeypatch):
     monkeypatch.setattr(fontes.time, "sleep", lambda s: None)
 
