@@ -196,6 +196,7 @@ O número reportado é a concordância com o PRODES/INPE, não a "verdade". Nos 
 11. **Dependência de serviços externos** (Earth Search, Sicar, INPE, IBGE), que podem mudar ou ficar fora do ar. O código separa a rede do cálculo para permitir testes offline.
 12. **Mosaico de 2025 escuro.** O mosaico final de 2025 em Lagoa do Mato é mais escuro em todas as classes (NDVI médio da vegetação fora do PRODES: 0,713 em 2024, 0,584 em 2025, 0,682 em 2026; aproximação do analista, `docs\resultados.md`). Está em verificação se é efeito regional (seca, fumaça) ou de processamento. Se for regional, parte da queda de 2025 pode não ser perda: é o caso possível de parte dos 814 ha marcados só em 2025 e ausentes do PRODES (seção 4), embora 77,6% da área detectada na validação caia no PRODES 2025.
 13. **Limiares de um ano escuro aplicados a 2026.** Os limiares foram calibrados no par 2024 x 2025 e aplicados a 2026. O teste temporal (seção 10) dá F1 0,74 para o produto contra o PRODES 2025 e 2026 preliminar, mas a detecção 2024 x 2026 sozinha acha só 37% dessa referência, porque o NDVI de 2026 volta em parte das áreas; por isso o produto usa a união.
+14. **Amazônia: não funcionou no município testado.** Em Itanhangá (MT), a F1 contra o PRODES 2025 foi 0,00 com os limiares do Cerrado e 0,07 na metade de teste recalibrada. A vegetação caiu entre agosto e outubro e já estava verde no inverno seguinte. Uma imagem do fim da seca encontra a perda, mas confunde fogo com corte (`docs/resultados.md`).
 
 ## 13. Cuidados éticos
 

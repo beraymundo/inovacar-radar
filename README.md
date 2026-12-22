@@ -24,6 +24,7 @@ Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para 
 - **Concordância com o PRODES/INPE, validação** (detecção 2024 x 2025, metade do município não usada no ajuste): precisão 0,75, revocação 0,74, F1 0,75. Sem os dois maiores polígonos do PRODES: F1 0,72. Por tamanho da mancha do PRODES, na mesma metade: revocação 0,35 abaixo de 5 ha e 0,81 acima de 50 ha (na área toda: 0,31 e 0,83).
 - **Concordância do produto** com o PRODES 2025 mais o PRODES 2026 **preliminar** (município todo, incluindo a metade usada no ajuste dos limiares contra o PRODES 2025; o PRODES 2026 não entrou na calibração): precisão 0,78, revocação 0,70, F1 0,74.
 - **Santa Maria de Jetibá (ES), Mata Atlântica**, mesmos limiares, sem recalibrar: 25 ha com indício em 14 manchas; concordância baixa com o PRODES/INPE (F1 0,22), medida numa referência pequena (41,6 ha, quase toda em manchas menores que 5 ha). Outro bioma pede limiares próprios.
+- **Itanhangá (MT), Amazônia: não funcionou.** F1 0,00 contra o PRODES/INPE com os mesmos limiares e 0,07 na metade de teste depois de recalibrar: a vegetação caiu entre agosto e outubro e já estava verde no inverno seguinte. Não use nesse bioma sem validação local (`docs/resultados.md`).
 
 O PRODES não é verdade de campo, e nenhuma mancha foi conferida em campo. Indício de perda não prova irregularidade.
 

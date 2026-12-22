@@ -168,6 +168,15 @@ Escolha do município, fixada antes de ver qualquer resultado: maior área de PR
 
 **Causa provável.** Dentro dos polígonos do PRODES 2025, o NDVI mediano caiu só de 0,81 para 0,73 entre os dois invernos (em Lagoa do Mato, de 0,79 para 0,34). A série data a data dos 6 maiores polígonos mostra por quê: em 5 deles o NBR caiu de cerca de 0,6 para perto de 0 entre agosto e outubro de 2024 e, em junho de 2025, já tinha voltado a cerca de 0,5. A comparação de um inverno com o seguinte não vê a perda que acontece logo depois da janela e fica verde de novo antes da próxima. São 6 polígonos olhados por satélite, sem conferência em campo.
 
+**Teste exploratório: imagem do fim da seca.** Comparando junho a agosto de 2024 com setembro e outubro de 2024 (32 cenas, 0,0% sem dado):
+
+| Rodada | Precisão | Revocação | F1 | Previsto (ha) | Referência (ha) | Coincidência com o PRODES (ha) |
+|---|---|---|---|---|---|---|
+| Limiares de Lagoa do Mato, sem recalibrar (área toda) | 0,082 | 0,536 | 0,142 | 6.324,1 | 964,4 | 516,8 |
+| Recalibrado, metade de **teste** | 0,050 | 0,818 | 0,094 | 3.636,7 | 221,3 | 181,0 |
+
+A imagem extra passa a ver a maior parte da área do PRODES, o que reforça a causa acima, mas marca muito mais do que ele. Cerca de 70% da área marcada fora do PRODES cai dentro de cicatriz de queimada do DETER/INPE (alertas de junho de 2024 a agosto de 2025). Para servir, essa passada precisaria separar fogo de corte. A ideia saiu desta mesma área: mesmo com número melhor, precisaria de outro município para ser confirmada. Não entra no produto.
+
 **Consequência.** Os limiares e o intervalo de um ano valem para o que foi medido no Cerrado de Lagoa do Mato, e não devem ser levados para a Amazônia sem validação local.
 
 ## Acurácia por pontos (Olofsson)
