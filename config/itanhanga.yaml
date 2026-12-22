@@ -22,6 +22,9 @@ epocas:
   validacao:
     antes: ["2024-06-01", "2024-08-31"]
     depois: ["2025-06-01", "2025-08-31"]
+  fim_da_seca:  # experimento: perda logo depois da janela de inverno, que rebrota antes do ano seguinte
+    antes: ["2024-06-01", "2024-08-31"]
+    depois: ["2024-09-01", "2024-10-31"]
 
 prodes:
   ano_referencia: 2025  # PRODES 2025 (ago/2024 a jul/2025), referência da validação

@@ -22,6 +22,9 @@ MARGEM_QUEDA_CONTROLE = 0.20  # controle exclui queda > limiar + margem (queda c
 MIN_PIXELS_CONTROLE = 1000  # controle menor que isso: ajuste desligado (mediana nao confiavel)
 
 
+BANDAS_INDICES = [1, 2, 3]  # red, nir, swir22 no mosaico gravado
+
+
 @dataclass
 class Limiares:
     queda_ndvi: float = 0.25  # NDVI_base - NDVI_final acima disso
@@ -239,14 +242,17 @@ def preparar_entradas(
     excluir: gpd.GeoDataFrame | None = None,
 ) -> dict:
     """Le mosaicos e cobertura e devolve as matrizes na grade comum (NDVI, NBR, vegetacao)."""
-    base, transform, crs = ler_mosaico(mosaico_base)
-    final, transform2, crs2 = ler_mosaico(mosaico_final)
+    # Um mosaico por vez e so as bandas dos indices: os dois inteiros nao precisam caber juntos.
+    base, transform, crs = ler_mosaico(mosaico_base, BANDAS_INDICES)
+    ndvi_b, nbr_b = indices(base)
+    del base
+    final, transform2, crs2 = ler_mosaico(mosaico_final, BANDAS_INDICES)
     if crs != crs2:
         raise ValueError("Os mosaicos de base e final precisam estar no mesmo CRS.")
-    if transform != transform2 or base.shape != final.shape:
+    if transform != transform2 or ndvi_b.shape != final.shape[1:]:
         raise ValueError("Os mosaicos de base e final precisam estar na mesma grade.")
-    ndvi_b, nbr_b = indices(base)
     ndvi_f, nbr_f = indices(final)
+    del final
     classes = classes_na_grade(cobertura_tif, transform, crs, ndvi_b.shape)
     veg = mascara_vegetacao(classes, classes_nativas)
     if limite is not None:

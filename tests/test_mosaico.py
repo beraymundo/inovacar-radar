@@ -73,6 +73,8 @@ def test_cog_ida_e_volta(tmp_path):
     destino = tmp_path / "m.tif"
     gravar_cog(destino, dados, t, "EPSG:31983")
     lido, t2, crs = ler_mosaico(destino)
+    so_uma, _, _ = ler_mosaico(destino, [1])
+    np.testing.assert_array_equal(so_uma, lido[:1])
     assert t2 == t and crs.to_epsg() == 31983
     assert np.isnan(lido[:, 0, 0]).all()
     assert np.allclose(lido[:, 1:, 1:], dados[:, 1:, 1:], atol=1e-4)

@@ -254,14 +254,19 @@ class ContagemCenas:
         return float((baixo + alto) / 2)
 
 
-def ler_mosaico(caminho: Path) -> tuple[np.ndarray, Affine, object]:
-    """Le um mosaico gravado por `gravar_cog` e devolve reflectancia float32 com NaN."""
+def ler_mosaico(
+    caminho: Path, bandas: list[int] | None = None
+) -> tuple[np.ndarray, Affine, object]:
+    """Le um mosaico gravado por `gravar_cog` e devolve reflectancia float32 com NaN.
+
+    `bandas` (a partir de 1) le so as pedidas, para nao gastar memoria com as demais.
+    """
     with rasterio.open(caminho) as src:
-        bruto = src.read()
+        bruto = src.read(bandas)
         dados = bruto.astype(np.float32)
         dados[bruto == src.nodata] = np.nan
-        escala = float(src.tags().get("ESCALA", ESCALA_SAIDA))
-        return dados / escala, src.transform, src.crs
+        dados /= float(src.tags().get("ESCALA", ESCALA_SAIDA))
+        return dados, src.transform, src.crs
 
 
 # ---------------------------------------------------------------- rede
