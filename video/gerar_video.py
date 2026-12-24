@@ -84,6 +84,14 @@ def ler_roteiro(roteiro: Path) -> dict:
     return cfg
 
 
+# Toda cena sai com a mesma faixa de cor, matriz e proporção: a junção copia os trechos, e uma
+# troca no meio do arquivo pode mudar as cores ou travar a imagem em alguns aparelhos.
+FILTRO_VIDEO = (
+    f"scale={L}:{A}:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,fps=25,"
+    "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+)
+
+
 def ffmpeg(*args):
     r = subprocess.run([FFMPEG, "-y", "-loglevel", "error", *map(str, args)])
     if r.returncode:
@@ -101,7 +109,7 @@ def montar_cena(imgs, wav, dur, saida: Path):
     lista.write_text("\n".join(linhas), encoding="utf-8")
     ffmpeg("-f", "concat", "-safe", "0", "-i", lista, "-i", wav,
            "-af", "aresample=44100,apad", "-t", f"{dur:.3f}",
-           "-vf", f"scale={L}:{A},format=yuv420p,fps=25",
+           "-vf", FILTRO_VIDEO,
            "-c:v", "libx264", "-preset", "medium", "-crf", "20",
            "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", saida)
 
@@ -120,7 +128,7 @@ def gerar(roteiro: Path, saida: Path, legenda=False, motor="piper"):
             if cena.get("clipe"):
                 # mesmos parâmetros das outras cenas, para juntar sem recodificar
                 ffmpeg("-i", base / cena["clipe"], "-af", "aresample=44100",
-                       "-vf", f"scale={L}:{A},format=yuv420p,fps=25", "-c:v", "libx264",
+                       "-vf", FILTRO_VIDEO, "-c:v", "libx264",
                        "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
                        "-ar", "44100", "-ac", "2", clipe)
                 clipes.append(clipe)

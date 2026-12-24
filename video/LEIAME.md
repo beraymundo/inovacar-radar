@@ -11,16 +11,18 @@ Teste de vozes: `.venv\Scripts\python.exe video\narrar.py` (grava em `video\said
 Cena do roteiro: `html` (arquivo relativo ao roteiro ou URL), `texto` (narração), `js_passos` (JS executado entre capturas, p.ex. navegar num mapa folium/Leaflet; a cena divide o tempo entre as capturas), `espera_ms`, `pausa`. A duração da cena é a da narração mais `pausa` (0,6 s). `--legenda` queima o texto narrado na imagem.
 
 ## Vídeos com a ponte
-Precisam de `saidas\lagoa_do_mato\ponte_demo` (proposta da ponte) e da variável `INOVACAR_VALIDADOR` com o caminho do `validator.py` publicado pela Dataprev (programa à parte, GPL-3.0, não versionado). Também de `INOVACAR_MANCHA_PRELIMINAR`, `INOVACAR_MANCHA_ANTIGA` e `INOVACAR_MANCHA_RECENTE` (ids das manchas mostradas; não versionar). As manchas mostradas vêm de `INOVACAR_MANCHA_PRELIMINAR`, `INOVACAR_MANCHA_ANTIGA` e `INOVACAR_MANCHA_RECENTE` (ids da sua proposta; não são versionados). Só uma tarefa pesada por vez.
+Variáveis: `INOVACAR_VALIDADOR` (caminho do `validator.py` publicado pela Dataprev, programa à parte, GPL-3.0, não versionado) e `INOVACAR_MANCHA_PRELIMINAR`, `INOVACAR_MANCHA_ANTIGA` (perda antiga com o terreno ainda aberto) e `INOVACAR_MANCHA_VOLTOU` (perda antiga em que a vegetação voltou), ids da sua proposta que não são versionados. As três manchas precisam estar entre as 100 maiores. Só uma tarefa pesada por vez.
 
-Protótipo (`video\saida\prototipo_ponte.mp4`):
+Protótipo, de uma cópia do projeto com os dados e sem `saidas\lagoa_do_mato\atual` (com os mosaicos, a página ignora os recortes) e sem `saidas\lagoa_do_mato\ponte`. `INOVACAR_MOSAICOS` aponta os mosaicos usados só nas imagens da abertura; `INOVACAR_TRAVA`, a trava do projeto principal.
 
-1. `python video\gravar_ponte.py preparar`: copia a demo para `saidas\lagoa_do_mato\ponte_gravacao` e gera a página. Se a pasta já existir, renomeie a antiga antes.
-2. `python video\gravar_ponte.py centro`: grava a página real e roda importar, aplicar e desfazer.
-3. `python video\gravar_ponte.py quadros`: gera as telas paradas em `video\saida\quadros_ponte\`.
-4. `python video\gerar_video.py video\roteiros\prototipo_ponte.yaml -o video\saida\prototipo_ponte.mp4 --legenda`
+1. `python video\gravar_ponte_v121.py preparar`: roda `propor` e `imagens_ponte.py` (guarda saída e tempo) e gera a página.
+2. `python video\gravar_ponte_v121.py centro`: grava a página real e roda importar, aplicar e desfazer.
+3. `python video\gravar_ponte_v121.py quadros`: gera as telas paradas em `video\saida\quadros_ponte\` (`actions.png` é reaproveitada se existir).
+4. `python video\gerar_video.py video\roteiros\prototipo_v121.yaml -o video\saida\prototipo_v121_candidato.mp4 --legenda`
 
-Pitch (`video\saida\pitch_ponte.mp4`), depois dos passos 1 a 3 (usa as imagens, `actions.png` e a saída do aplicar):
+O vídeo da v1.1.0 (`roteiros\prototipo_ponte.yaml`) continua saindo do `gravar_ponte.py`, com a `ponte_demo`, os mosaicos e as variáveis `INOVACAR_MANCHA_PRELIMINAR`, `INOVACAR_MANCHA_ANTIGA` e `INOVACAR_MANCHA_RECENTE`.
+
+Pitch (`video\saida\pitch_ponte.mp4`), depois dos passos 1 a 3 do `gravar_ponte.py` (usa a `ponte_demo`, as imagens, `actions.png` e a saída do aplicar):
 
 1. `python video\gravar_pitch_ponte.py`: grava o trecho da página real em `ponte_gravacao_pitch` (renomeie a pasta antiga antes) e monta o quadro do validador.
 2. `python video\gerar_video.py video\roteiros\pitch_ponte.yaml -o video\saida\pitch_ponte.mp4 --legenda`
