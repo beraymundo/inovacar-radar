@@ -1,18 +1,18 @@
 # Custo de implantação, operação e manutenção (versão 0.1)
 
-Escrito em 2026-12-19 pelo planejador (tarefa C1 de `docs\backlog.md`; o backlog chama o arquivo de `custos.md`, o pedido do orquestrador fixou `custo.md`). Revisado no mesmo dia conforme `docs\revisao_R0.md` (item 9: custo anual por estado com pessoa e uso do prêmio da Fase 2; resumo coerente com a tabela; base MapBiomas); versão anterior em `docs\copias\custo_2026-12-19_antes_R0.md`. Versão 0 = estimativa sem tempo medido. **Versão 1 (tarefa C2, 2026-12-20, analista de dados):** troca os cenários hipotéticos pelo tempo medido nos `mosaico_*.json` (campo `tempo_s`) de Lagoa do Mato e Santa Maria de Jetibá; versão anterior em `docs\copias\custo_2026-12-20c.md`. Os tempos medidos vieram de rodadas em paralelo no notebook do projeto (Ryzen 5 5500U), por isso valem como **teto** do tempo naquela máquina; nenhuma rodada foi medida sozinha nem numa máquina de nuvem. Os `execucao.json` que existem (validação e produto de Lagoa do Mato) só registram etapas rápidas (mapa 5,0 s, relatório 0,02 s, acurácia por pontos 0,06 s) e não os mosaicos.
+Escrito em 19/12/2026 e revisto em 20, 21 e 24/12/2026. O tempo vem dos arquivos `mosaico_*.json` (campo `tempo_s`) de Lagoa do Mato e Santa Maria de Jetibá e, desde 21/12, de uma quadrícula inteira medida com o notebook (Ryzen 5 5500U) sem outras rodadas. Os cenários da seção 4 usam as medições de 20/12, feitas em paralelo e com o código anterior, e por isso valem como **teto**. Nada foi medido em máquina de nuvem. Estes custos são do radar, que é opcional: a ponte, sozinha, processa um município em minutos.
 
 Responde ao critério 5 do edital (7.10), "Viabilidade financeira": custo-benefício sustentável, clareza e razoabilidade nos custos de implantação, operação e manutenção, compatível com o orçamento público e sem custos recorrentes abusivos.
 
-Convenção: número com fonte e data é consultado; `[ESTIMATIVA]` é suposição do planejador; `[MEDIDO]` sai de um arquivo de rodada, com o arquivo citado; `[CONFERIR]` precisa de checagem antes de ir para o vídeo ou o formulário.
+Convenção: número com fonte e data é consultado; `[ESTIMATIVA]` é suposição do projeto; `[MEDIDO]` sai de um arquivo de rodada, com o arquivo citado; "a conferir" ainda não foi checado na fonte.
 
 ## 1. Resumo para a banca
 
 - **Licenças: R$ 0.** Python, rasterio, geopandas, numpy, folium e o próprio código (Apache 2.0) são livres. Não há cobrança por usuário, por estado nem por área.
 - **Dados: R$ 0.** Sentinel-2, base de vegetação (MapBiomas Coleção 10, 2024, lida de espelho público não oficial; ESA WorldCover 2021 como teste de sensibilidade; na implantação, a base oficial do estado), PRODES, WFS do Sicar e malhas do IBGE são públicos e gratuitos.
-- **Computação: cerca de mil reais por estado por passada, não milhões (estimativa a partir de tempo medido).** Com o tempo medido nos mosaicos (seção 4), uma passada do produto (três mosaicos) no Maranhão inteiro custa de R$ 800 a R$ 1.300 em nuvem pública (central R$ 1.030, us-west-2 sob demanda); em São Paulo, de R$ 1.270 a R$ 2.080. O país inteiro, uma passada: de R$ 20,6 mil a R$ 33,7 mil (us-west-2). Ou zero de nuvem, em servidor que o estado já tem. Nenhuma rodada foi feita em máquina de nuvem: o tempo é do notebook do projeto, em paralelo com outras rodadas, e o preço é o da tabela pública.
+- **Computação do radar (opcional): centenas de reais por estado por passada, não milhões (estimativa a partir de tempo medido).** Com as medições de 21/12 (fim da seção 4.1), uma passada do produto (três mosaicos) no Maranhão inteiro custaria de **R$ 190 a R$ 380** em nuvem pública (us-west-2 sob demanda), ou zero de nuvem em servidor que o estado já tem. As medições de 20/12, com o código anterior e rodadas em paralelo, davam de R$ 800 a R$ 1.300 e ficam como teto. O tempo é do notebook do projeto, e o preço, o da tabela pública.
 - **O maior custo é gente:** implantar e manter uma ferramenta Python, não pagar infraestrutura.
-- **Custo total anual por estado, com pessoa (`[ESTIMATIVA]`):** para um estado do porte do Maranhão, com execução mensal e uma pessoa técnica em um quarto do tempo, cerca de **R$ 48 mil por ano** no cenário central (faixa de R$ 46 mil a R$ 52 mil conforme o tempo medido), dos quais cerca de 75% é a pessoa. Conta na seção 5.
+- **Custo total anual por estado, com pessoa (`[ESTIMATIVA]`):** para um estado do porte do Maranhão, com o radar mensal e uma pessoa técnica em um quarto do tempo, cerca de **R$ 40 mil por ano** (faixa de R$ 38 mil a R$ 43 mil), dos quais cerca de 90% é a pessoa. Não inclui as horas das analistas na revisão, ainda não medidas. O teto, com as medições de 20/12, é de R$ 46 mil a R$ 52 mil; a conta detalhada da seção 5 usa esse teto.
 - **Prêmio da Fase 2 (até R$ 50 mil):** desenvolvimento para um estado inteiro, amostra de pontos para medir acurácia sem depender do PRODES, e computação de um piloto. Seção 6.
 - Comparação: o Briefing do Desafio 2 diz "Milhões de reais gastos na elaboração de bases de referência que podem levar mais de 2 anos para estarem prontas e disponíveis para uso no sistema" (Briefing dos Desafios, caixa "Em Números" do Desafio 2, página 9 do PDF `docs\edital\61b61be7-bdfd-4ab6-b982-3c6661319b30.pdf`, conferido em 20/12/2026).
 
@@ -27,7 +27,7 @@ Convenção: número com fonte e data é consultado; `[ESTIMATIVA]` é suposiç�
 | AWS EC2 m6i.2xlarge (8 vCPU, 32 GiB), sob demanda, us-west-2 / sa-east-1 | US$ 0,384/h / US$ 0,612/h | idem | 19/12/2026 |
 | Câmbio | R$ 5,6801 por US$ | Banco Central, SGS série 10813, valor de 18/12/2026 (`https://api.bcb.gov.br/dados/serie/bcdata.sgs.10813/dados/ultimos/3?formato=json`) | consultado 19/12/2026 |
 | Sentinel-2 L2A em COG | gratuito, "No AWS account required"; bucket `sentinel-cogs`, região us-west-2, mantido pela Element 84 | `https://registry.opendata.aws/sentinel-2-l2a-cogs/` | 19/12/2026 |
-| Leitura do S3 por máquina na mesma região | sem cobrança de transferência | página de preços do S3, `https://aws.amazon.com/s3/pricing/` | `[CONFERIR]`, não consultada hoje |
+| Leitura do S3 por máquina na mesma região | sem cobrança de transferência | página de preços do S3, `https://aws.amazon.com/s3/pricing/` | (a conferir), não consultada hoje |
 | Disco (EBS gp3) e armazenamento (S3) | centavos de dólar por GB por mês | `[ESTIMATIVA]`; conferir na página da AWS em C2 | – |
 
 Preços de AWS servem de régua pública e verificável; não é escolha de fornecedor. O mesmo cálculo vale para qualquer nuvem ou servidor próprio, porque a ferramenta não usa serviço exclusivo de nenhuma nuvem.
@@ -103,11 +103,11 @@ Leitura: uma passada no país inteiro em São Paulo, no maior tempo medido, fica
 | Operação | rodar mensal ou trimestralmente por quadrícula, publicar camadas e fila | seção 4 (computação) mais disco; em servidor próprio, só energia | poucas horas por rodada para conferir e publicar; automatizável |
 | Manutenção | atualizar bibliotecas, ajustar a leitura quando sair nova versão da base de vegetação ou mudar a API de imagens, recalibrar limiares uma vez por ano | nenhum | alguns dias por ano de uma pessoa que programe em Python |
 
-Os esforços acima são suposição do planejador, para dar ordem de grandeza; não entram no vídeo como número medido. Se entrarem no formulário, vão com "estimativa".
+Os esforços acima são suposição do projeto, para dar ordem de grandeza; não entram no vídeo como número medido. Se entrarem no formulário, vão com "estimativa".
 
 ### Custo total anual de um estado, com pessoa (`[ESTIMATIVA]`, 19/12/2026)
 
-Hipóteses: estado do porte do Maranhão (329.651 km²); execução mensal (12 passadas por ano) em us-west-2 sob demanda (seção 4); uma pessoa técnica que programe em Python, com custo total para o empregador (salário mais encargos) de R$ 12 mil por mês em tempo integral `[ESTIMATIVA]`, dedicando um quarto do tempo à operação e manutenção (R$ 3 mil por mês). O valor de R$ 12 mil é ordem de grandeza de profissional de TI pleno no setor público ou terceirizado, não vem de tabela consultada; `[CONFERIR]` com uma tabela salarial pública antes de citar o número exato.
+Hipóteses: estado do porte do Maranhão (329.651 km²); execução mensal (12 passadas por ano) em us-west-2 sob demanda (seção 4); uma pessoa técnica que programe em Python, com custo total para o empregador (salário mais encargos) de R$ 12 mil por mês em tempo integral `[ESTIMATIVA]`, dedicando um quarto do tempo à operação e manutenção (R$ 3 mil por mês). O valor de R$ 12 mil é ordem de grandeza de profissional de TI pleno no setor público ou terceirizado, não vem de tabela consultada; (a conferir) com uma tabela salarial pública antes de citar o número exato.
 
 | Cenário de tempo (medido, seção 4.1) | Computação por ano (12 x passada) | Pessoa por ano | Total por ano | Parte da pessoa |
 |---|---|---|---|---|
@@ -128,7 +128,7 @@ O edital prevê até R$ 50 mil por solução acelerada, pagos conforme presença
 | Computação do piloto | cerca de R$ 5 mil (10%) | várias passadas no estado-piloto em nuvem pública (seção 4.3: cerca de R$ 1.030 por passada no cenário central; R$ 5 mil dão cerca de cinco passadas) e armazenamento |
 | Piloto com a equipe estadual | cerca de R$ 5 mil (10%) | treinamento, material para a analista e deslocamento, se houver |
 
-Se o prêmio vier menor, corta-se nesta ordem: piloto presencial, computação (usar máquina própria), acurácia independente; o desenvolvimento fica. `[CONFERIR]` tributação do prêmio para pessoa física antes de fechar os valores.
+Se o prêmio vier menor, corta-se nesta ordem: piloto presencial, computação (usar máquina própria), acurácia independente; o desenvolvimento fica. (a conferir) tributação do prêmio para pessoa física antes de fechar os valores.
 
 ## 7. Por que não há custo recorrente abusivo
 
@@ -144,5 +144,5 @@ Feito em 20/12/2026: tempo por mosaico e por 1.000 km² a partir dos `mosaico_*.
 Falta:
 - Rodada isolada (sem outras em paralelo), idealmente numa máquina de nuvem, para trocar o teto por tempo real; `execucao.json` com as etapas de mosaico (a etapa `mosaico` ainda não gravou nele).
 - Conferir a página de preços do S3 (transferência na mesma região) e o preço de disco (EBS gp3); não reconsultados nesta rodada, disco fora do custo.
-- Conferir o custo mensal de pessoa técnica com fonte pública (a hipótese de R$ 12 mil por mês é do planejador).
+- Conferir o custo mensal de pessoa técnica com fonte pública (a hipótese de R$ 12 mil por mês é do projeto).
 - Rodar o produto em Santa Maria de Jetibá (hoje só estimado) e medir um segundo estado de bioma diferente.

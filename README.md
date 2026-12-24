@@ -45,7 +45,7 @@ Num notebook, `propor` e `aplicar` somados levaram de segundos a menos de 5 minu
 
 ## Instalação
 
-Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar uma janela de 5 km, cerca de 3 minutos; rodar o município inteiro, algumas horas.
+Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar o radar numa janela de 5 km, cerca de 3 minutos. A ponte processa um município em menos de 5 minutos; o radar, opcional, leva algumas horas no município inteiro.
 
 ```bash
 python -m venv .venv
@@ -90,7 +90,7 @@ No PowerShell, sem ativar o ambiente, use `.venv\Scripts\python.exe` no lugar de
 
 O `propor` mostra o total das manchas (PRODES inclusive o preliminar, DETER e radar) e, numa linha à parte, só o PRODES consolidado. Essa segunda linha é a que corresponde aos 17,4 mil ha e 16,6% do exemplo acima; o total é maior. Para outro município, parta de `config/modelo_ponte.yaml`.
 
-O radar (seção seguinte) é opcional: sem ele, a ponte roda só com as fontes oficiais. O `scripts/imagens_ponte.py` baixa só os recortes das maiores manchas; sem ele, os cartões ficam sem imagem. Guia completo, com o formato de saída e todos os limites: [docs/ponte.md](docs/ponte.md).
+O radar (seção seguinte) é opcional: sem ele, a ponte roda só com as fontes oficiais. O `scripts/imagens_ponte.py` baixa só os recortes das maiores manchas; sem ele, os cartões ficam sem imagem. As demais também ficam, inclusive a maioria das perdas antigas, que pedem conferência uma a uma (`--n` aumenta o número). Guia completo, com o formato de saída e todos os limites: [docs/ponte.md](docs/ponte.md).
 
 ## O radar: indícios próprios por satélite (complemento)
 
@@ -157,20 +157,20 @@ A pasta `produto` não tem imagens próprias, então o `amostrar` nela avisa "Se
 
 ### Uso
 
-Cada area tem um arquivo em `config/<area>.yaml` (nome, UF, codigo IBGE, EPSG metrico, caminhos dos dados, periodos das epocas, classes de vegetacao nativa e ano do PRODES). Os dados ficam em `dados/<area>/` e as saidas em `saidas/<area>/<epoca>/`.
+Cada área tem um arquivo em `config/<area>.yaml` (nome, UF, código IBGE, EPSG métrico, caminhos dos dados, períodos das épocas, classes de vegetação nativa e ano do PRODES). Os dados ficam em `dados/<area>/` e as saídas em `saidas/<area>/<epoca>/`.
 
 ```bash
-inovacar executar --config config/lagoa_do_mato.yaml --epoca validacao --calibrar   # tudo em sequencia, calibrando
+inovacar executar --config config/lagoa_do_mato.yaml --epoca validacao --calibrar   # tudo em sequência, calibrando
 inovacar executar --config config/santa_maria_de_jetiba.yaml --epoca validacao \
-    --limiares saidas/lagoa_do_mato/validacao/limiares.json   # outra area, sem recalibrar
+    --limiares saidas/lagoa_do_mato/validacao/limiares.json   # outra área, sem recalibrar
 ```
 
-Produto atual (uniao das epocas `validacao`, 2024 x 2025, e `atual`, 2024 x 2026), em `saidas/<area>/produto/`:
+Produto atual (união das épocas `validacao`, 2024 x 2025, e `atual`, 2024 x 2026), em `saidas/<area>/produto/`:
 
 ```bash
 inovacar executar --config config/lagoa_do_mato.yaml --epoca atual \
     --limiares saidas/lagoa_do_mato/validacao/limiares.json   # 2024 x 2026, sem recalibrar
-inovacar unir     --config config/lagoa_do_mato.yaml        # une validacao e atual (padrao de --epocas)
+inovacar unir     --config config/lagoa_do_mato.yaml        # une validacao e atual (padrão de --epocas)
 inovacar cruzar   --config config/lagoa_do_mato.yaml --epoca produto
 inovacar base     --config config/lagoa_do_mato.yaml --epoca produto
 inovacar mapa     --config config/lagoa_do_mato.yaml --epoca produto --anonimizar
@@ -179,29 +179,29 @@ inovacar relatorio --config config/lagoa_do_mato.yaml --epoca produto --anonimiz
 
 Etapas separadas (todas aceitam `--config` e `--epoca validacao|atual|produto`):
 
-| Comando | O que faz | Saidas |
+| Comando | O que faz | Saídas |
 |---|---|---|
-| `mosaico` | busca Sentinel-2 no Earth Search, mascara pelo SCL e grava a mediana das duas epocas | `mosaico_base.tif`, `mosaico_final.tif` (COG) e `.json` com o relatorio |
-| `acuracia` | calibra os limiares em metade da area (xadrez de blocos) e mede precisao, revocacao e F1 contra o PRODES na outra metade | `acuracia.json`, `limiares.json` |
+| `mosaico` | busca Sentinel-2 no Earth Search, mascara pelo SCL e grava a mediana das duas épocas | `mosaico_base.tif`, `mosaico_final.tif` (COG) e `.json` com o relatório |
+| `acuracia` | calibra os limiares em metade da área (xadrez de blocos) e mede precisão, revocação e F1 contra o PRODES na outra metade | `acuracia.json`, `limiares.json` |
 | `rgb` | mosaicos em cor natural (antes e depois), com o mesmo estiramento, para o mapa | `rgb_base.tif`, `rgb_final.tif` |
-| `detectar` | indicios de perda de vegetacao nativa: camada NDVI (area minima de 1 ha) unida a camada NBR (manchas de 12 ha ou mais, se calibrada); usa `limiares.json` se existir | `perda.gpkg`, `perda.tif`, `limiares_usados.json` |
-| `unir` | une as deteccoes de varias epocas (padrao: `validacao` e `atual`; outras com `--epocas`) num produto, com a epoca de deteccao de cada mancha; pasta de saida `produto` (ou `--saida-epoca`) | `perda.gpkg`, `perda.tif`, `uniao.json`, `limiares_usados.json` |
-| `cruzar` | hectares de indicio por imovel do CAR, sem contar duas vezes no total | `imoveis_prioridade.csv`, `.gpkg`, `resumo.json` |
-| `base` | base de vegetacao atualizada (base menos os indicios) e indice de defasagem | `base_atualizada.tif` (COG), `base_atualizada.json` |
-| `mapa` | mapa interativo e figura; com `--anonimizar`, sem codigo nem contorno de imovel (so os poligonos de indicio) | `mapa.html` e `mapa.png`; com `--anonimizar`, `mapa_anonimo.html` e `mapa_anonimo.png` |
-| `relatorio` | relatorio HTML da rodada; com `--anonimizar`, sem codigo de imovel, com a area do imovel em faixas (<100, 100-500, 500-1000, >1000 ha) e sem o percentual de perda | `relatorio.html`; com `--anonimizar`, `relatorio_anonimo.html` e `imoveis_prioridade_anonimizado.csv` |
-| `amostrar` | sorteia pontos estratificados (indicio de perda, vegetacao estavel, outros; tamanhos com `--n-perda`, `--n-estavel`, `--n-outros`, `--semente`) e gera imagens antes/depois para rotular a mao | `amostra/pontos.csv`, `amostra/pontos_estratos.json`, `amostra/png/` |
-| `acuracia-pontos` | le o CSV rotulado (`--rotulos`, coluna `rotulo`: perda, sem_perda ou incerto) e calcula a exatidao ajustada por area (estimador de Olofsson et al., 2014) | `acuracia_pontos.json` |
-| `autorizacoes` | cruza cada poligono de indicio com as autorizacoes de supressao do Sinaflor/Ibama (baixa em `dados/<area>/autorizacoes.gpkg` se faltar; `--baixar-autorizacoes` forca). Classes: com autorizacao registrada (>= 80% coberto por autorizacao vigente), parcial / a conferir (10% a 80% ou sem data), sem autorizacao encontrada nas bases consultadas (< 10%). Depois, `mapa`, `relatorio` e `executar` com `--com-autorizacoes` mostram a classe (sem essa flag nada muda) | `perda_autorizacao.gpkg`, `autorizacoes_resumo.json`, colunas `ha_*` na fila |
-| `executar` | `mosaico`, (`rgb` com `--com-rgb`), (`acuracia` com `--calibrar`), `detectar`, `cruzar`, `mapa`, `base` e `relatorio` em sequencia | as de cada etapa |
+| `detectar` | indícios de perda de vegetação nativa: camada NDVI (área mínima de 1 ha) unida à camada NBR (manchas de 12 ha ou mais, se calibrada); usa `limiares.json` se existir | `perda.gpkg`, `perda.tif`, `limiares_usados.json` |
+| `unir` | une as detecções de várias épocas (padrão: `validacao` e `atual`; outras com `--epocas`) num produto, com a época de detecção de cada mancha; pasta de saída `produto` (ou `--saida-epoca`) | `perda.gpkg`, `perda.tif`, `uniao.json`, `limiares_usados.json` |
+| `cruzar` | hectares de indício por imóvel do CAR, sem contar duas vezes no total | `imoveis_prioridade.csv`, `.gpkg`, `resumo.json` |
+| `base` | base de vegetação atualizada (base menos os indícios) e índice de defasagem | `base_atualizada.tif` (COG), `base_atualizada.json` |
+| `mapa` | mapa interativo e figura; com `--anonimizar`, sem código nem contorno de imóvel (só os polígonos de indício) | `mapa.html` e `mapa.png`; com `--anonimizar`, `mapa_anonimo.html` e `mapa_anonimo.png` |
+| `relatorio` | relatório HTML da rodada; com `--anonimizar`, sem código de imóvel, com a área do imóvel em faixas (<100, 100-500, 500-1000, >1000 ha) e sem o percentual de perda | `relatorio.html`; com `--anonimizar`, `relatorio_anonimo.html` e `imoveis_prioridade_anonimizado.csv` |
+| `amostrar` | sorteia pontos estratificados (indício de perda, vegetação estável, outros; tamanhos com `--n-perda`, `--n-estavel`, `--n-outros`, `--semente`) e gera imagens antes/depois para rotular à mão | `amostra/pontos.csv`, `amostra/pontos_estratos.json`, `amostra/png/` |
+| `acuracia-pontos` | lê o CSV rotulado (`--rotulos`, coluna `rotulo`: perda, sem_perda ou incerto) e calcula a exatidão ajustada por área (estimador de Olofsson et al., 2014) | `acuracia_pontos.json` |
+| `autorizacoes` | cruza cada polígono de indício com as autorizações de supressão do Sinaflor/Ibama (baixa em `dados/<area>/autorizacoes.gpkg` se faltar; `--baixar-autorizacoes` força). Classes: com autorização registrada (>= 80% coberto por autorização vigente), parcial / a conferir (10% a 80% ou sem data), sem autorização encontrada nas bases consultadas (< 10%). Depois, `mapa`, `relatorio` e `executar` com `--com-autorizacoes` mostram a classe (sem essa flag nada muda) | `perda_autorizacao.gpkg`, `autorizacoes_resumo.json`, colunas `ha_*` na fila |
+| `executar` | `mosaico`, (`rgb` com `--com-rgb`), (`acuracia` com `--calibrar`), `detectar`, `cruzar`, `mapa`, `base` e `relatorio` em sequência | as de cada etapa |
 
-Os limiares so sao calibrados com `acuracia` (ou `executar --calibrar`), em duas etapas: limiares de NDVI e, com eles fixos, a camada NBR de manchas grandes, que so entra se melhorar o F1 da calibracao. `--limiares arquivo.json` aplica limiares de outra area ou epoca sem recalibrar (com `acuracia`, grava `acuracia_sem_recalibrar.json`), e `limiares_usados.json` registra o que foi usado. A concordancia e medida so dentro do municipio e onde ha dado, e o PRODES de anos anteriores ao de referencia sai da mascara de vegetacao. Uma amostra de 100 pontos (`amostrar`, `acuracia-pontos`) foi rotulada as cegas por um agente de IA olhando o Sentinel-2 de 10 m: rotulador unico, nao e verdade de campo nem referencia independente. Resultados e ressalvas em `docs/resultados.md`.
+Os limiares só são calibrados com `acuracia` (ou `executar --calibrar`), em duas etapas: limiares de NDVI e, com eles fixos, a camada NBR de manchas grandes, que só entra se melhorar o F1 da calibração. `--limiares arquivo.json` aplica limiares de outra área ou época sem recalibrar (com `acuracia`, grava `acuracia_sem_recalibrar.json`), e `limiares_usados.json` registra o que foi usado. A concordância é medida só dentro do município e onde há dado, e o PRODES de anos anteriores ao de referência sai da máscara de vegetação. Uma amostra de 100 pontos (`amostrar`, `acuracia-pontos`) foi rotulada às cegas por um agente de IA olhando o Sentinel-2 de 10 m: rotulador único, não é verdade de campo nem referência independente. Resultados e ressalvas em `docs/resultados.md`.
 
 **Sobre a anonimização.** `--anonimizar` troca o código do imóvel por "Imovel NN", tira o contorno dos imóveis do mapa, troca a área do imóvel por faixa e omite o percentual de perda (com os hectares de perda ele permitiria recalcular a área). Isso **reduz, mas não elimina, o risco de reidentificação**: os polígonos de indício de perda são públicos (têm o mesmo caráter dos do PRODES) e podem ser cruzados com o Sicar para achar o imóvel. Trate os arquivos anonimizados como de circulação restrita se o risco importar. As tabelas não anonimizadas (`imoveis_prioridade.csv`) trazem o código do imóvel, dado público do Sicar, e nunca nome ou CPF.
 
-Opcoes uteis: `--janela-km 10` (testa so um quadrado de 10 km no centro do municipio), `--max-cenas`, `--nuvem-max`, `--queda-ndvi`, `--ndvi-final`, `--area-min-ha`.
+Opções úteis: `--janela-km 10` (testa só um quadrado de 10 km no centro do município), `--max-cenas`, `--nuvem-max`, `--queda-ndvi`, `--ndvi-final`, `--area-min-ha`.
 
-Testes e verificacao de estilo:
+Testes e verificação de estilo:
 
 ```bash
 python -m pytest -q

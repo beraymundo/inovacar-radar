@@ -1,6 +1,6 @@
 # Decisões técnicas vigentes
 
-Tomadas pelo orquestrador em 2026-12-19, por delegação do coordenador. Mudança de decisão: registrar aqui com data e motivo.
+Tomadas em 2026-12-19. Mudança de decisão: registrar aqui com data e motivo.
 
 ## Produto
 
@@ -42,7 +42,7 @@ Motivo: ver `docs\plano.md`, seção 11 (mudança espalhada em muitos polígonos
 ## Método (versão 1)
 
 - Índices: NDVI e NBR por mosaico.
-- Perda = pixel de vegetação nativa na base **e** queda de NDVI acima de um limiar **e** NDVI final abaixo de um limiar. Limiares calibrados em uma metade da área e medidos na outra metade (não medir acerto com os mesmos dados da calibração).
+- Perda = pixel de vegetação nativa na base **e** queda de NDVI acima de um limiar **e** NDVI final abaixo de um limiar. Limiares calibrados em uma metade da área e medidos na outra metade (não medir a concordância com os mesmos dados da calibração).
 - Área mínima: 1 ha (efeito de borda entre 30 m do MapBiomas e 10 m do Sentinel-2).
 - Processamento em blocos, para caber em cerca de 2 a 4 GB de RAM livre.
 - Acurácia: precisão e revocação por área contra o PRODES 2025 na metade de teste (e, para o produto, contra o PRODES 2025 mais o 2026 preliminar, no município todo). A amostra de pontos conferidos por imagem tem código pronto (`amostrar`, `acuracia-pontos`), mas a rotulagem não foi feita; enquanto não for, não é prometida como resultado. Declarar os números como vierem.
@@ -52,5 +52,5 @@ Motivo: ver `docs\plano.md`, seção 11 (mudança espalhada em muitos polígonos
 - Python 3.13 ou mais novo. Ambiente local em `.venv\`. Sem QGIS: figuras com matplotlib, mapa com folium.
 - Código em `src\inovacar\`, testes offline em `tests\`, configuração por área em `config\*.yaml` (generalizar = trocar o arquivo de configuração).
 - Licença: **Apache 2.0** (código aberto, permissiva, com proteção de patentes; atende ao "sem lock-in" do Briefing).
-- Repositório GitHub **privado** até o usuário decidir publicar (publicar é ato dele). Commits feitos só pelo orquestrador, no padrão Conventional Commits em português (`feat:`, `fix:`, `test:`, `docs:`, `ci:`, `chore:`).
+- Repositório GitHub **público** desde 20/12/2026. Commits no padrão Conventional Commits em português (`feat:`, `fix:`, `test:`, `docs:`, `ci:`, `chore:`).
 - CI: GitHub Actions com ruff e pytest a cada push e pull request. CD: ao criar tag `v*`, gerar pacote e Release no GitHub; mapa de demonstração no GitHub Pages quando o repositório for público.

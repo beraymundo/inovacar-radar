@@ -1,10 +1,10 @@
 # Plano de escala (versão 0.1)
 
-Escrito em 2026-12-19 pelo planejador (tarefa S1 de `docs\backlog.md`). Revisado no mesmo dia conforme `docs\revisao_R0.md` (base MapBiomas, números de imóveis, custo com pessoa, mapa público sem código de imóvel); versão anterior em `docs\copias\escala_2026-12-19_antes_R0.md`. Base: `docs\decisoes.md`, `docs\plano.md`, `docs\formulario.md` (Fase 2), `docs\custo.md` e o código em `src\inovacar\` e `config\` como estava em 19/12. Versão 1 de 2026-12-20 (tarefa C2, analista de dados): tempo do estado com o tempo medido nos `mosaico_*.json` (ver `docs\custo.md` seção 4); versão anterior em `docs\copias\escala_2026-12-20.md`. O tempo medido é teto (rodadas em paralelo no notebook do projeto) e a extrapolação é estimativa.
+Escrito em 19/12/2026 e revisto em 20 e 21/12/2026. As contas por estado das primeiras seções usam o tempo de 20/12 (`docs/custo.md`, seção 4), medido com rodadas em paralelo no notebook do projeto: valem como teto, e a extrapolação é estimativa. A medição mais nova está na seção 9.5.
 
 Responde ao critério 4 do edital (7.10), "Potencial de escala", e prepara a conversa da Fase 2 (aceleração, que foca modelo de negócio e sustentabilidade).
 
-Convenção: "medido" sai de arquivo de rodada citado; `[ESTIMATIVA]` é conta do planejador; `[CONFERIR]` precisa de checagem.
+Convenção: "medido" sai de arquivo de rodada citado; `[ESTIMATIVA]` é conta do projeto; "a conferir" ainda não foi checado na fonte.
 
 ## 1. Pronto hoje, Fase 2, depois
 
@@ -36,7 +36,7 @@ Só entra em "pronto hoje" o que está no código em 19/12/2026. O protótipo ai
 | Maranhão | 329.651 | 420.908 | 33 |
 | Brasil | 8.510.418 | mais de 5,4 milhões | 851 |
 
-Fontes: áreas da API de malhas do IBGE v3 (`servicodados.ibge.gov.br/api/v3/malhas/.../metadados`, consultada em 19/12/2026; municípios em `docs\plano.md` 11, 26/11/2026). Imóveis por município: `docs\dados.md`, WFS do Sicar, contagem de 19/12/2026, todas as situações (a contagem de 26/11 dava 1.538 e 5.104). Imóveis por estado: WFS do Sicar, `resultType=hits`, camadas `sicar:sicar_imoveis_ma` e `_es`, 19/12/2026, todas as situações de cadastro. Brasil: Briefing (`docs\plano.md` seção 1). Quadrículas: área dividida por 10.000 km² (a quadrícula MGRS do Sentinel-2 tem 109,8 km de lado, com cerca de 10 km de sobreposição); é limite inferior, o número real é maior por causa das bordas. `[CONFERIR]` contando por script as quadrículas que tocam cada área, com a grade MGRS oficial do Sentinel-2.
+Fontes: áreas da API de malhas do IBGE v3 (`servicodados.ibge.gov.br/api/v3/malhas/.../metadados`, consultada em 19/12/2026; municípios em `docs\plano.md` 11, 26/11/2026). Imóveis por município: `docs\dados.md`, WFS do Sicar, contagem de 19/12/2026, todas as situações (a contagem de 26/11 dava 1.538 e 5.104). Imóveis por estado: WFS do Sicar, `resultType=hits`, camadas `sicar:sicar_imoveis_ma` e `_es`, 19/12/2026, todas as situações de cadastro. Brasil: Briefing (`docs\plano.md` seção 1). Quadrículas: área dividida por 10.000 km² (a quadrícula MGRS do Sentinel-2 tem 109,8 km de lado, com cerca de 10 km de sobreposição); é limite inferior, o número real é maior por causa das bordas. (a conferir) contando por script as quadrículas que tocam cada área, com a grade MGRS oficial do Sentinel-2.
 
 ### Como cresce
 
@@ -46,7 +46,7 @@ Fontes: áreas da API de malhas do IBGE v3 (`servicodados.ibge.gov.br/api/v3/mal
 
 ### Calibração por bioma
 
-Os limiares (queda de NDVI e NDVI final) dependem da vegetação: floresta densa, cerrado que perde folha na seca e campo nativo respondem diferente. Plano: um conjunto de limiares por bioma, calibrado na metade de calibração e medido na metade de teste, usando o PRODES do bioma (o INPE publica PRODES para todos os biomas `[CONFERIR]` cobertura e anos por bioma). Lagoa do Mato dá o Cerrado; Santa Maria de Jetibá, a Mata Atlântica. Amazônia, Caatinga, Pampa e Pantanal ficam para a Fase 2 ou depois, e isso é dito.
+Os limiares (queda de NDVI e NDVI final) dependem da vegetação: floresta densa, cerrado que perde folha na seca e campo nativo respondem diferente. Plano: um conjunto de limiares por bioma, calibrado na metade de calibração e medido na metade de teste, usando o PRODES do bioma (o INPE publica PRODES para todos os biomas (a conferir) cobertura e anos por bioma). Lagoa do Mato dá o Cerrado; Santa Maria de Jetibá, a Mata Atlântica. Amazônia, Caatinga, Pampa e Pantanal ficam para a Fase 2 ou depois, e isso é dito.
 
 ## 3. Fase 2 (aceleração, 08/03 a 18/06/2027, Demoday em 10/06, segundo o Manual v3)
 
@@ -75,8 +75,8 @@ Modelo: **código aberto e gratuito + serviço pago de implantação, suporte e 
 
 - O software segue Apache 2.0, gratuito para qualquer estado, universidade ou órgão. Ninguém paga licença, e quem implantar não prende o cliente. A licença garante que o código publicado continua disponível a quem já o tem; não é promessa de manutenção eterna por uma pessoa.
 - Receita: contratos de implantação por estado (configuração, calibração, treinamento), suporte e operação mensal, e evolução sob encomenda (nova fonte de dados, novo bioma, integração). Preço por projeto ou por mês de operação, nunca por usuário ou por imóvel.
-- Instrumentos de contratação pública a avaliar com o MGI: Contrato Público para Solução Inovadora (Marco Legal das Startups, Lei Complementar 182/2021) e encomenda tecnológica (Lei 10.973/2004, art. 20). `[CONFERIR]` com quem conhece compras públicas antes de citar no pitch; hoje o pitch só diz "implantação e suporte como serviço".
-- Outras fontes possíveis: fundos e programas ambientais que financiam monitoramento e o CAR, e parceria com universidades para calibração por bioma. `[CONFERIR]` nomes e regras antes de citar.
+- Instrumentos de contratação pública a avaliar com o MGI: Contrato Público para Solução Inovadora (Marco Legal das Startups, Lei Complementar 182/2021) e encomenda tecnológica (Lei 10.973/2004, art. 20). (a conferir) com quem conhece compras públicas antes de citar no pitch; hoje o pitch só diz "implantação e suporte como serviço".
+- Outras fontes possíveis: fundos e programas ambientais que financiam monitoramento e o CAR, e parceria com universidades para calibração por bioma. (a conferir) nomes e regras antes de citar.
 - Custo para o governo continuar sozinho, se quiser: computação de cerca de mil reais por estado do porte do Maranhão por passada (de R$ 800 a R$ 1.300, estimativa a partir do tempo medido) e uma pessoa técnica em tempo parcial. Somados, para esse estado com execução mensal, cerca de R$ 48 mil por ano no cenário central (faixa de R$ 46 mil a R$ 52 mil), dos quais cerca de 75% é a pessoa (`docs\custo.md`, seção 5; `[ESTIMATIVA]`).
 - Uso do prêmio da Fase 2 (até R$ 50 mil, condicionado a presença e entregas, Manual v3): `docs\custo.md`, seção 6.
 
