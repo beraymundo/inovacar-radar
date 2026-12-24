@@ -27,13 +27,13 @@ A ponte (`inovacar ponte`) faz esse caminho em quatro passos:
 - **Não decide sozinha.** Nada entra no mapa sem uma pessoa aceitar.
 - **Não detecta regeneração.** Só retira vegetação. Como o PRODES não retira uma área quando a vegetação volta, perdas antigas recebem aviso e ficam fora do aceite em lote.
 - **Não sabemos se o Sicar usa os mapas dos exemplos.** São mapas públicos, para demonstrar o caminho com dados reais; o estado pode usar o seu.
-- **O ganho de exatidão do mapa final e o tempo de revisão humana ainda não foram medidos.**
+- **O ganho de exatidão não está provado, e o tempo de revisão humana não foi medido.** Num teste em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 não aproximou o mapa do MapBiomas 2024 (F1 de 0,843 para 0,841).
 
 ## Exemplo: Lagoa do Mato (MA)
 
 Município escolhido por ter muita mudança, portanto não é uma amostra típica. No mapa público da FBDS, feito com imagens de 2013, **cerca de 17,4 mil ha (16,6%) da vegetação têm perda registrada no PRODES/INPE de 2014 a 2025**, em manchas de 1 ha ou mais (consulta de 23/12/2026). O PRODES não retira o polígono onde a vegetação voltou, e não sabemos se o Sicar usa este mapa.
 
-As imagens da página cobrem só as épocas baixadas (aqui, 2024 e 2026): perdas mais antigas aparecem sem "antes e depois".
+As imagens da página cobrem só as épocas baixadas (aqui, 2024 e 2026): nas perdas mais antigas, as duas mostram apenas o estado recente.
 
 As duas camadas geradas passam no validador de bases publicado pela Dataprev. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração. A ponte foi executada com dados reais de dois municípios, no MA e no ES; numa máquina comum, `propor` e `aplicar` levam de segundos a menos de 2 minutos por município, sem contar a revisão humana. Um estado inteiro não foi testado.
 
