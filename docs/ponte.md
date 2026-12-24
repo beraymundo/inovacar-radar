@@ -3,7 +3,7 @@
 O CAR compara o que o produtor declara com um mapa de referência da vegetação. Um mapa feito com imagens de anos atrás não mostra o que mudou depois. A ponte leva os indícios de perda até esse mapa, com uma pessoa decidindo caso a caso:
 
 1. **propor**: junta o PRODES e o DETER (INPE) e, se houver, o radar deste projeto (indícios em imagens Sentinel-2) numa lista de manchas sem sobreposição;
-2. **revisar**: gera uma página local, com imagem antes e depois, para aceitar ou recusar cada mancha;
+2. **revisar**: gera uma página local, com imagens de duas datas, quando houver, para aceitar ou recusar cada mancha;
 3. **aplicar**: cria uma nova versão do mapa, em que o trecho aceito sai de `VEGETACAO_ATUAL` e entra em `AREA_ANTROPIZADA`;
 4. **desfazer**: volta à versão anterior.
 
@@ -48,7 +48,7 @@ Avisos que acompanham as manchas:
 - só o radar sustenta o indício (nenhuma fonte oficial);
 - alerta do DETER ainda sem PRODES;
 - PRODES preliminar;
-- perda antiga (2 anos ou mais antes do dia em que a proposta foi gerada): a vegetação pode ter voltado, confira a imagem. Essas ficam fora do aceite em lote.
+- perda antiga (nenhuma fonte a registra nos 2 anos antes do dia em que a proposta foi gerada): a vegetação pode ter voltado, confira a imagem. Essas ficam fora do aceite em lote.
 
 No campo de responsável e de motivo, use apelido ou setor. Não escreva nome, CPF ou código de imóvel. Uma mancha decidida pode ser reaberta importando o CSV com `situacao=pendente`.
 
@@ -87,7 +87,7 @@ Opcionalmente, `aplicar --validador <caminho do validator.py>` passa a versão p
 - **As decisões marcadas na página ficam no navegador até serem exportadas** (e a exportação precisa ser importada com `revisar --decisoes` para valer). Limpar os dados do navegador apaga o que não foi exportado. Para recomeçar do zero, use uma `--pasta` nova: na mesma pasta, decisões antigas do navegador podem reaparecer. Depois de importar, rode `revisar` de novo: a página antiga continua avisando que há decisões não importadas.
 - **As fontes têm escalas diferentes.** O PRODES tem escala nominal de 1:75.000, e o mapa da FBDS, de 1:25.000. A atualização pode trazer um contorno menos fino que o do mapa. A pessoa pode recusar a mancha por "limite errado", mas a ferramenta não edita contornos.
 - **`AREA_ANTROPIZADA` é uma simplificação nas bases de demonstração.** Reúne tudo o que já era antropizado na data do mapa, antes ou depois de 2008, inclusive silvicultura. Numa base oficial, a área consolidada até 2008 fica em camada própria.
-- **O ganho de exatidão do mapa final não está provado, e o tempo de revisão humana não foi medido.** As conferências do programa garantem que a conta fecha, não que o alerta está certo. Uma comparação com o MapBiomas 2024 em Lagoa do Mato, que não é verdade de campo, quase não mudou no mapa inteiro (F1 de 0,843 para 0,841, com todas as propostas até 2024 aplicadas sem revisão); ver `docs/resultados.md`.
+- **O ganho de exatidão do mapa final não está provado, e o tempo de revisão humana não foi medido.** As conferências do programa garantem que a conta fecha, não que o alerta está certo. Uma comparação com o MapBiomas 2024 em Lagoa do Mato, que não é verdade de campo, quase não mudou no mapa inteiro (F1 de 0,843 para 0,841, com todas as propostas até 2024 aplicadas sem revisão). Em nove municípios sorteados do Cerrado, o resultado foi misto; ver `docs/resultados.md` e `docs/exatidao_lote.md`.
 - **Não separa desmatamento autorizado de não autorizado.** O mapa registra cobertura, não regularidade.
 - **Não sabemos se o Sicar usa estes mapas.** Eles são públicos e servem para demonstrar o caminho com dados reais.
 - **A base é parcial:** só as duas camadas. As demais camadas exigidas pelo validador não são criadas. Com uma base completa, elas passam sem alteração.

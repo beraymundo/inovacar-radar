@@ -226,7 +226,7 @@ Omissão: vegetação do MapBiomas que o mapa não tem. Comissão: vegetação d
 | Até 2022 | 7.470 | 42,5% |
 | Fora das manchas (controle) | 84.100 | 3% |
 
-**Leitura.** Nas perdas recentes, os dois mapas concordam em 81%. No mapa inteiro, a concordância quase não muda: a comissão cai, e a omissão sobe. Nas perdas antigas, o MapBiomas vê vegetação de novo em mais da metade da área; aplicar tudo sem revisão seria errado. A ferramenta deixa fora do aceite em lote as perdas com 2 anos ou mais; a regra é só de data e inclui 2023 e 2024.
+**Leitura.** Nas perdas recentes, os dois mapas concordam em 81%. No mapa inteiro, a concordância quase não muda: a comissão cai, e a omissão sobe. Nas perdas antigas, o MapBiomas vê vegetação em mais da metade da área; aplicar tudo sem revisão seria errado. A ferramenta deixa fora do aceite em lote as perdas sem registro nos últimos 2 anos; a regra é só de data e pega quase todas as de 2023 e 2024.
 
 **Limites.** O MapBiomas é outro mapa, não verdade de campo, e não é independente: usa o PRODES no treinamento. Perdas de 2025 em diante não podem aparecer num mapa de 2024 e ficaram fora desta tabela. O MapBiomas de 10 m não foi testado, porque o arquivo não abre sem login.
 
@@ -243,7 +243,7 @@ Método, tabelas e limites em `docs/exatidao_lote.md`; script em `scripts/exatid
 | Só as que o lote aceita | 0 | 0 | 9 |
 | Todas, sem revisão | 3 | 5 | 1 |
 
-O lote quase não muda o mapa até 2024, porque deixa fora as perdas com 2 anos ou mais. Aplicar todas reduz a comissão nos nove e aumenta a omissão nos nove. **O ganho de exatidão continua sem prova**, e o efeito da revisão uma a uma não foi medido.
+O lote quase não muda o mapa até 2024, porque deixa fora as perdas sem registro nos últimos 2 anos. Aplicar todas reduz a comissão nos nove e aumenta a omissão nos nove. **O ganho de exatidão continua sem prova**, e o efeito da revisão uma a uma não foi medido.
 
 ## Pendências e observações
 

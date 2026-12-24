@@ -25,7 +25,7 @@ A ponte (`inovacar ponte`) faz esse caminho em quatro passos:
 
 - **Não diz se houve irregularidade.** Cada mudança é um indício de perda para conferência, e não separa o que foi autorizado do que não foi. A decisão é do órgão ambiental.
 - **Não decide sozinha.** Nada entra no mapa sem uma pessoa aceitar.
-- **Não detecta regeneração.** Só retira vegetação. Como o PRODES não retira uma área quando a vegetação volta, perdas com 2 anos ou mais recebem aviso e ficam fora do aceite em lote.
+- **Não detecta regeneração.** Só retira vegetação. Como o PRODES não retira uma área quando a vegetação volta, perdas sem registro nos últimos 2 anos recebem aviso e ficam fora do aceite em lote da página.
 - **Não sabemos se o Sicar usa os mapas dos exemplos.** São mapas públicos, para demonstrar o caminho com dados reais; o estado pode usar o seu.
 - **O ganho de exatidão não está provado, e o tempo de revisão humana não foi medido.** Num teste em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 não aproximou o mapa do MapBiomas 2024 (F1 de 0,843 para 0,841). Em nove municípios sorteados do Cerrado, o resultado foi misto, e aplicar só o que o aceite em lote permite até 2024 quase não mudou o mapa ([docs/exatidao_lote.md](docs/exatidao_lote.md)).
 
@@ -94,7 +94,7 @@ Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para 
 - **Santa Maria de Jetibá (ES), Mata Atlântica**, mesmos limiares, sem recalibrar: 25 ha com indício em 14 manchas; concordância baixa com o PRODES/INPE (F1 0,22), medida numa referência pequena (41,6 ha, quase toda em manchas menores que 5 ha). Outro bioma pede limiares próprios.
 - **Itanhangá (MT), Amazônia: não funcionou.** F1 0,00 contra o PRODES/INPE com os mesmos limiares e 0,07 na metade de teste depois de recalibrar: a vegetação caiu entre agosto e outubro e já estava verde no inverno seguinte. Não use nesse bioma sem validação local (`docs/resultados.md`).
 
-**A ponte contra outro mapa (24/12/2026).** Em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 quase não mudou a concordância do mapa inteiro com o MapBiomas 2024 (F1 de 0,843 para 0,841). Nas perdas de 2023 e 2024 os dois concordam em 81% da área; nas anteriores, o MapBiomas vê vegetação de novo em mais da metade. O MapBiomas não é verdade de campo nem independente do PRODES. Detalhes em `docs/resultados.md`.
+**A ponte contra outro mapa (24/12/2026).** Em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 quase não mudou a concordância do mapa inteiro com o MapBiomas 2024 (F1 de 0,843 para 0,841). Nas perdas de 2023 e 2024 os dois concordam em 81% da área; nas anteriores, o MapBiomas vê vegetação em mais da metade. O MapBiomas não é verdade de campo nem independente do PRODES. Detalhes em `docs/resultados.md`.
 
 O PRODES não é verdade de campo, e nenhuma mancha foi conferida em campo. Indício de perda não prova irregularidade.
 
