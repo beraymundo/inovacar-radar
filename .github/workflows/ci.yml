@@ -45,9 +45,9 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: video/requirements.txt
-      - name: Instalar o mínimo
+      - name: Instalar o pacote e o que o vídeo usa
         run: |
           python -m pip install --upgrade pip
-          pip install pyyaml imageio-ffmpeg pytest numpy rasterio pillow
+          pip install -e . imageio-ffmpeg pytest pillow
       - name: Pytest (vídeo, sem Chrome nem Piper)
         run: pytest video/tests -q
