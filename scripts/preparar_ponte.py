@@ -27,6 +27,7 @@ import yaml
 from inovacar import fontes
 from inovacar import ponte_esquema as pe
 from inovacar.configuracao import Configuracao, carregar
+from inovacar.ponte_area import conferir_area
 
 URL_FBDS = "https://geo.fbds.org.br/{uf}/{municipio}/USO/{arquivo}"
 EXT_FBDS = ("shp", "shx", "dbf", "prj", "cpg")
@@ -173,13 +174,27 @@ def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None
 def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
     """Executa as etapas que faltam para a area do YAML. Devolve os caminhos."""
     cfg: Configuracao = carregar(config)
+    campos = yaml.safe_load(Path(config).read_text(encoding="utf-8"))
+    faltam = [c for c in ("nome", "uf", "codigo_ibge", "bioma") if campos.get(c) in (None, "")]
+    if faltam:
+        raise ValueError(
+            f"Falta no YAML {Path(config).name}: {', '.join(faltam)}. Veja o exemplo comentado "
+            "em config/modelo_ponte.yaml."
+        )
+    bioma = str(campos["bioma"])
+    if bioma not in fontes.BIOMA_PRODES:
+        raise ValueError(
+            f"bioma desconhecido no YAML: {bioma!r}. Use um de: "
+            f"{', '.join(sorted(fontes.BIOMA_PRODES))}."
+        )
     ponte = pe.ler_config_ponte(config, raiz=cfg.raiz)
-    secao = yaml.safe_load(Path(config).read_text(encoding="utf-8")).get("base_referencia") or {}
+    secao = campos.get("base_referencia") or {}
     origem = str(secao.get("origem") or "").lower()
     if origem not in CLASSES or not ponte["arquivo"] or ponte["ano_imagem"] is None:
         raise ValueError(
-            "O YAML precisa de base_referencia com origem (fbds ou ijsn), arquivo e ano_imagem."
+            "O YAML precisa de base_referencia com origem (fbds ou ijsn) e ano_imagem."
         )
+    conferir_area(config, cfg, ponte, base_sera_refeita=sobrescrever)
     dados = cfg.raiz / "dados"
     sessao = fontes.sessao_http()
 
@@ -192,6 +207,8 @@ def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
     if not cfg.limite.exists():
         avisar("Baixando o limite do município (IBGE)...")
         fontes.baixar_limite(cfg.codigo_ibge, cfg.limite, sessao)
+        # com o limite em maos, uma base ja existente pode ser comparada com ele
+        conferir_area(config, cfg, ponte, base_sera_refeita=sobrescrever)
 
     base = ponte["arquivo"]
     if precisa(base):
@@ -209,7 +226,6 @@ def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
         avisar(f"Base gravada em {base}: {contagem}")
 
     prodes = ponte["prodes"] or dados / cfg.slug / "prodes_ponte.gpkg"
-    bioma = yaml.safe_load(Path(config).read_text(encoding="utf-8"))["bioma"]
     if precisa(prodes):
         desde = ponte["ano_imagem"] + 1
         avisar(f"Baixando o PRODES desde {desde} (INPE)...")

@@ -17,6 +17,7 @@ import yaml
 from inovacar import execucao as ex
 from inovacar import ponte_esquema as pe
 from inovacar.configuracao import Configuracao, carregar
+from inovacar.ponte_area import conferir_area
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -77,6 +78,11 @@ def _propor(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
           "vegetação do mapa.")  # fmt: skip
     for fonte, v in r["por_fonte_principal"].items():
         print(f"  {fonte}: {v['n']} manchas, {_ha(v['area_ha'])} ha")
+    c = r.get("prodes_consolidado")
+    if c:
+        pct = "" if c["pct"] is None else f", {_ha(c['pct'])}% da vegetação do mapa"
+        print(f"Só o PRODES consolidado, de {c['desde']} a {c['ate']} (sem o preliminar, o DETER "
+              f"e o radar): {_ha(c['area_ha'])} ha{pct}.")  # fmt: skip
     if r["n_decididas_mantidas"]:
         print(f"  Decisões mantidas: {r['n_decididas_mantidas']}")
     for aviso in r["avisos"]:
@@ -190,6 +196,9 @@ def main(argv: list[str] | None = None) -> int:
         cfg = carregar(args.config)
         ponte = pe.ler_config_ponte(args.config, raiz=cfg.raiz)
         pasta = args.pasta or cfg.raiz / "saidas" / cfg.slug / "ponte"
+        if args.acao == "propor":  # antes de gravar qualquer coisa, inclusive execucao.json
+            conferir_area(args.config, cfg, ponte, base_do_usuario=args.base is not None,
+                          prodes_do_usuario=args.prodes is not None)  # fmt: skip
         nome = f"ponte {args.acao}"
         with ex.etapa(nome, pasta, args, _area_km2(cfg)):
             feito = ACOES[args.acao](cfg, ponte, pasta, args)

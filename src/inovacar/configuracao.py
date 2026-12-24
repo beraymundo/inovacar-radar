@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+from pyproj import CRS
+from pyproj.exceptions import CRSError
 
 # Epoca derivada (sem datas): uniao das deteccoes de varias epocas (comando 'unir').
 EPOCA_PRODUTO = "produto"
@@ -63,9 +65,34 @@ def _epoca(valor) -> Epoca:
     raise ValueError(f"Formato de epoca nao reconhecido: {valor!r}")
 
 
+EXEMPLO_EPSG = "31983 (SIRGAS 2000 / UTM 23S, o fuso 23 sul)"
+
+
+def _epsg_metrico(valor, arquivo: str) -> int:
+    """EPSG de uma projecao em metros; as areas em hectares dependem disso."""
+    if valor is None or str(valor).strip() == "":
+        raise ValueError(f"Falta o campo epsg em {arquivo}. Exemplo: epsg: {EXEMPLO_EPSG}.")
+    try:
+        codigo = int(valor)
+        crs = CRS.from_epsg(codigo)
+    except (TypeError, ValueError, OverflowError, CRSError):
+        raise ValueError(
+            f"epsg inválido em {arquivo}: {valor!r}. Exemplo: epsg: {EXEMPLO_EPSG}."
+        ) from None
+    if not crs.is_projected or any(e.unit_name not in ("metre", "meter") for e in crs.axis_info):
+        raise ValueError(
+            f"epsg {codigo} em {arquivo} não é uma projeção em metros (as áreas sairiam "
+            f"erradas). Use a projeção UTM do município, por exemplo {EXEMPLO_EPSG}."
+        )
+    return codigo
+
+
 def carregar(caminho: Path, raiz: Path | None = None) -> Configuracao:
     raiz = Path(raiz) if raiz else Path(caminho).resolve().parent.parent
     dados = yaml.safe_load(Path(caminho).read_text(encoding="utf-8"))
+    if not isinstance(dados, dict):
+        raise ValueError(f"{Path(caminho).name} está vazio ou não é um YAML com campos.")
+    epsg = _epsg_metrico(dados.get("epsg"), Path(caminho).name)
     caminhos = dados.get("caminhos") or dados.get("dados") or {}
 
     def _caminho(chave: str) -> Path | None:
@@ -85,9 +112,9 @@ def carregar(caminho: Path, raiz: Path | None = None) -> Configuracao:
     return Configuracao(
         nome=nome,
         slug=slug,
-        epsg=int(dados["epsg"]),
-        uf=str(dados.get("uf", "")),
-        codigo_ibge=str(dados.get("codigo_ibge", "")),
+        epsg=epsg,
+        uf=str(dados.get("uf") or ""),
+        codigo_ibge=str("" if dados.get("codigo_ibge") is None else dados["codigo_ibge"]),
         limite=_caminho("limite") or pasta / "limite.gpkg",
         imoveis=_caminho("imoveis") or pasta / "imoveis.gpkg",
         prodes=_caminho("prodes") or (pasta / "prodes.gpkg"),

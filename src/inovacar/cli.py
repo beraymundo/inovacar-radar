@@ -566,7 +566,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.anonimizar and getattr(args, "com_autorizacoes", False):
         raise SystemExit("Recusado: classes de autorização não saem em versão anonimizada.")
-    cfg = carregar(args.config)
+    try:
+        cfg = carregar(args.config)
+    except ValueError as erro:
+        print(f"Erro: {erro}", file=sys.stderr)
+        return 1
     t0 = time.time()
     with ex.etapa(args.comando, cfg.saida(args.epoca), args, _area_km2(cfg, args.janela_km)):
         globals()[f"cmd_{args.comando.replace('-', '_')}"](cfg, args.epoca, args)

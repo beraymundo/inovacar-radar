@@ -295,6 +295,21 @@ def _medidas(proposta, vegetacao_ha: float, cobertura: dict, descartes: dict, in
     }
 
 
+def _prodes_consolidado(proposta, vegetacao_ha: float, desde: int, preliminar: int) -> dict | None:
+    """PRODES ate o ultimo ano nao preliminar: a mesma conta de scripts/lote_ponte.py."""
+    ate = int(preliminar) - 1
+    if ate < desde:
+        return None
+    usar = (proposta["fonte_principal"] == pe.FONTE_PRODES) & (proposta["ano"] <= ate)
+    ha = float(proposta.loc[usar, "area_ha"].sum())
+    return {
+        "desde": desde,
+        "ate": ate,
+        "area_ha": round(ha, 2),
+        "pct": round(100 * ha / vegetacao_ha, 2) if vegetacao_ha else None,
+    }
+
+
 def _atualizar_medidas(pasta: Path, secao: dict) -> None:
     """Grava a secao "proposta" de medidas.json sem apagar as dos outros comandos."""
     caminho = pasta / pe.ARQ_MEDIDAS
@@ -535,6 +550,11 @@ def propor(cfg, ponte: dict, pasta: Path, **opcoes) -> dict:
         "n_decididas_mantidas": n_congeladas,
         "por_fonte_principal": medidas["por_fonte_principal"],
         "area_proposta_ha": medidas["area_proposta_ha"],
+        "prodes_consolidado": (
+            _prodes_consolidado(proposta, medidas["vegetacao_mapa_ha"], desde, preliminar)
+            if pe.FONTE_PRODES in caminhos
+            else None
+        ),
         **descartes,
         "avisos": avisos,
     }

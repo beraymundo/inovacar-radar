@@ -8,7 +8,16 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- `config/modelo_ponte.yaml`, comentado, para rodar a ponte em outro município; sem `arquivo` e `prodes` no YAML, valem caminhos com o nome do arquivo.
+- `propor` mostra também a perda só do PRODES consolidado (ha e % da vegetação do mapa), também em `proposta.json`.
 - `scripts/exatidao_lote.py` e `docs/exatidao_lote.md`: comparação do mapa com o MapBiomas 2024 e o WorldCover 2021 em nove municípios sorteados, com tudo aplicado e só com o que o aceite em lote permite. O ganho de exatidão continua sem prova.
+
+### Corrigido
+
+- **Um YAML copiado de outro município**, só com nome e código trocados, reaproveitava os arquivos do primeiro e gerava a proposta do município errado. `preparar_ponte.py` e `propor` agora param com erro antes de baixar ou gravar.
+- **`epsg` em graus** (por exemplo 4674) dava "0 manchas, 0 ha" sem erro. Agora precisa ser projeção em metros.
+- Campo obrigatório faltando no YAML mostra qual é, antes de qualquer download.
+- README e `docs/ponte.md`: comandos separados em antes e depois da decisão humana, uso sem ativar o ambiente no PowerShell e aviso de que o wheel não traz `scripts/` nem `config/`.
 
 ## [1.1.1] - 2026-12-24
 

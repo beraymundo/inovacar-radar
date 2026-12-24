@@ -55,7 +55,9 @@ python -m venv .venv
 
 ## Rodar a ponte do zero
 
-Depois de instalar (acima) e ativar o ambiente (`.venv\Scripts\activate` no Windows; `source .venv/bin/activate` no Linux e macOS):
+Depois de instalar (acima) e ativar o ambiente (`.venv\Scripts\activate` no Windows; `source .venv/bin/activate` no Linux e macOS). O pacote `.whl` anexado à Release traz só o programa, sem `scripts/` nem `config/`: para estes passos, use o repositório clonado (ou o código-fonte da Release).
+
+Primeira parte, até a página de revisão:
 
 ```bash
 # baixa o limite, o mapa de referência, o PRODES e o DETER e monta a base
@@ -63,10 +65,26 @@ python scripts/preparar_ponte.py --config config/lagoa_do_mato.yaml
 
 inovacar ponte propor  --config config/lagoa_do_mato.yaml
 inovacar ponte revisar --config config/lagoa_do_mato.yaml     # abra saidas/lagoa_do_mato/ponte/revisao.html
+```
+
+**Agora decida na página, use "Exportar decisões (CSV)" e copie o `decisoes.csv` da pasta Downloads para a raiz do projeto.** Se já houver outro arquivo com esse nome em Downloads, o navegador grava o novo como `decisoes (1).csv` ou parecido: confira o nome e a data antes de copiar.
+
+Segunda parte:
+
+```bash
 inovacar ponte revisar --config config/lagoa_do_mato.yaml --decisoes decisoes.csv
 inovacar ponte aplicar --config config/lagoa_do_mato.yaml
 inovacar ponte desfazer --config config/lagoa_do_mato.yaml    # se precisar voltar
 ```
+
+No PowerShell, sem ativar o ambiente, use `.venv\Scripts\python.exe` no lugar de `python` e `.venv\Scripts\inovacar.exe` no lugar de `inovacar`, por exemplo:
+
+```powershell
+.venv\Scripts\python.exe scripts\preparar_ponte.py --config config\lagoa_do_mato.yaml
+.venv\Scripts\inovacar.exe ponte propor --config config\lagoa_do_mato.yaml
+```
+
+O `propor` mostra o total das manchas (PRODES inclusive o preliminar, DETER e radar) e, numa linha à parte, só o PRODES consolidado. Essa segunda linha é a que corresponde aos 17,4 mil ha e 16,6% do exemplo acima; o total é maior. Para outro município, parta de `config/modelo_ponte.yaml`.
 
 Sem o radar (seção seguinte), a ponte roda só com as fontes oficiais e os cartões ficam sem imagem. Guia completo, com o formato de saída e todos os limites: [docs/ponte.md](docs/ponte.md).
 
@@ -84,7 +102,7 @@ O radar compara imagens Sentinel-2 recentes com uma base de vegetação nativa (
    Cada etapa da CLI também acrescenta (tempo, pico de memória, km², cenas, versão, argumentos) a `execucao.json` na pasta da época.
 6. **Concordância com o PRODES/INPE**: limiares ajustados numa metade da área (xadrez de blocos de 5 km) e concordância medida na outra.
 
-Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, crie um arquivo em `config/`; na ponte, o ano das imagens do mapa precisa ser informado e o programa não o confere. Método completo em `docs/metodologia.md`.
+Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, crie um arquivo em `config/` (na ponte, a partir de `config/modelo_ponte.yaml`); na ponte, o ano das imagens do mapa precisa ser informado e o programa não o confere. Método completo em `docs/metodologia.md`.
 
 ### Resultados do radar (rodadas de 20/12/2026)
 

@@ -126,7 +126,8 @@ def ler_config_ponte(caminho_yaml: Path, raiz: Path | None = None) -> dict:
 
     Chaves devolvidas: arquivo (Path ou None), ano_imagem (int ou None), fonte (str),
     licenca (str), prodes (Path ou None: usar cfg.prodes), prodes_preliminar_desde (int).
-    Caminhos relativos a raiz do projeto, como em `configuracao.carregar`.
+    Caminhos relativos a raiz do projeto, como em `configuracao.carregar`. Com `origem` e sem
+    `arquivo` ou `prodes`, valem caminhos com o nome do YAML.
     """
     caminho_yaml = Path(caminho_yaml)
     raiz = Path(raiz) if raiz else caminho_yaml.resolve().parent.parent
@@ -144,8 +145,15 @@ def ler_config_ponte(caminho_yaml: Path, raiz: Path | None = None) -> dict:
         except (TypeError, ValueError):
             raise ValueError(f"base_referencia.{chave} precisa ser um ano: {valor!r}") from None
 
+    nome = caminho_yaml.stem
+    padroes = {
+        "arquivo": f"dados/base_referencia/{nome}.gpkg",
+        "prodes": f"dados/{nome}/prodes_ponte.gpkg",
+    } if sec.get("origem") else {}  # fmt: skip
+
     def _caminho(chave: str) -> Path | None:
-        return raiz / str(sec[chave]) if sec.get(chave) else None
+        valor = sec.get(chave) or padroes.get(chave)
+        return raiz / str(valor) if valor else None
 
     return {
         "arquivo": _caminho("arquivo"),

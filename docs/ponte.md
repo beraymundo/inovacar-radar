@@ -11,7 +11,9 @@ Uma mancha é um **indício de perda para conferência**. Não indica irregulari
 
 ## Do zero
 
-Instale o projeto como descrito no `README.md`. Exemplo com Lagoa do Mato (MA); para Santa Maria de Jetibá (ES), troque o arquivo de configuração.
+Instale o projeto como descrito no `README.md`. Exemplo com Lagoa do Mato (MA); para Santa Maria de Jetibá (ES), troque o arquivo de configuração. O pacote `.whl` anexado à Release traz só o programa, sem `scripts/` nem `config/`: para estes passos, use o repositório clonado (ou o código-fonte da Release).
+
+Primeira parte, até a página de revisão:
 
 ```bash
 # 1. baixa o limite, o mapa de referência, o PRODES e o DETER e monta a base
@@ -20,9 +22,16 @@ python scripts/preparar_ponte.py --config config/lagoa_do_mato.yaml
 # 2. lista de manchas
 inovacar ponte propor  --config config/lagoa_do_mato.yaml
 
-# 3. página de revisão (saidas/lagoa_do_mato/ponte/revisao.html); abra no navegador,
-#    decida e use "Exportar decisões (CSV)"
+# 3. página de revisão (saidas/lagoa_do_mato/ponte/revisao.html); abra no navegador
 inovacar ponte revisar --config config/lagoa_do_mato.yaml
+```
+
+**Agora decida na página, use "Exportar decisões (CSV)" e copie o `decisoes.csv` da pasta Downloads para a raiz do projeto.** Se já houver outro arquivo com esse nome em Downloads, o navegador grava o novo como `decisoes (1).csv` ou parecido: confira o nome e a data antes de copiar.
+
+Segunda parte:
+
+```bash
+# importa as decisões
 inovacar ponte revisar --config config/lagoa_do_mato.yaml --decisoes decisoes.csv
 
 # 4. nova versão do mapa (com --simular, só calcula e mostra)
@@ -33,11 +42,24 @@ inovacar ponte aplicar --config config/lagoa_do_mato.yaml
 inovacar ponte desfazer --config config/lagoa_do_mato.yaml
 ```
 
+No PowerShell, sem ativar o ambiente, use `.venv\Scripts\python.exe` no lugar de `python` e `.venv\Scripts\inovacar.exe` no lugar de `inovacar`, por exemplo:
+
+```powershell
+.venv\Scripts\python.exe scripts\preparar_ponte.py --config config\lagoa_do_mato.yaml
+.venv\Scripts\inovacar.exe ponte propor --config config\lagoa_do_mato.yaml
+```
+
 `preparar_ponte.py` não sobrescreve arquivos existentes (use `--sobrescrever`). Se o site da FBDS recusar o download, ele diz quais arquivos baixar à mão e onde salvar.
 
 **Radar e imagens são opcionais.** Sem eles, a ponte roda só com as fontes oficiais, e a página mostra os cartões sem imagem. Para tê-los, baixe os dados e rode as épocas e o `unir` como no `README.md`, gerando também as imagens (`--com-rgb` na época `atual`).
 
 Para usar o seu próprio mapa, passe `--base arquivo.gpkg` (camadas `VEGETACAO_ATUAL` e `AREA_ANTROPIZADA`) a `propor` e `aplicar`, e informe `--desde` com o ano seguinte ao das imagens dele.
+
+## Outro município
+
+Copie `config/modelo_ponte.yaml` para `config/<nome_curto>.yaml` e preencha os campos; os comentários dizem como achar o código IBGE, escolher o fuso UTM e conferir o ano das imagens na legenda do mapa da FBDS. O nome do arquivo define as pastas, e o modelo não traz caminhos. Não copie o YAML de um exemplo trocando só o nome e o código: os caminhos dele são do outro município, e o programa para com erro.
+
+O `epsg` precisa ser uma projeção em metros. Ao terminar, o `propor` mostra o total das manchas e, numa linha à parte, só o PRODES consolidado (até o ano anterior a `prodes_preliminar_desde`), em hectares e em % da vegetação do mapa.
 
 ## O que a analista decide
 

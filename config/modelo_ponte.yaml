@@ -1,0 +1,32 @@
+# Modelo para rodar a ponte em outro município.
+#
+# 1. Copie este arquivo para config/<nome_curto>.yaml (sem acento nem espaço). O nome do
+#    arquivo define as pastas: dados/<nome_curto>/, saidas/<nome_curto>/ e
+#    dados/base_referencia/<nome_curto>.gpkg. Não é preciso escrever caminhos aqui.
+# 2. Preencha os campos abaixo. Vazios, o programa para e diz qual falta.
+# 3. python scripts/preparar_ponte.py --config config/<nome_curto>.yaml
+
+# Nome oficial do município, com acentos (a FBDS usa o nome no endereço do download).
+nome:
+# Sigla do estado, por exemplo MA.
+uf:
+# Código IBGE, 7 dígitos: procure o município em https://cidades.ibge.gov.br/ ou em
+# https://servicodados.ibge.gov.br/api/v1/localidades/municipios
+codigo_ibge:
+# Projeção em metros do fuso UTM do município: SIRGAS 2000 / UTM sul é 31960 + fuso.
+# Fuso = parte inteira de (longitude + 180) / 6, mais 1. Exemplo: longitude -43,5 é o
+# fuso 23, epsg 31983. Não use 4674 nem 4326 (são em graus).
+epsg:
+# Um de: cerrado, amazonia, mata_atlantica.
+bioma:
+
+base_referencia:
+  # Mapa baixado pelo preparar_ponte.py: fbds (FBDS) ou ijsn (somente Espírito Santo).
+  origem: fbds
+  # Ano das imagens do mapa. Confira na legenda ou nos metadados do mapa do município: o
+  # programa não confere, e um ano errado propõe perdas que o mapa já mostra.
+  ano_imagem:
+  # Só no Cerrado: alertas DETER a partir desta data (apague o # para usar).
+  # deter_desde: 2024-08-01
+  # Primeiro ano do PRODES ainda preliminar.
+  prodes_preliminar_desde: 2026
