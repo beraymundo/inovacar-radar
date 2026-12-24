@@ -1,32 +1,41 @@
 # InovaCAR: radar de mapa desatualizado
 
-Protótipo para o **Desafio 2 do InovaCAR** (Enap, MGI, FBDS): apontar onde o mapa de referência de vegetação usado na análise do Cadastro Ambiental Rural (CAR) ficou desatualizado.
+**Leva os alertas oficiais ao mapa de referência do CAR.** Código aberto para o Desafio 2 do InovaCAR (Enap, MGI, FBDS). É um protótipo, ainda não testado por um estado.
 
-O mapa de referência envelhece: vegetação é derrubada ou regenera, e a checagem automática do Sicar passa a errar. Esta ferramenta compara a base de vegetação nativa com imagens de satélite recentes e gratuitas, marca indícios de perda de vegetação nativa, cruza com os imóveis do CAR e entrega à equipe estadual uma **lista priorizada de imóveis para análise** e a **base de vegetação atualizada** (a base menos os indícios), com a concordância com o PRODES/INPE medida e declarada.
+Página do projeto: <https://beraymundo.github.io/inovacar-radar/>
 
-Mudança vista por satélite não prova irregularidade: pode haver supressão autorizada. A lista serve para priorizar a análise, não para acusar.
+## O problema
 
-## Como funciona
+O Cadastro Ambiental Rural (CAR) é o registro ambiental dos imóveis rurais. Para conferir o que o produtor declarou, o Sicar (o sistema do CAR) compara o cadastro com um **mapa de referência** da vegetação. Esse mapa envelhece: onde a vegetação foi derrubada depois das imagens usadas, ele continua mostrando vegetação. O INPE publica onde houve perda (o PRODES, mapeamento anual, e o DETER, alertas), mas levar essa informação ao mapa de referência ainda exige trabalho técnico.
 
-1. **Mosaico sem nuvem**: junta as imagens Sentinel-2 de uma estação seca, descarta pixels com nuvem e fica com a mediana.
-2. **Detecção de indícios de perda**: compara mosaicos da mesma estação em anos diferentes, dentro da vegetação nativa da base de referência (MapBiomas 2024, sem o que o PRODES de anos anteriores já marcou). Duas camadas unidas: queda de NDVI (qualquer mancha de 1 ha ou mais) e queda de NBR (só manchas de 12 ha ou mais).
-3. **União das épocas**: o produto une as detecções 2024 x 2025 e 2024 x 2026, e cada mancha guarda a época em que apareceu.
-4. **Cruzamento com o CAR**: soma os hectares de indício por imóvel, sem contar duas vezes onde os imóveis se sobrepõem.
-5. **Saídas**: tabela priorizada (CSV), camadas (GeoPackage), base de vegetação atualizada (GeoTIFF COG) e mapa interativo (HTML).
-   Cada etapa da CLI também acrescenta (tempo, pico de memória, km², cenas, versão, argumentos) a `execucao.json` na pasta da época.
-6. **Concordância com o PRODES/INPE**: limiares ajustados numa metade da área (xadrez de blocos de 5 km) e concordância medida na outra.
+## Como a ponte funciona
 
-Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, basta trocar o arquivo em `config/`. Método completo em `docs/metodologia.md`.
+A ponte (`inovacar ponte`) faz esse caminho em quatro passos:
 
-## Resultados (rodadas de 20/12/2026)
+1. **Propor**: junta o PRODES, o DETER e, se houver, os indícios do radar deste projeto numa lista de mudanças, sem contar a mesma área duas vezes.
+2. **Revisar**: mostra cada mudança a uma pessoa, numa página que abre no navegador, sem internet nem servidor, com fonte, data e, quando houver, imagens recentes. Ela aceita ou recusa.
+3. **Aplicar**: gera uma nova versão do mapa (arquivo aberto GeoPackage), em que a área aceita sai da vegetação e entra na área antropizada. O arquivo original não é alterado.
+4. **Desfazer**: volta à versão anterior.
 
-- **Lagoa do Mato (MA), Cerrado, produto** (base MapBiomas 2024 contra 2025 e 2026): 7.454 ha com indício de perda de vegetação nativa em 419 manchas, 5.586 ha dentro de imóveis do CAR; 382 imóveis na fila de análise, 129 de prioridade alta; 3,4% da vegetação nativa da base com indício.
-- **Concordância com o PRODES/INPE, validação** (detecção 2024 x 2025, metade do município não usada no ajuste): precisão 0,75, revocação 0,74, F1 0,75. Sem os dois maiores polígonos do PRODES: F1 0,72. Por tamanho da mancha do PRODES, na mesma metade: revocação 0,35 abaixo de 5 ha e 0,81 acima de 50 ha (na área toda: 0,31 e 0,83).
-- **Concordância do produto** com o PRODES 2025 mais o PRODES 2026 **preliminar** (município todo, incluindo a metade usada no ajuste dos limiares contra o PRODES 2025; o PRODES 2026 não entrou na calibração): precisão 0,78, revocação 0,70, F1 0,74.
-- **Santa Maria de Jetibá (ES), Mata Atlântica**, mesmos limiares, sem recalibrar: 25 ha com indício em 14 manchas; concordância baixa com o PRODES/INPE (F1 0,22), medida numa referência pequena (41,6 ha, quase toda em manchas menores que 5 ha). Outro bioma pede limiares próprios.
-- **Itanhangá (MT), Amazônia: não funcionou.** F1 0,00 contra o PRODES/INPE com os mesmos limiares e 0,07 na metade de teste depois de recalibrar: a vegetação caiu entre agosto e outubro e já estava verde no inverno seguinte. Não use nesse bioma sem validação local (`docs/resultados.md`).
+![Demonstração: cartão da página de revisão, com imagens de 2024 e 2026 lado a lado](site/revisao-demo.jpg)
 
-O PRODES não é verdade de campo, e nenhuma mancha foi conferida em campo. Indício de perda não prova irregularidade.
+*Demonstração: um cartão da página de revisão, com o contorno desligado. Contém dados Copernicus Sentinel modificados (2024 e 2026); PRODES e DETER: INPE (CC BY-SA 4.0).*
+
+## O que ela não faz
+
+- **Não diz se houve irregularidade.** Cada mudança é um indício de perda para conferência, e não separa o que foi autorizado do que não foi. A decisão é do órgão ambiental.
+- **Não decide sozinha.** Nada entra no mapa sem uma pessoa aceitar.
+- **Não detecta regeneração.** Só retira vegetação. Como o PRODES não retira uma área quando a vegetação volta, perdas antigas recebem aviso e ficam fora do aceite em lote.
+- **Não sabemos se o Sicar usa os mapas dos exemplos.** São mapas públicos, para demonstrar o caminho com dados reais; o estado pode usar o seu.
+- **O ganho de exatidão do mapa final e o tempo de revisão humana ainda não foram medidos.**
+
+## Exemplo: Lagoa do Mato (MA)
+
+Município escolhido por ter muita mudança, portanto não é uma amostra típica. No mapa público da FBDS, feito com imagens de 2013, **cerca de 17,4 mil ha (16,6%) da vegetação têm perda registrada no PRODES/INPE de 2014 a 2025**, em manchas de 1 ha ou mais (consulta de 23/12/2026). O PRODES não retira o polígono onde a vegetação voltou, e não sabemos se o Sicar usa este mapa.
+
+As imagens da página cobrem só as épocas baixadas (aqui, 2024 e 2026): perdas mais antigas aparecem sem "antes e depois".
+
+As duas camadas geradas passam no validador de bases publicado pela Dataprev. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração. A ponte foi executada com dados reais de dois municípios, no MA e no ES; numa máquina comum, `propor` e `aplicar` levam de segundos a menos de 2 minutos por município, sem contar a revisão humana. Um estado inteiro não foi testado.
 
 ## Instalação
 
@@ -38,7 +47,52 @@ python -m venv .venv
 # .venv/bin/python -m pip install -e ".[dev]"     # Linux e macOS
 ```
 
-## Baixar os dados (antes de qualquer `executar`)
+## Rodar a ponte do zero
+
+Depois de instalar (acima) e ativar o ambiente (`.venv\Scripts\activate` no Windows; `source .venv/bin/activate` no Linux e macOS):
+
+```bash
+# baixa o limite, o mapa de referência, o PRODES e o DETER e monta a base
+python scripts/preparar_ponte.py --config config/lagoa_do_mato.yaml
+
+inovacar ponte propor  --config config/lagoa_do_mato.yaml
+inovacar ponte revisar --config config/lagoa_do_mato.yaml     # abra saidas/lagoa_do_mato/ponte/revisao.html
+inovacar ponte revisar --config config/lagoa_do_mato.yaml --decisoes decisoes.csv
+inovacar ponte aplicar --config config/lagoa_do_mato.yaml
+inovacar ponte desfazer --config config/lagoa_do_mato.yaml    # se precisar voltar
+```
+
+Sem o radar (seção seguinte), a ponte roda só com as fontes oficiais e os cartões ficam sem imagem. Guia completo, com o formato de saída e todos os limites: [docs/ponte.md](docs/ponte.md).
+
+## O radar: indícios próprios por satélite (complemento)
+
+O radar compara imagens Sentinel-2 recentes com uma base de vegetação nativa (MapBiomas 2024) e marca indícios de perda que podem não estar nas fontes oficiais. Também cruza os indícios com os imóveis do CAR e entrega à equipe estadual uma lista priorizada de imóveis para análise e a base de vegetação atualizada em raster. Mudança vista por satélite não prova irregularidade: pode haver supressão autorizada. A lista serve para priorizar a análise, não para acusar.
+
+### Como o radar funciona
+
+1. **Mosaico sem nuvem**: junta as imagens Sentinel-2 de uma estação seca, descarta pixels com nuvem e fica com a mediana.
+2. **Detecção de indícios de perda**: compara mosaicos da mesma estação em anos diferentes, dentro da vegetação nativa da base de referência (MapBiomas 2024, sem o que o PRODES de anos anteriores já marcou). Duas camadas unidas: queda de NDVI (qualquer mancha de 1 ha ou mais) e queda de NBR (só manchas de 12 ha ou mais).
+3. **União das épocas**: o produto une as detecções 2024 x 2025 e 2024 x 2026, e cada mancha guarda a época em que apareceu.
+4. **Cruzamento com o CAR**: soma os hectares de indício por imóvel, sem contar duas vezes onde os imóveis se sobrepõem.
+5. **Saídas**: tabela priorizada (CSV), camadas (GeoPackage), base de vegetação atualizada (GeoTIFF COG) e mapa interativo (HTML).
+   Cada etapa da CLI também acrescenta (tempo, pico de memória, km², cenas, versão, argumentos) a `execucao.json` na pasta da época.
+6. **Concordância com o PRODES/INPE**: limiares ajustados numa metade da área (xadrez de blocos de 5 km) e concordância medida na outra.
+
+Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, basta trocar o arquivo em `config/`. Método completo em `docs/metodologia.md`.
+
+### Resultados do radar (rodadas de 20/12/2026)
+
+- **Lagoa do Mato (MA), Cerrado, produto** (base MapBiomas 2024 contra 2025 e 2026): 7.454 ha com indício de perda de vegetação nativa em 419 manchas, 5.586 ha dentro de imóveis do CAR; 382 imóveis na fila de análise, 129 de prioridade alta; 3,4% da vegetação nativa da base com indício.
+- **Concordância com o PRODES/INPE, validação** (detecção 2024 x 2025, metade do município não usada no ajuste): precisão 0,75, revocação 0,74, F1 0,75. Sem os dois maiores polígonos do PRODES: F1 0,72. Por tamanho da mancha do PRODES, na mesma metade: revocação 0,35 abaixo de 5 ha e 0,81 acima de 50 ha (na área toda: 0,31 e 0,83).
+- **Concordância do produto** com o PRODES 2025 mais o PRODES 2026 **preliminar** (município todo, incluindo a metade usada no ajuste dos limiares contra o PRODES 2025; o PRODES 2026 não entrou na calibração): precisão 0,78, revocação 0,70, F1 0,74.
+- **Santa Maria de Jetibá (ES), Mata Atlântica**, mesmos limiares, sem recalibrar: 25 ha com indício em 14 manchas; concordância baixa com o PRODES/INPE (F1 0,22), medida numa referência pequena (41,6 ha, quase toda em manchas menores que 5 ha). Outro bioma pede limiares próprios.
+- **Itanhangá (MT), Amazônia: não funcionou.** F1 0,00 contra o PRODES/INPE com os mesmos limiares e 0,07 na metade de teste depois de recalibrar: a vegetação caiu entre agosto e outubro e já estava verde no inverno seguinte. Não use nesse bioma sem validação local (`docs/resultados.md`).
+
+**A ponte contra outro mapa (24/12/2026).** Em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 quase não mudou a concordância do mapa inteiro com o MapBiomas 2024 (F1 de 0,843 para 0,841). Nas perdas de 2023 e 2024 os dois concordam em 81% da área; nas anteriores, o MapBiomas vê vegetação de novo em mais da metade. O MapBiomas não é verdade de campo nem independente do PRODES. Detalhes em `docs/resultados.md`.
+
+O PRODES não é verdade de campo, e nenhuma mancha foi conferida em campo. Indício de perda não prova irregularidade.
+
+### Baixar os dados (antes de qualquer `executar`)
 
 Os dados não vêm no repositório. Baixe-os uma vez por área (cerca de 2 minutos para Lagoa do Mato); sem isso a CLI para com a mensagem "faltam os dados de <area>":
 
@@ -46,7 +100,7 @@ Os dados não vêm no repositório. Baixe-os uma vez por área (cerca de 2 minut
 python -m inovacar.fontes --codigo-ibge 2105922 --uf MA --bioma cerrado --saida dados/lagoa_do_mato
 ```
 
-## Fluxo rápido (janela de 5 km, ~10 min)
+### Fluxo rápido (janela de 5 km, ~10 min)
 
 Do clone limpo ao produto completo numa janela de 5 km no centro de Lagoa do Mato. Tempos medidos em 20/12/2026: instalar cerca de 2,5 min, dados cerca de 2 min, cada `executar` cerca de 2 min, os demais comandos 4 a 6 s. Numa janela pequena não sobra metade do município para validar: a CLI avisa e mostra a concordância da área toda, que foi usada na calibração.
 
@@ -73,7 +127,7 @@ inovacar amostrar  --config config/lagoa_do_mato.yaml --epoca produto
 
 A pasta `produto` não tem imagens próprias, então o `amostrar` nela avisa "Sem imagens (rgb ou mosaico): PNGs não gerados" e grava só a tabela de pontos. Para os PNGs antes/depois, rode o `executar` dos passos 2 e 3 com `--com-rgb` (gera `rgb_base.tif` e `rgb_final.tif`) e use `amostrar --epoca atual` (ou `validacao`), que têm as imagens. Opcional: `inovacar autorizacoes --config ... --epoca produto` e, depois, `mapa`/`relatorio` com `--com-autorizacoes` (só na versão interna; a versão `--anonimizar` recusa a combinação).
 
-## Uso
+### Uso
 
 Cada area tem um arquivo em `config/<area>.yaml` (nome, UF, codigo IBGE, EPSG metrico, caminhos dos dados, periodos das epocas, classes de vegetacao nativa e ano do PRODES). Os dados ficam em `dados/<area>/` e as saidas em `saidas/<area>/<epoca>/`.
 
@@ -128,13 +182,9 @@ python -m ruff check .
 
 Ver `docs/metodologia.md` para o metodo, `docs/decisoes.md` para as decisoes e `docs/dados.md` para as fontes.
 
-## Ponte: levar os alertas ao mapa de referência (em desenvolvimento)
-
-`inovacar ponte` junta PRODES, DETER e os indícios do radar numa lista de mudanças propostas, mostra cada uma com imagem antes e depois para uma pessoa aceitar ou recusar, e gera uma nova versão do mapa de vegetação, com histórico e opção de desfazer. O passo a passo, o formato e os limites estão em [docs/ponte.md](docs/ponte.md).
-
 ## Rodar com Docker
 
-A imagem (`ghcr.io/beraymundo/inovacar-radar`, publicada a cada tag `v*`) dispensa instalar Python. A raiz do projeto dentro do contêiner é `/trabalho`: o código deduz a raiz como a pasta-mãe da pasta do YAML, então `config/`, `dados/` e `saidas/` precisam ser irmãs. Os caminhos do YAML são relativos a essa raiz.
+A imagem (`ghcr.io/beraymundo/inovacar-radar`, publicada a cada tag `v*`) dispensa instalar Python. A imagem da versão 1.0.0 traz só o radar, sem o comando `ponte`; para a ponte, instale a partir do código ou construa a imagem localmente (o `preparar_ponte.py` roda fora dela). A raiz do projeto dentro do contêiner é `/trabalho`: o código deduz a raiz como a pasta-mãe da pasta do YAML, então `config/`, `dados/` e `saidas/` precisam ser irmãs. Os caminhos do YAML são relativos a essa raiz.
 
 ```bash
 docker pull ghcr.io/beraymundo/inovacar-radar:latest
@@ -153,13 +203,15 @@ O contêiner roda como usuário comum (uid 1000); em Linux, a pasta `saidas/` pr
 
 ## Fontes de dados e licenças
 
-O **código** deste repositório é Apache 2.0. Os **dados não são redistribuídos aqui**: cada pessoa os baixa das fontes originais com o código de `src/inovacar/fontes.py` (a pasta `dados/` não vai para o Git). Detalhes, datas de acesso e conferências em `docs/dados.md`.
+O **código** deste repositório é Apache 2.0. Os **dados não são redistribuídos aqui**: cada pessoa os baixa das fontes originais com o código de `src/inovacar/fontes.py` e `scripts/preparar_ponte.py` (a pasta `dados/` não vai para o Git). Detalhes, datas de acesso e conferências em `docs/dados.md`.
 
 | Fonte | Uso | Licença / termos | Atribuição |
 |---|---|---|---|
 | Copernicus Sentinel-2 L2A, via Earth Search (AWS / Element 84) | mosaicos | Aviso legal do Copernicus Sentinel (o STAC rotula como "proprietary"; o registro da AWS diz acesso "free, full and open"). O PDF do aviso não foi lido | "Contains modified Copernicus Sentinel data [ano]"; acesso via Earth Search (earth-search.aws.element84.com) |
 | MapBiomas Brasil, Coleção 10 (2024), via espelho público no Source Cooperative / WRI | base de vegetação nativa | O espelho declara CC BY-SA 4.0; o catálogo do Earth Engine lista o asset oficial como CC BY-4.0. Adotamos a mais restritiva. O espelho é de terceiros, não o canal oficial | "MapBiomas Project - Collection 10 of the Annual Land Use Land Cover Maps of Brazil" (mapbiomas.org) |
-| PRODES e DETER (INPE / TerraBrasilis) | acurácia (PRODES) e conferência (DETER) | CC BY-SA 4.0 (terrabrasilis.dpi.inpe.br/?p=1216) | Assis, L. F. F. G. et al. (2019). TerraBrasilis: A Spatial Data Analytics Infrastructure for Large-Scale Thematic Mapping. ISPRS Int. J. Geo-Inf. 8(11):513. doi:10.3390/ijgi8110513 |
+| PRODES e DETER (INPE / TerraBrasilis) | alertas da ponte; concordância do radar (PRODES) | CC BY-SA 4.0 (terrabrasilis.dpi.inpe.br/?p=1216) | Assis, L. F. F. G. et al. (2019). TerraBrasilis: A Spatial Data Analytics Infrastructure for Large-Scale Thematic Mapping. ISPRS Int. J. Geo-Inf. 8(11):513. doi:10.3390/ijgi8110513 |
+| FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros (imagens de 2013) | mapa de referência do exemplo da ponte (MA) | Sem licença nomeada; os metadados dizem "Restrições Legais: Irrestrito" | "FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros" (geo.fbds.org.br) |
+| IJSN, uso do solo do ES 2019-2020, via Geobases | mapa de referência do exemplo da ponte (ES) | "Public Domain (PD)" no metadado | "IJSN e Geobases" |
 | ESA WorldCover 10 m 2021 v200 | base alternativa, para comparação | CC BY 4.0 | (c) ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Zanaga, D. et al. ESA WorldCover 10 m 2021 v200. doi:10.5281/zenodo.7254221 |
 | IBGE, Malha Municipal (API de malhas v3) | limite do município | Licença aberta explícita **não encontrada**; vale o "Leia-me" da malha (limite estatístico, não demarcação legal) | "IBGE, Malha Municipal". O limite é de referência estatística |
 | Sicar, WFS público (SFB/MGI) | imóveis do CAR | Licença ou termos de uso **não encontrados**; o serviço é aberto, sem autenticação | "SFB/MGI, Sicar, consulta pública". Resultado por imóvel é indicativo, não ato oficial |
