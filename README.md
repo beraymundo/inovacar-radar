@@ -33,7 +33,7 @@ A ponte (`inovacar ponte`) faz esse caminho em quatro passos:
 
 Município escolhido por ter muita mudança, portanto não é uma amostra típica. No mapa público da FBDS, feito com imagens de 2013, **cerca de 17,4 mil ha (16,6%) da vegetação têm perda registrada no PRODES/INPE de 2014 a 2025**, em manchas de 1 ha ou mais (consulta de 23/12/2026). O PRODES não retira o polígono onde a vegetação voltou, e não sabemos se o Sicar usa este mapa.
 
-As imagens da página cobrem só as épocas baixadas (aqui, 2024 e 2026): nas perdas mais antigas, as duas mostram apenas o estado recente.
+As imagens da demonstração são de 2024 e 2026: nas perdas mais antigas, as duas mostram apenas o estado recente. Com `scripts/imagens_ponte.py`, a imagem "antes" passa a ser do ano anterior à perda, a partir de 2018.
 
 As duas camadas geradas passam no validador de bases publicado pela Dataprev. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração. Um estado inteiro não foi testado.
 
@@ -86,7 +86,7 @@ No PowerShell, sem ativar o ambiente, use `.venv\Scripts\python.exe` no lugar de
 
 O `propor` mostra o total das manchas (PRODES inclusive o preliminar, DETER e radar) e, numa linha à parte, só o PRODES consolidado. Essa segunda linha é a que corresponde aos 17,4 mil ha e 16,6% do exemplo acima; o total é maior. Para outro município, parta de `config/modelo_ponte.yaml`.
 
-Sem o radar (seção seguinte), a ponte roda só com as fontes oficiais e os cartões ficam sem imagem. Guia completo, com o formato de saída e todos os limites: [docs/ponte.md](docs/ponte.md).
+O radar (seção seguinte) é opcional: sem ele, a ponte roda só com as fontes oficiais. Para ter imagens na página sem rodá-lo, use `python scripts/imagens_ponte.py --config config/<area>.yaml` depois de `propor` e antes de `revisar`: baixa só os recortes das 100 maiores manchas, em poucos minutos. Guia completo, com o formato de saída e todos os limites: [docs/ponte.md](docs/ponte.md).
 
 ## O radar: indícios próprios por satélite (complemento)
 

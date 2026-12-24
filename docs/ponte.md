@@ -51,7 +51,15 @@ No PowerShell, sem ativar o ambiente, use `.venv\Scripts\python.exe` no lugar de
 
 `preparar_ponte.py` não sobrescreve arquivos existentes (use `--sobrescrever`). Se o site da FBDS recusar o download, ele diz quais arquivos baixar à mão e onde salvar.
 
-**Radar e imagens são opcionais.** Sem eles, a ponte roda só com as fontes oficiais, e a página mostra os cartões sem imagem. Para tê-los, baixe os dados e rode as épocas e o `unir` como no `README.md`, gerando também as imagens (`--com-rgb` na época `atual`).
+**Imagens para a revisão** (poucos minutos, sem conta e sem API paga), depois de `propor` e antes de `revisar`:
+
+```bash
+python scripts/imagens_ponte.py --config config/lagoa_do_mato.yaml
+```
+
+Baixa só os recortes das 100 maiores manchas (`--n` muda), do Sentinel-2 público, na estação seca. A imagem "antes" é de junho ou julho de 2024 (`--ano-antes`); para perdas de 2024 ou mais antigas, do ano anterior à perda, com mínimo de 2018 (`--antes-fixo` desliga). A "depois" é do ano mais recente com a seca encerrada (`--ano-depois`). O cartão mostra a data de cada imagem. Se parar no meio, rode de novo: continua de onde parou. Os motivos das falhas ficam em `recortes/resumo.json`, na pasta da ponte. Manchas fora das baixadas ficam "sem imagem", e pode haver nuvem que a máscara não pegou.
+
+**O radar é opcional.** Sem ele, a ponte roda só com as fontes oficiais. Para tê-lo, baixe os dados e rode as épocas e o `unir` como no `README.md`. Se a área já tiver os mosaicos do radar (`--com-rgb` na época `atual`), a página usa os mosaicos no lugar dos recortes.
 
 Para usar o seu próprio mapa, passe `--base arquivo.gpkg` (camadas `VEGETACAO_ATUAL` e `AREA_ANTROPIZADA`) a `propor` e `aplicar`, e informe `--desde` com o ano seguinte ao das imagens dele.
 

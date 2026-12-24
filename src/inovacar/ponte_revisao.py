@@ -34,6 +34,7 @@ JANELA_MIN_M = 600.0
 MARGEM = 1.30
 LADO_PX = 360
 MAX_TEXTO = 200
+DIR_RECORTES = "recortes"  # gravada por scripts/imagens_ponte.py, dentro da pasta da ponte
 CABECALHO_LOG = (
     "importado_em", "id_mancha", "situacao_anterior", "situacao", "motivo", "responsavel",
     "decidido_em", "modo_decisao",
@@ -329,6 +330,36 @@ def _contorno(geom, esq: float, topo: float, lado: float) -> str:
     return "".join(trechos)
 
 
+def _lista_datas(datas: list[date]) -> str:
+    """ "02/07/2024", ou "02/07/2024 e 12/07/2024" quando mais de uma cena entrou."""
+    br = [f"{d:%d/%m/%Y}" for d in datas]
+    return br[0] if len(br) == 1 else ", ".join(br[:-1]) + " e " + br[-1]
+
+
+def _recorte_pronto(pasta: Path, ident: str, epoca: str, geom_crs) -> dict | None:
+    """Recorte de uma mancha baixado por `scripts/imagens_ponte.py`, se houver e estiver inteiro.
+
+    `geom_crs(epsg)` devolve a geometria da mancha na projecao do recorte.
+    """
+    try:
+        registro = json.loads((pasta / f"{ident}.json").read_text(encoding="utf-8"))
+        feito = registro[epoca]
+        esq, topo, lado = (float(v) for v in registro["janela"])
+        datas = sorted(date.fromisoformat(d) for d in feito["datas"])
+        with rasterio.open(pasta / Path(feito["arquivo"]).name) as src:
+            uri = _jpeg(src, esq, topo, lado, False)
+        nuvem = float(feito.get("pct_nuvem", 0))
+        caminho = _contorno(geom_crs(int(registro["epsg"])), esq, topo, lado)
+    except (OSError, ValueError, KeyError, TypeError, IndexError):  # RasterioIOError e OSError
+        return None
+    if not uri or not datas:
+        return None
+    return {
+        "uri": uri, "caminho": caminho, "periodo": _lista_datas(datas), "fim": datas[-1],
+        "lado": lado, "nuvem": nuvem,
+    }  # fmt: skip
+
+
 # --- pagina -----------------------------------------------------------------------------
 
 
@@ -506,6 +537,8 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
     ponte = _config_ponte(cfg, opcoes.get("ponte"))
     imagens = _achar_imagens(Path(opcoes.get("imagens") or cfg.saida("atual")))
     periodos = {}
+    recortes = None if imagens else pasta / DIR_RECORTES  # mosaico, se houver, vale mais
+    anos_recortes: set[int] = set()
     if imagens:
         periodos = {k: _periodo(imagens[k]) for k in ("antes", "depois")}
 
@@ -530,6 +563,22 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
                         nota = "A perda pode ser anterior a esta imagem."
                     elif k == "depois" and fim and _posterior(p, fim):
                         nota = "A perda pode ser posterior a esta imagem."
+                elif recortes.is_dir():
+                    feito = _recorte_pronto(
+                        recortes, p.id_mancha, k,
+                        lambda epsg, i=n - 1: sel.geometry.iloc[[i]].to_crs(epsg).iloc[0],
+                    )  # fmt: skip
+                    if feito:
+                        uri, caminho, periodo = feito["uri"], feito["caminho"], feito["periodo"]
+                        fim = feito["fim"]
+                        anos_recortes.add(fim.year)
+                        escala = f"Cada imagem cobre {_numero(feito['lado'] / 1000, 2)} km de lado."
+                        if k == "antes" and int(p.ano) <= fim.year:
+                            nota = "A perda pode ser anterior a esta imagem."
+                        elif k == "depois" and _posterior(p, fim):
+                            nota = "A perda pode ser posterior a esta imagem."
+                        if feito["nuvem"] > 10:
+                            nota = f"{nota} Parte da imagem tem nuvem.".strip()
                 figuras.append(_figura(rotulo, periodo, uri, caminho, nota))
             cartoes.append(_cartao(p, n, len(sel), "".join(figuras), escala))
     finally:
@@ -552,7 +601,7 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
     chave = hashlib.sha256(str(pasta.resolve()).lower().encode()).hexdigest()[:20]
 
     titulo = opcoes.get("titulo") or f"Indícios de perda de vegetação: {cfg.nome}"
-    anos = sorted({fim.year for _, fim in periodos.values() if fim})
+    anos = sorted({fim.year for _, fim in periodos.values() if fim} | anos_recortes)
     recorte = ""
     if len(sel) < len(proposta):
         recorte = (
@@ -578,6 +627,7 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
         f'<option value="{s}">{NOMES_SITUACAO[s]}</option>' for s in pe.SITUACOES
     )
     corpo = "".join(cartoes) or '<p class="vazio">Nenhuma mancha neste recorte.</p>'
+    rodape = _rodape(ponte, anos, bool(imagens or anos_recortes))
     pagina = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -607,7 +657,7 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
 </div>
 <div id="proposta" hidden data-todas="{escape(json.dumps(todas, separators=(",", ":")))}"></div>
 <main>{corpo}</main>
-<footer><p><b>{escape(RODAPE)}</b></p><p>{_rodape(ponte, anos, bool(imagens))}</p></footer>
+<footer><p><b>{escape(RODAPE)}</b></p><p>{rodape}</p></footer>
 <script>{_JS}</script>
 </body></html>
 """
