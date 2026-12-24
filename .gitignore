@@ -23,6 +23,7 @@ docs/*
 !docs/metodologia.md
 !docs/acuracia.md
 !docs/amostra_municipios.md
+!docs/regiao_contigua.md
 !docs/exatidao_lote.md
 
 # Video: saidas geradas e ferramentas baixadas

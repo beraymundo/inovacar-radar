@@ -166,3 +166,13 @@ Pergunta: o pico de 6.047 ha (contra 2.631 ha em 2024) é real ou artefato? Núm
 ### MapBiomas 10 m, Coleção 4 (tentativa em 2026-12-24)
 
 - URL: `https://storage.googleapis.com/mapbiomas-public/initiatives/brasil/lulc_10m/collection4/coverage/brazil_coverage/brazil_coverage-col4_10m_{2024,2025}.tif`: HTTP 403 sem login. Nada baixado. Termos na página do produto: uso público mediante referência (CC BY 4.0).
+
+## Região contígua no leste do MA (24/12/2026)
+
+Ver `docs\regiao_contigua.md`. Sem conta. Em `dados\regiao_ma\`: cerca de 0,36 GB baixados (o restante dos 985 MB são bases geradas).
+
+| Fonte | URL | Camada | Termos | Tamanho | Conferido |
+|---|---|---|---|---|---|
+| IBGE, API de malhas | `https://servicodados.ibge.gov.br/api/v3/malhas/estados/21` e `/22` (qualidade máxima) | malha municipal de MA e PI; limites dos 6 municípios | ver acima | 2,7 MB (malhas) | o contorno do município central fica coberto pelos 5 vizinhos, todos do MA; limites sem sobreposição |
+| FBDS | `https://geo.fbds.org.br/MA/<MUNICIPIO>/USO/` e `/MAPAS/` | uso do solo (shapefile) e legenda (JPG) | "Restrições Legais: Irrestrito" | 268 MB e 19 MB | legenda dos 6: imagens RapidEye de 2013 |
+| INPE TerraBrasilis, WFS | `https://terrabrasilis.dpi.inpe.br/geoserver/` | PRODES Cerrado desde 2014 e DETER desde 01/08/2024 | CC BY-SA 4.0 | cerca de 70 MB | mesmos identificadores do PRODES por município e na região |
