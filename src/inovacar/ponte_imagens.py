@@ -334,8 +334,13 @@ def gerar_recortes(
             )
             motivo = "nenhuma cena no período" if not cenas[epoca, ano] else ""
         except Exception as erro:
+            if not cenas:  # nem a primeira busca passou: insistir nas outras so faz esperar
+                raise ConnectionError(
+                    f"a busca de imagens falhou ({type(erro).__name__}). Confira a internet e "
+                    "rode de novo; o que já foi baixado continua valendo."
+                ) from None
             cenas[epoca, ano], motivo = [], f"busca de cenas falhou ({type(erro).__name__})"
-        avisar(f"Cenas de {epoca} {ano}: {len(cenas[epoca, ano])}")
+        avisar(f"Cenas de {epoca} {ano}: {motivo or len(cenas[epoca, ano])}")
         if motivo:
             falhas += [{"id": m["id"], "epoca": epoca, "motivo": motivo} for m in lista]
 

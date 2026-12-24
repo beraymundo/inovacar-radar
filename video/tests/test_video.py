@@ -199,7 +199,7 @@ def test_responsavel_conferido_no_csv_e_na_proposta(tmp_path, monkeypatch):
     from inovacar import ponte_esquema as pe
 
     csv = tmp_path / "d.csv"
-    csv.write_text(f"id_mancha,responsavel\na,{gp.RESPONSAVEL}\n", encoding="utf-8-sig")
+    csv.write_text(f"id_mancha;responsavel\na;{gp.RESPONSAVEL}\n", encoding="utf-8-sig")
     tabela = pd.DataFrame({"id_mancha": ["a"], "responsavel": [gp.RESPONSAVEL]})
     monkeypatch.setattr(pe, "ler_proposta", lambda pasta: tabela)
     assert gp.conferir_responsavel(csv, tmp_path) == 1

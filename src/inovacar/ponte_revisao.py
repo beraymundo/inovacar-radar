@@ -72,9 +72,9 @@ def _desproteger(texto: str) -> str:
     return texto[1:] if texto.startswith("'") and texto[1:].startswith(_FORMULA) else texto
 
 
-def _texto_csv(cabecalho, linhas) -> str:
+def _texto_csv(cabecalho, linhas, separador: str = ",") -> str:
     saida = io.StringIO()
-    escritor = csv.writer(saida, lineterminator="\r\n")
+    escritor = csv.writer(saida, delimiter=separador, lineterminator="\r\n")
     escritor.writerow(cabecalho)
     for linha in linhas:
         escritor.writerow([_proteger(v) for v in linha])
@@ -104,6 +104,9 @@ def _ler_csv(caminho: Path) -> list[tuple[int, dict]]:
     if not registros:
         raise ValueError("O CSV de decisões está vazio.")
     nomes = [n.strip().lower() for n in registros[0]]
+    repetidas = sorted({n for n in nomes if n and nomes.count(n) > 1})
+    if repetidas:
+        raise ValueError(f"Importação cancelada: coluna repetida no CSV: {', '.join(repetidas)}")
     faltam = [c for c in pe.CABECALHO_CSV if c not in nomes]
     if faltam:
         raise ValueError(f"Faltam colunas no CSV: {', '.join(faltam)}")
@@ -115,6 +118,11 @@ def _ler_csv(caminho: Path) -> list[tuple[int, dict]]:
             raise ValueError(
                 f"Importação cancelada: o registro {numero} tem um campo com quebra de linha "
                 "(provável aspas sem fechar)."
+            )
+        if any(v.strip() for v in valores[len(nomes):]):
+            raise ValueError(
+                f"Importação cancelada: o registro {numero} tem mais campos que o cabeçalho "
+                "(texto com vírgula ou ponto e vírgula precisa de aspas)."
             )
         campos = dict(zip(nomes, valores, strict=False))
         linhas.append(
@@ -153,7 +161,8 @@ def _validar(linhas, ids: set[str]) -> list[dict]:
         ident = c["id_mancha"]
         if ident not in ids:
             qual = f" {ident}" if _ID.fullmatch(ident) else ""
-            problemas.append(f"id_mancha{qual} não existe na proposta")
+            junto = " (linha inteira numa coluna só?)" if re.search("[,;]", ident) else ""
+            problemas.append(f"id_mancha{qual} não existe na proposta{junto}")
         elif ident in vistos:
             problemas.append(f"id_mancha {ident} repetido no arquivo")
         vistos.add(ident)
@@ -185,15 +194,19 @@ def _validar(linhas, ids: set[str]) -> list[dict]:
     return boas
 
 
-def importar_decisoes(pasta: Path, csv: Path) -> dict:  # noqa: A002 - assinatura do contrato
-    """Valida o CSV, grava as decisoes em `proposta.gpkg` e acrescenta ao log."""
+def importar_decisoes(pasta: Path, csv: Path, reabrir: bool = False) -> dict:  # noqa: A002
+    """Valida o CSV, grava as decisoes em `proposta.gpkg` e acrescenta ao log.
+
+    Linha `pendente` de mancha ja decidida cancela tudo, salvo com `reabrir`: uma planilha
+    antiga traz todas como pendentes e desfaria as decisoes sem ninguem notar.
+    """
     pasta = Path(pasta)
     proposta = pe.ler_proposta(pasta)
     linhas = _validar(_ler_csv(csv), set(proposta["id_mancha"]))
     posicao = {i: n for n, i in enumerate(proposta["id_mancha"])}
     nova = proposta.copy()
     agora = pe.agora_iso()
-    registro = []
+    registro, reabertas = [], []
 
     def _atual(n: int, coluna: str) -> str:
         v = proposta[coluna].iat[n]
@@ -205,6 +218,7 @@ def importar_decisoes(pasta: Path, csv: Path) -> dict:  # noqa: A002 - assinatur
         if c["situacao"] == pe.PENDENTE:
             if antes == pe.PENDENTE:
                 continue
+            reabertas.append(c["id_mancha"])
             valores = dict.fromkeys(pe.COLUNAS_DECISAO)
             valores["situacao"] = pe.PENDENTE
         else:
@@ -239,6 +253,13 @@ def importar_decisoes(pasta: Path, csv: Path) -> dict:  # noqa: A002 - assinatur
             )  # fmt: skip
         )
 
+    if reabertas and not reabrir:
+        quais = ", ".join(reabertas[:5]) + (" ..." if len(reabertas) > 5 else "")
+        raise ValueError(
+            f"Importação cancelada, nada foi alterado: {len(reabertas)} mancha(s) já decidida(s) "
+            f"voltariam a pendente ({quais}). Se o arquivo é antigo, gere a página de novo e use "
+            "o novo. Se é isso mesmo que você quer, repita com --reabrir."
+        )
     log = pasta / pe.ARQ_DECISOES_LOG
     if registro:
         texto = _texto_csv(CABECALHO_LOG, registro)
@@ -255,6 +276,7 @@ def importar_decisoes(pasta: Path, csv: Path) -> dict:  # noqa: A002 - assinatur
     return {
         "linhas": len(linhas),
         "alteradas": len(registro),
+        "reabertas": len(reabertas),
         "aceitas": int(contagem.get(pe.ACEITA, 0)),
         "recusadas": int(contagem.get(pe.RECUSADA, 0)),
         "pendentes": int(contagem.get(pe.PENDENTE, 0)),
@@ -664,6 +686,7 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
     modelo = _texto_csv(
         pe.CABECALHO_CSV,
         [[getattr(p, c) for c in pe.CABECALHO_CSV] for p in sel.itertuples()],
+        ";",  # abre em colunas na planilha em portugues
     )
     pe.gravar_texto_atomico(pasta / pe.ARQ_DECISOES_MODELO, "\ufeff" + modelo)
     return pe.gravar_texto_atomico(pasta / pe.ARQ_REVISAO, pagina)
@@ -1009,12 +1032,12 @@ function celula(v) {
   return '"' + v.replace(/"/g, '""') + '"';
 }
 function exportar() {
-  var linhas = ["id_mancha,situacao,motivo,responsavel,decidido_em,modo_decisao"];
+  var linhas = ["id_mancha;situacao;motivo;responsavel;decidido_em;modo_decisao"];
   ler();
   TODAS.forEach(function (p) {
     var v = itens[p[0]];
     if (!v || !vale(p[0], v)) { return; }
-    linhas.push([p[0], v.s, v.m, resp.value.trim(), v.q, v.mo].map(celula).join(","));
+    linhas.push([p[0], v.s, v.m, resp.value.trim(), v.q, v.mo].map(celula).join(";"));
   });
   if (linhas.length === 1) {
     recado.textContent = "Nenhuma decisão nova para exportar.";

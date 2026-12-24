@@ -79,7 +79,7 @@ def test_pagina_sem_raster_e_sem_rede(projeto):
     areas = [float(v) for v in re.findall(r'data-ha="([\d.]+)"', html)]
     assert areas == sorted(areas, reverse=True)
     modelo = (projeto["pasta"] / pe.ARQ_DECISOES_MODELO).read_bytes()
-    assert modelo.startswith(b"\xef\xbb\xbf" + ",".join(pe.CABECALHO_CSV).encode())
+    assert modelo.startswith(b"\xef\xbb\xbf" + ";".join(pe.CABECALHO_CSV).encode())
 
 
 @pytest.mark.parametrize("prefixo", ["rgb", "mosaico"])
@@ -147,7 +147,12 @@ def test_substitui_volta_a_pendente_e_log_guarda_tudo(projeto):
     pr.importar_decisoes(pasta, _csv(projeto, [(a, "aceita")]))
     assert pr.importar_decisoes(pasta, _csv(projeto, [(a, "aceita")]))["alteradas"] == 0
     pr.importar_decisoes(pasta, _csv(projeto, [(a, "recusada", "limite_errado")]))
-    pr.importar_decisoes(pasta, _csv(projeto, [(a, "pendente")]))
+    volta = _csv(projeto, [(a, "pendente")])
+    with pytest.raises(ValueError, match="1 mancha.*voltariam a pendente.*--reabrir"):
+        pr.importar_decisoes(pasta, volta)
+    assert pe.ler_proposta(pasta).set_index("id_mancha").loc[a, "situacao"] == "recusada"
+    assert len(_log(projeto)) == 2
+    assert pr.importar_decisoes(pasta, volta, reabrir=True)["reabertas"] == 1
     g = pe.ler_proposta(pasta).set_index("id_mancha")
     assert g.loc[a, "situacao"] == "pendente" and g.loc[a, "motivo"] is None
     assert [r["situacao"] for r in _log(projeto)] == ["aceita", "recusada", "pendente"]
@@ -454,3 +459,28 @@ def test_pagina_traz_destaque_e_totais_para_tela_estreita(projeto):
     html = pr.gerar_pagina(projeto["cfg"], projeto["pasta"]).read_text(encoding="utf-8")
     assert ".cartao.atual header" in html and "@media (max-width:560px)" in html
     assert 'addEventListener("scroll", acompanhar' in html
+
+
+@pytest.mark.parametrize(
+    "extra_cab, extra_linha, trecho",
+    [(["responsavel"], [""], "coluna repetida"), ([], ["sobra"], "mais campos")],
+)
+def test_csv_que_perderia_texto_e_recusado(projeto, extra_cab, extra_linha, trecho):
+    linha = [_ids(projeto)[0], "aceita", "", "setor-a", "", ""]
+    arq = projeto["raiz"] / "d.csv"
+    arq.write_text(
+        ";".join([*pe.CABECALHO_CSV, *extra_cab]) + "\n" + ";".join(linha + extra_linha) + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=trecho):
+        pr.importar_decisoes(projeto["pasta"], arq)
+
+
+def test_modelo_antigo_nao_desfaz_decisoes(projeto):
+    pasta = projeto["pasta"]
+    pr.gerar_pagina(projeto["cfg"], pasta)
+    modelo = pasta / pe.ARQ_DECISOES_MODELO
+    assert modelo.read_text(encoding="utf-8-sig").startswith(";".join(pe.CABECALHO_CSV))
+    pr.importar_decisoes(pasta, _csv(projeto, [(_ids(projeto)[0], "aceita")]))
+    with pytest.raises(ValueError, match="voltariam a pendente"):
+        pr.importar_decisoes(pasta, modelo)

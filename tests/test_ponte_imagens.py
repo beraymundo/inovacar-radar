@@ -150,8 +150,16 @@ def test_busca_que_falha_vira_motivo(projeto):
     def quebra(*_):
         raise ConnectionError("sem rede")
 
-    r = _gerar(projeto, funcao_busca=quebra, tentativas=2)
-    assert r["recortes_prontos"] == 0 and len(r["falhas"]) == 8
+    with pytest.raises(ConnectionError, match="Confira a internet"):  # para na primeira
+        _gerar(projeto, funcao_busca=quebra, tentativas=2)
+
+    def so_depois_quebra(w, inicio, fim):
+        if inicio.startswith("2026"):
+            raise ConnectionError("sem rede")
+        return _busca()(w, inicio, fim)
+
+    r = _gerar(projeto, funcao_busca=so_depois_quebra, tentativas=2)
+    assert r["recortes_prontos"] == 4 and len(r["falhas"]) == 4
     assert "busca de cenas falhou" in r["falhas"][0]["motivo"]
 
 

@@ -65,13 +65,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     if r["falhas"]:
         print(
-            f"{len(r['falhas'])} falharam (cartão fica 'sem imagem'); motivos em "
-            f"{Path(pasta) / pr.DIR_RECORTES / pi.ARQ_RESUMO}. Rode de novo para tentar outra vez."
+            f"{len(r['falhas'])} falharam (o cartão fica 'sem imagem' ou com a imagem "
+            f"baixada antes); motivos em {Path(pasta) / pr.DIR_RECORTES / pi.ARQ_RESUMO}. "
+            "Rode de novo para tentar outra vez."
         )
+    if not r["recortes_prontos"]:
+        return 1
     if pr._achar_imagens(cfg.saida("atual")):
         print("Aviso: esta área já tem mosaicos em saidas; a página usa os mosaicos.")
     print("Agora gere a página: inovacar ponte revisar --config ...")
-    return 0 if r["recortes_prontos"] else 1
+    return 0
 
 
 if __name__ == "__main__":

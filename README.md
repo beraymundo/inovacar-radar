@@ -64,6 +64,10 @@ Primeira parte, até a página de revisão:
 python scripts/preparar_ponte.py --config config/lagoa_do_mato.yaml
 
 inovacar ponte propor  --config config/lagoa_do_mato.yaml
+
+# imagens de antes e depois das 100 maiores manchas (cerca de 3 minutos)
+python scripts/imagens_ponte.py --config config/lagoa_do_mato.yaml
+
 inovacar ponte revisar --config config/lagoa_do_mato.yaml     # abra saidas/lagoa_do_mato/ponte/revisao.html
 ```
 
@@ -86,7 +90,7 @@ No PowerShell, sem ativar o ambiente, use `.venv\Scripts\python.exe` no lugar de
 
 O `propor` mostra o total das manchas (PRODES inclusive o preliminar, DETER e radar) e, numa linha à parte, só o PRODES consolidado. Essa segunda linha é a que corresponde aos 17,4 mil ha e 16,6% do exemplo acima; o total é maior. Para outro município, parta de `config/modelo_ponte.yaml`.
 
-O radar (seção seguinte) é opcional: sem ele, a ponte roda só com as fontes oficiais. Para ter imagens na página sem rodá-lo, use `python scripts/imagens_ponte.py --config config/<area>.yaml` depois de `propor` e antes de `revisar`: baixa só os recortes das 100 maiores manchas, em poucos minutos. Guia completo, com o formato de saída e todos os limites: [docs/ponte.md](docs/ponte.md).
+O radar (seção seguinte) é opcional: sem ele, a ponte roda só com as fontes oficiais. O `scripts/imagens_ponte.py` baixa só os recortes das maiores manchas; sem ele, os cartões ficam sem imagem. Guia completo, com o formato de saída e todos os limites: [docs/ponte.md](docs/ponte.md).
 
 ## O radar: indícios próprios por satélite (complemento)
 
@@ -208,13 +212,13 @@ Ver `docs/metodologia.md` para o metodo, `docs/decisoes.md` para as decisoes e `
 
 ## Rodar com Docker
 
-A imagem (`ghcr.io/beraymundo/inovacar-radar`, publicada a cada tag `v*`) dispensa instalar Python. O comando `ponte` está na imagem a partir da versão 1.1.0 (a 1.0.0 traz só o radar); o `scripts/preparar_ponte.py`, que baixa os dados, roda fora dela. A raiz do projeto dentro do contêiner é `/trabalho`: o código deduz a raiz como a pasta-mãe da pasta do YAML, então `config/`, `dados/` e `saidas/` precisam ser irmãs. Os caminhos do YAML são relativos a essa raiz.
+A imagem (`ghcr.io/beraymundo/inovacar-radar`, publicada a cada tag `v*`) dispensa instalar Python. O comando `ponte` está na imagem a partir da versão 1.1.0 (a 1.0.0 traz só o radar); os scripts que baixam dados e imagens (`scripts/preparar_ponte.py` e `scripts/imagens_ponte.py`) rodam fora dela. A raiz do projeto dentro do contêiner é `/trabalho`: o código deduz a raiz como a pasta-mãe da pasta do YAML, então `config/`, `dados/` e `saidas/` precisam ser irmãs. Os caminhos do YAML são relativos a essa raiz.
 
 ```bash
 docker pull ghcr.io/beraymundo/inovacar-radar:latest
 docker run --rm ghcr.io/beraymundo/inovacar-radar:latest --version
 
-# Em uma pasta com config/, dados/ e saidas/ (Linux/macOS; no PowerShell use ${PWD}):
+# Em uma pasta com config/, dados/ e saidas/ (Linux/macOS; no PowerShell, use ${PWD} e escreva tudo numa linha, sem as barras):
 docker run --rm \
   -v "$PWD/config:/trabalho/config:ro" \
   -v "$PWD/dados:/trabalho/dados" \

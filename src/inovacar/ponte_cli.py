@@ -48,6 +48,8 @@ def _parser() -> argparse.ArgumentParser:
 
     s = novo("revisar", "gera a página de revisão ou importa as decisões (CSV)")
     s.add_argument("--decisoes", type=Path, help="CSV com as decisões a importar")
+    s.add_argument("--reabrir", action="store_true",
+                   help="com --decisoes: aceita devolver manchas decididas a pendente")
     s.add_argument("--limite", type=int, help="manchas por página, da maior para a menor")
     s.add_argument("--fonte", type=str.upper, choices=list(pe.FONTES))
     s.add_argument("--situacao", type=str.lower, choices=list(pe.SITUACOES))
@@ -95,10 +97,12 @@ def _revisar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
     from inovacar import ponte_revisao
 
     if args.decisoes:
-        r = ponte_revisao.importar_decisoes(pasta, args.decisoes)
+        r = ponte_revisao.importar_decisoes(pasta, args.decisoes, args.reabrir)
         print(f"Importadas {r['linhas']} linhas; {r['alteradas']} decisões mudaram.")
         print(f"Aceitas: {r['aceitas']}  Recusadas: {r['recusadas']}  "
               f"Pendentes: {r['pendentes']}")  # fmt: skip
+        if r["reabertas"]:
+            print(f"Voltaram a pendente: {r['reabertas']}")
         return "revisar_importar" if r["alteradas"] else None
     nomes = ("limite", "fonte", "situacao", "ids", "titulo")
     opcoes = {n: getattr(args, n) for n in nomes if getattr(args, n) is not None}

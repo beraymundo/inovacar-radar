@@ -71,7 +71,7 @@ O `epsg` precisa ser uma projeção em metros. Ao terminar, o `propor` mostra o 
 
 ## O que a analista decide
 
-Para cada mancha: **aceitar**, **recusar** (com motivo: sem mudança visível, a vegetação voltou, fogo sem corte, limite errado, outro) ou deixar pendente. Nada é aplicado sem decisão. Não há "aceitar tudo" na linha de comando.
+Para cada mancha: **aceitar**, **recusar** (com motivo: sem mudança visível, a vegetação voltou, fogo sem corte, limite errado, outro) ou deixar pendente. Nada é aplicado sem decisão. Importar um CSV que devolveria manchas já decididas a pendente é recusado, a não ser com `--reabrir`. Não há "aceitar tudo" na linha de comando.
 
 Avisos que acompanham as manchas:
 

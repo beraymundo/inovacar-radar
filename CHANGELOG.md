@@ -6,6 +6,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.2.1] - 2026-12-24
+
+### Corrigido
+
+- **Uma planilha de decisões antiga devolvia a pendente, sem aviso, manchas já decididas.** A importação agora para e diz quais; `--reabrir` confirma.
+- Os CSVs de decisões usam ponto e vírgula, separador das planilhas em português. Os antigos, com vírgula, continuam aceitos.
+- Importação recusa coluna repetida e linha com campos a mais, que antes perdiam texto sem aviso.
+- `scripts/imagens_ponte.py` sem internet para logo na primeira busca e diz o motivo.
+
 ## [1.2.0] - 2026-12-24
 
 Um teste em clone limpo, seguindo só o README, achou os defeitos corrigidos aqui. Os números publicados não mudaram.

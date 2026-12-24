@@ -84,7 +84,7 @@ def conferir_responsavel(csv: Path, pasta: Path) -> int:
     from inovacar import ponte_esquema as pe
 
     with open(csv, encoding="utf-8-sig", newline="") as f:
-        linhas = list(modulo_csv.DictReader(f))
+        linhas = list(modulo_csv.DictReader(f, delimiter=";"))
     proposta = pe.ler_proposta(pasta).set_index("id_mancha")
     for ln in linhas:
         gravado = proposta.loc[ln["id_mancha"], "responsavel"]
