@@ -12,7 +12,7 @@ from shapely.geometry import GeometryCollection, LineString, Polygon
 
 from inovacar import configuracao
 from inovacar import ponte_esquema as pe
-from inovacar.ponte_proposta import Ladrilhos, propor
+from inovacar.ponte_proposta import Ladrilhos, _abrir, propor
 from tests import ponte_dados as pdd
 from tests.ponte_dados import CRS, EPSG, caixa
 
@@ -262,3 +262,17 @@ def test_radar_sem_epocas_explica(proj):
     cfg.epocas.clear()
     with pytest.raises(ValueError, match="épocas no YAML"):
         propor(cfg, pe.ler_config_ponte(proj["config"]), proj["pasta"], hoje=HOJE)
+
+
+def test_abrir_aguenta_contorno_que_cruza_a_si_mesmo():
+    # polígono inventado: válido, mas a abertura com quinas vivas sai inválida e o GEOS para
+    xy = [(139, 135), (78, 147), (55, 137), (55, 103), (54, 99), (73, 79), (78, 82), (84, 78),
+          (70, 52), (105, 83), (156, 30), (119, 81), (143, 74), (163, 72), (133, 96)]  # fmt: skip
+    geom = Polygon(xy)
+    m = pe.FRANJA_M
+    aberta = geom.buffer(-m, join_style="mitre").buffer(m, join_style="mitre")
+    assert geom.is_valid and not aberta.is_valid
+    saida = _abrir(geom)
+    miolo = geom.buffer(-m, join_style="mitre")
+    assert saida.is_valid and 0 < saida.area < geom.area
+    assert saida.difference(geom).area < 1e-6 and miolo.difference(saida).area < 1e-6

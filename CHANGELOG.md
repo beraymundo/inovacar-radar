@@ -12,6 +12,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Corrigido
 
+- **`propor` parava com erro interno (`TopologyException`) em algumas áreas**, quando a limpeza de franjas gerava um contorno que cruza a si mesmo. Achado num teste com municípios vizinhos; onde já funcionava, o resultado é o mesmo.
 - O solo exposto não aparece mais estourado em branco nos recortes de `scripts/imagens_ponte.py`. "Antes" e "depois" continuam com a mesma curva de cor; os recortes antigos são baixados de novo.
 - Ctrl+C em `scripts/imagens_ponte.py` para em poucos segundos, sem recorte pela metade.
 - `docs/custo.md`: o resumo traz os valores da medição mais nova, os mesmos do fim da seção 4.1.

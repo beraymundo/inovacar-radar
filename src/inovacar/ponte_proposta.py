@@ -174,7 +174,13 @@ def _abrir(geom):
     """Abertura de FRANJA_M: tira franjas e pontas mais estreitas que o dobro da margem."""
     m = pe.FRANJA_M
     aberta = geom.buffer(-m, join_style="mitre").buffer(m, join_style="mitre")
-    return pe.so_poligonos(pe.reparar(aberta.intersection(geom)))
+    try:
+        dentro = aberta.intersection(geom)
+    except shapely.errors.GEOSException:
+        # o buffer com quinas vivas pode devolver um contorno que cruza a si mesmo
+        aberta = shapely.make_valid(aberta, method="structure", keep_collapsed=False)
+        dentro = aberta.intersection(geom)
+    return pe.so_poligonos(pe.reparar(dentro))
 
 
 def _sustentacao(geom, alertas: list, arvore) -> tuple[float, list]:
