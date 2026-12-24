@@ -1,0 +1,32 @@
+# Pitch com a ponte (revisao_R3, seção 5). Antes: python video/gravar_pitch_ponte.py
+titulo: Pitch InovaCAR, com a ponte
+cenas:
+- html: ../slides/pitch_ponte/s1.html
+  texto: No mapa, esta área é vegetação. Na imagem de 2026, já não parece ser. O INPE registrou a mudança. Falta levar essa informação aos mapas de referência do Cadastro Ambiental Rural.
+  pausa: 0.4
+- html: ../slides/pitch_ponte/s2.html
+  texto: 'Quando o mapa de referência envelhece, a checagem automática pode falhar e a analista do estado repete o trabalho à mão. Refazer tudo pode levar anos. O desafio pede outro caminho: incorporar, de forma contínua, os dados de desmatamento.'
+  pausa: 0.4
+- html: ../slides/pitch_ponte/s3.html
+  js_passos:
+  - document.getElementById('p2').classList.add('on')
+  - document.getElementById('p3').classList.add('on')
+  espera_ms: 400
+  texto: 'O Radar de Mapa Desatualizado faz essa ponte. Primeiro, junta os dados do INPE, PRODES e DETER, sem contar a mesma área duas vezes. Depois, mostra cada mudança proposta a uma pessoa, com fonte, data e imagens. Ela aceita ou recusa. No fim, sai uma nova versão do mapa: a área aceita deixa a vegetação e passa a área antropizada.'
+  pausa: 0.4
+- html: ../slides/pitch_ponte/s4.html
+  texto: Um exemplo real. Em Lagoa do Mato, no Maranhão, usamos o mapa público da FBDS, feito com imagens de 2013. Cerca de dezessete mil hectares da vegetação desse mapa, ou 16,6 por cento, têm perda registrada pelo INPE até 2025. Não sabemos se o Sicar usa esse mapa. Ele mostra o caminho com dados reais, e o estado pode usar o seu.
+  pausa: 0.4
+- clipe: ../saida/quadros_ponte/pitch_centro.mp4
+- html: ../saida/quadros_ponte/pitch_validador.html
+  texto: Já funciona, de ponta a ponta, em computador comum. Montar a proposta de um município levou menos de um minuto, e gerar a nova versão, menos de dois, sem contar a revisão humana. As duas camadas geradas passam no validador publicado pela Dataprev. O código é público, com testes automáticos.
+  pausa: 0.4
+- html: ../slides/pitch_ponte/s7.html
+  texto: Eu sou o Bernardo, técnico em informática pelo Ifes e ex-bolsista do IntegraCAR, projeto sobre o Cadastro no Espírito Santo.
+  pausa: 0.4
+- html: ../slides/pitch_ponte/s8.html
+  texto: Os dados do PRODES cobrem o país, e trocar de município é trocar um arquivo. Não há licença paga nem fornecedor exclusivo. O próximo passo, na Fase 2, é processar um estado inteiro e testar com quem analisa o Cadastro, medindo o tempo que a revisão leva e a qualidade do mapa final.
+  pausa: 0.4
+- html: ../slides/pitch_ponte/s9.html
+  texto: 'Radar de Mapa Desatualizado: o que o satélite já viu, levado ao mapa de referência do Cadastro, com uma pessoa decidindo.'
+  pausa: 1.0

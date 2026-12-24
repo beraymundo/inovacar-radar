@@ -1,0 +1,116 @@
+"""Grava o material do pitch com a ponte (revisao_R3, seção 5).
+
+Uso:  python video/gravar_ponte.py preparar|centro|quadros   (antes, para as imagens e a saída real)
+      python video/gravar_pitch_ponte.py
+      python video/gerar_video.py video/roteiros/pitch_ponte.yaml
+              -o video/saida/pitch_ponte.mp4 --legenda
+
+Copia a demo para saidas\\lagoa_do_mato\\ponte_gravacao_pitch (página sem decisões), grava a cena
+da página real (um aceite e uma recusa com motivo) e monta o quadro do validador com a saída
+real do `aplicar` gravada por gravar_ponte.py.
+"""
+
+from __future__ import annotations
+
+import tempfile
+from html import escape
+from pathlib import Path
+
+import gravar_ponte as gp
+
+PASTA = gp.SAIDAS / "ponte_gravacao_pitch"
+FALAS = [
+    "O INPE já mostra onde houve perda, e nós aproveitamos esse trabalho.",
+    "O que acrescentamos é o passo seguinte: tratar o mapa como um documento com versões.",
+    "Cada mudança tem origem, data e decisão, e pode ser desfeita.",
+    "Se a perda é antiga, a tela avisa que a vegetação pode ter voltado.",
+    "Indício de perda não prova irregularidade. Quem decide é o órgão ambiental.",
+]
+
+
+def _cor(linha: str) -> str:
+    return "ok" if linha.startswith(("Versão", "Validador")) else ""
+
+
+def quadro_validador() -> None:
+    """Quadro com as linhas reais do aplicar (comandos.json) e a página de testes do GitHub."""
+    dados = gp._ler("comandos.json")
+    linhas = [ln for ln in dados["aplicar"] if not ln.startswith(("Aviso:", "Base nova:"))]
+    saida = "\n".join(f'<span class="{_cor(ln)}">{escape(ln)}</span>' for ln in linhas)
+    (gp.QUADROS / "pitch_validador.html").write_text(
+        "<!doctype html><meta charset=utf-8>"
+        '<link rel=stylesheet href="../../slides/pitch/pitch.css">'
+        "<style>pre{margin:0;background:#0f0f0f;color:#ddd;border-radius:12px;padding:24px 34px;"
+        "font:30px/1.45 Consolas,monospace;white-space:pre-wrap}.ok{color:#6fe0d2}</style>"
+        "<div class=faixa></div>"
+        '<div style="position:absolute;left:120px;right:120px;top:44px">'
+        '<h2 style="font-size:52px;margin:0 0 14px">Funciona de ponta a ponta</h2>'
+        f"<pre>$ inovacar ponte aplicar ... --validador validator.py\n{saida}</pre>"
+        '<p style="font-size:30px;margin:12px 0 14px;color:#5b4408;font-weight:700">'
+        "2 camadas aprovadas; base parcial. Para o conjunto completo, faltam as outras camadas "
+        "do estado.</p>"
+        '<img src="actions.png" style="display:block;margin:0 auto;height:320px;border-radius:8px;'
+        'box-shadow:0 4px 14px rgba(0,0,0,.3)"></div>',
+        "utf-8",
+    )
+
+
+def centro() -> None:
+    from playwright.sync_api import sync_playwright
+
+    gp.PASTA = PASTA  # preparar() copia a demo para esta pasta, nunca grava na demo
+    gp.preparar()
+    with (
+        tempfile.TemporaryDirectory(dir=gp.QUADROS, ignore_cleanup_errors=True) as tmp,
+        sync_playwright() as p,
+    ):
+        tmp = Path(tmp)
+        ctx = p.chromium.launch_persistent_context(
+            tmp / "perfil", channel="chrome", headless=True,
+            viewport={"width": 1536, "height": 864}, device_scale_factor=1.25,
+        )  # fmt: skip
+        pg = ctx.new_page()
+        pg.goto((PASTA / "revisao.html").as_uri())
+        pg.evaluate(gp.PREPARO, [gp.ESTILO, gp.FAIXA])
+        g = gp.Gravador(pg, tmp)
+        cartao = '[data-id="{}"] '.format
+        novo, antigo = cartao(gp.PRELIMINAR), cartao(gp.ANTIGA)
+        g.sintetizar_antes(FALAS)
+
+        g.ligar()
+        g.fala(FALAS[0], lambda: (g.esperar(1.0), g.rolar(gp.PRELIMINAR)))
+        g.fala(
+            FALAS[1],
+            lambda: (
+                pg.keyboard.press("c"),  # esconde o contorno
+                g.esperar(3.0),
+                pg.keyboard.press("c"),
+            ),
+        )
+        g.fala(
+            FALAS[2],
+            lambda: (g.ir(novo + ".avisos"), g.esperar(1.0), g.clicar(novo + ".aceitar")),
+            folga=1.2,
+        )
+        g.fala(
+            FALAS[3],
+            lambda: (
+                g.rolar(gp.ANTIGA),
+                g.ir(antigo + ".avisos"),
+                g.esperar(1.6),
+                g.clicar(antigo + ".recusar"),
+                g.esperar(0.4),
+                g.clicar(antigo + '[data-motivo="vegetacao_voltou"]'),
+            ),
+            folga=0.8,
+        )
+        g.fala(FALAS[4], folga=0.8)
+        g.desligar()
+        g.montar(gp.QUADROS / "pitch_centro.mp4")
+        print(f"pitch_centro.mp4: {g.tempo:.1f} s")
+        ctx.close()
+
+
+if __name__ == "__main__":
+    quadro_validador()
+    centro()

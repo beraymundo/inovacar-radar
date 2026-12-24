@@ -1,0 +1,29 @@
+# Vídeo do protótipo com a ponte (revisao_R3, seção 5). Gerar antes os quadros e o trecho
+# contínuo: python video/gravar_ponte.py preparar | centro | quadros
+titulo: Protótipo InovaCAR, com a ponte
+cenas:
+- html: ../saida/quadros_ponte/abertura.html
+  texto: Em 2024, aqui havia vegetação. Em 2026, o satélite mostra outra coisa, e o INPE já registrou a mudança. A ferramenta leva essa informação até um mapa de referência, como os usados para conferir o Cadastro Ambiental Rural.
+  pausa: 0.4
+- html: ../saida/quadros_ponte/propor.html
+  texto: Um comando junta os alertas do INPE, PRODES e DETER, e os indícios do nosso radar, sem contar a mesma área duas vezes. Esta é a saída real do programa.
+  pausa: 0.4
+- html: ../slides/prototipo/s03.html
+  texto: Para mostrar antes e depois, a ferramenta combina várias imagens gratuitas do Sentinel-2 e descarta as nuvens.
+  pausa: 0.3
+- html: ../saida/quadros_ponte/mapa.html
+  texto: Aqui está o mapa público da FBDS, feito com imagens de 2013. Cerca de dezessete mil e quatrocentos hectares da vegetação dele, ou 16,6 por cento, têm perda registrada pelo PRODES até 2025. Não sabemos se o Sicar usa esse mapa. E o PRODES não retira áreas onde a vegetação voltou.
+  pausa: 0.4
+- clipe: ../saida/quadros_ponte/centro.mp4
+- html: ../saida/quadros_ponte/vetor.html
+  texto: No arquivo, é assim. Antes e depois, no mesmo recorte. O mapa original nunca é alterado.
+  pausa: 0.6
+- html: ../saida/quadros_ponte/radar.html
+  texto: 'O radar tem uma medida própria, separada desta ponte: contra o INPE, precisão de 75 por cento e revocação de 74, e bem menos nas manchas pequenas.'
+  pausa: 0.4
+- html: ../saida/quadros_ponte/testes.html
+  texto: O código é público, com testes automáticos. A ponte também rodou num município do Espírito Santo, com outro mapa de referência.
+  pausa: 0.4
+- html: ../saida/quadros_ponte/fecho.html
+  texto: 'Radar de Mapa Desatualizado. Indício de perda não prova irregularidade: quem decide é o órgão ambiental.'
+  pausa: 1.0

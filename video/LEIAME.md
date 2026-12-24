@@ -10,6 +10,23 @@ Teste de vozes: `.venv\Scripts\python.exe video\narrar.py` (grava em `video\said
 
 Cena do roteiro: `html` (arquivo relativo ao roteiro ou URL), `texto` (narração), `js_passos` (JS executado entre capturas, p.ex. navegar num mapa folium/Leaflet; a cena divide o tempo entre as capturas), `espera_ms`, `pausa`. A duração da cena é a da narração mais `pausa` (0,6 s). `--legenda` queima o texto narrado na imagem.
 
+## Vídeos com a ponte
+Precisam de `saidas\lagoa_do_mato\ponte_demo` (proposta da ponte) e da variável `INOVACAR_VALIDADOR` com o caminho do `validator.py` publicado pela Dataprev (programa à parte, GPL-3.0, não versionado). As manchas mostradas vêm de `INOVACAR_MANCHA_PRELIMINAR`, `INOVACAR_MANCHA_ANTIGA` e `INOVACAR_MANCHA_RECENTE` (ids da sua proposta; não são versionados). Só uma tarefa pesada por vez.
+
+Protótipo (`video\saida\prototipo_ponte.mp4`):
+
+1. `python video\gravar_ponte.py preparar`: copia a demo para `saidas\lagoa_do_mato\ponte_gravacao` e gera a página. Se a pasta já existir, renomeie a antiga antes.
+2. `python video\gravar_ponte.py centro`: grava a página real e roda importar, aplicar e desfazer.
+3. `python video\gravar_ponte.py quadros`: gera as telas paradas em `video\saida\quadros_ponte\`.
+4. `python video\gerar_video.py video\roteiros\prototipo_ponte.yaml -o video\saida\prototipo_ponte.mp4 --legenda`
+
+Pitch (`video\saida\pitch_ponte.mp4`), depois dos passos 1 a 3 (usa as imagens, `actions.png` e a saída do aplicar):
+
+1. `python video\gravar_pitch_ponte.py`: grava o trecho da página real em `ponte_gravacao_pitch` (renomeie a pasta antiga antes) e monta o quadro do validador.
+2. `python video\gerar_video.py video\roteiros\pitch_ponte.yaml -o video\saida\pitch_ponte.mp4 --legenda`
+
+Conferir: `python video\transcrever.py <mp4>` e olhar quadros extraídos com o ffmpeg (`-ss`). Cena com `clipe:` usa um mp4 pronto (1080p, com áudio), sem `texto` nem legenda própria do gerador.
+
 ## Voz e licenças
 - Motor: Piper (`piper-tts` 1.9.2, repositório oficial OHF-voice/piper1-gpl), licença **GPL-3.0-or-later** (conferida nos metadados do pacote e no arquivo COPYING instalado). As versões antigas (rhasspy/piper) eram MIT, mas a versão atual é GPL.
 - Para o código do repositório (Apache 2.0) não importar a biblioteca, `narrar.py` chama o Piper só como programa separado (`python -m piper -m modelo -f saida.wav`, texto pela entrada padrão). Nada de `import piper`. Não incluir o `piper-tts` no pacote/distribuição do repositório; é ferramenta opcional do gerador de vídeo (`video\requirements.txt`). Observação: a conclusão jurídica de que chamar como processo separado evita a obrigação da GPL é a interpretação usual (agregação), não é parecer jurídico.

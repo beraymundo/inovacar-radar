@@ -174,5 +174,5 @@ def test_terminal_omite_comandos_em_desenvolvimento():
 
 def test_pronuncia_inpe_e_notebook():
     d = narrar.carregar_pronuncia()
-    assert narrar.aplicar_pronuncia("O INPE", d) == "O ínpê"
+    assert narrar.aplicar_pronuncia("O INPE", d) == "O ímpi"
     assert narrar.aplicar_pronuncia("um notebook", d) == "um nôutibuk"

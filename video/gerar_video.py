@@ -10,6 +10,7 @@ Roteiro:
       texto: "Texto narrado."
       js_passos: ["map.setZoom(10)"]   # opcional: JS entre capturas (ex.: navegar no mapa)
       pausa: 0.6                       # opcional: silêncio ao fim da cena (s)
+    - clipe: ../saida/centro.mp4       # ou um trecho já pronto (1080p, com o próprio áudio)
 """
 import argparse
 import re
@@ -77,7 +78,7 @@ def ler_roteiro(roteiro: Path) -> dict:
     if not cfg or not cfg.get("cenas"):
         raise ValueError("roteiro sem cenas")
     for n, cena in enumerate(cfg["cenas"], 1):
-        for campo in ("html", "texto"):
+        for campo in () if cena.get("clipe") else ("html", "texto"):
             if not cena.get(campo):
                 raise ValueError(f"cena {n} sem o campo '{campo}'")
     return cfg
@@ -115,10 +116,19 @@ def gerar(roteiro: Path, saida: Path, legenda=False, motor="piper"):
         for n, cena in enumerate(cfg["cenas"], 1):
             d = tmp / f"c{n}"
             d.mkdir()
+            clipe = tmp / f"cena{n}.mp4"
+            if cena.get("clipe"):
+                # mesmos parâmetros das outras cenas, para juntar sem recodificar
+                ffmpeg("-i", base / cena["clipe"], "-af", "aresample=44100",
+                       "-vf", f"scale={L}:{A},format=yuv420p,fps=25", "-c:v", "libx264",
+                       "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
+                       "-ar", "44100", "-ac", "2", clipe)
+                clipes.append(clipe)
+                print(f"cena {n}: {cena['clipe']}")
+                continue
             wav = sintetizar(cena["texto"], d / "voz.wav", motor)
             dur = duracao_cena(duracao_wav(wav), cena)
             imgs = capturar(cena, base, d, legenda)
-            clipe = tmp / f"cena{n}.mp4"
             montar_cena(imgs, wav, dur, clipe)
             clipes.append(clipe)
             print(f"cena {n}: {dur:.1f}s")
