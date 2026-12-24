@@ -29,3 +29,15 @@ epocas:
 
 prodes:
   ano_referencia: 2025  # PRODES 2025 (ago/2024 a jul/2025), referência da validação
+
+# Mapa de referência usado pela ponte ("inovacar ponte"). Os arquivos ficam em dados\ (não
+# versionados). Nada aqui afirma que o Sicar usa este mapa.
+base_referencia:
+  origem: fbds
+  deter_desde: 2024-08-01  # alertas DETER Cerrado usados a partir daqui
+  arquivo: dados/base_referencia/lagoa_do_mato.gpkg
+  ano_imagem: 2013
+  fonte: "FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros (imagens RapidEye de 2013), https://geo.fbds.org.br/"
+  licenca: "sem licença nomeada; o PDF de metadados diz: Restrições Legais: Irrestrito"
+  prodes: dados/lagoa_do_mato/prodes_ponte.gpkg  # PRODES desde o ano seguinte ao do mapa
+  prodes_preliminar_desde: 2026

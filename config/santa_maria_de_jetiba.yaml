@@ -29,3 +29,14 @@ epocas:
 
 prodes:
   ano_referencia: 2025  # PRODES 2025 (ago/2024 a jul/2025), referência da validação
+
+# Mapa de referência usado pela ponte ("inovacar ponte"). Os arquivos ficam em dados\ (não
+# versionados). Nada aqui afirma que o Sicar usa este mapa.
+base_referencia:
+  origem: ijsn
+  arquivo: dados/base_referencia/santa_maria_de_jetiba.gpkg
+  ano_imagem: 2020
+  fonte: "IJSN, uso e cobertura do solo do ES 2019-2020 (imagens Kompsat-3/3A), via Geobases, https://ide.geobases.es.gov.br/"
+  licenca: "Public Domain (PD), conforme o metadado; citar IJSN e Geobases"
+  prodes: dados/santa_maria_de_jetiba/prodes_ponte.gpkg  # PRODES desde o ano do mapa
+  prodes_preliminar_desde: 2026

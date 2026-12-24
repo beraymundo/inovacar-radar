@@ -466,7 +466,9 @@ def cmd_executar(cfg: Configuracao, epoca: str, args) -> None:
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="inovacar", description="Radar de mapa desatualizado para o CAR."
+        prog="inovacar",
+        description="Radar de mapa desatualizado para o CAR.",
+        epilog="ponte: leva os alertas ao mapa de referência (ver 'inovacar ponte --help').",
     )
     p.add_argument("--version", action="version", version=f"inovacar {__version__}")
     sub = p.add_subparsers(dest="comando")
@@ -552,6 +554,11 @@ def main(argv: list[str] | None = None) -> int:
             fluxo.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError, OSError):
             pass  # fluxo trocado (ex.: captura do pytest) sem reconfigure
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["ponte"]:  # subcomandos proprios, em ponte_cli
+        from inovacar import ponte_cli
+
+        return ponte_cli.main(argv[1:])
     parser = _parser()
     args = parser.parse_args(argv)
     if not args.comando:
