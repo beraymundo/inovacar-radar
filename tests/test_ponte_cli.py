@@ -2,8 +2,10 @@
 
 import json
 import sqlite3
+import sys
 from pathlib import Path
 
+import pyogrio
 import pytest
 
 from inovacar import configuracao
@@ -134,7 +136,21 @@ def test_nada_a_aplicar_nao_sobrescreve_desempenho(proj, capsys, monkeypatch):
     assert "Validador oficial: nao executado (teste)" in capsys.readouterr().out
 
 
-def test_proposta_travada_da_mensagem_clara(proj, capsys):
+def test_proposta_travada_da_mensagem_clara(proj, capsys, monkeypatch):
+    # o erro do driver e simulado em todo sistema: a trava real so barra a leitura no Windows
+    def travada(*a, **k):
+        raise pyogrio.errors.DataSourceError("sqlite3_exec failed: database is locked")
+
+    assert ponte(proj, "propor") == 0
+    monkeypatch.setattr("inovacar.ponte_revisao.gerar_pagina", travada)
+    capsys.readouterr()
+    assert ponte(proj, "revisar") == 1
+    erro = capsys.readouterr().err
+    assert "feche o arquivo" in erro and "locked" not in erro
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="no Linux a leitura nao e barrada")
+def test_proposta_travada_de_verdade_no_windows(proj, capsys):
     assert ponte(proj, "propor") == 0
     trava = sqlite3.connect(proj["pasta"] / pe.ARQ_PROPOSTA)
     try:
