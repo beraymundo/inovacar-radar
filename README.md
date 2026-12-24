@@ -35,7 +35,13 @@ Município escolhido por ter muita mudança, portanto não é uma amostra típic
 
 As imagens da página cobrem só as épocas baixadas (aqui, 2024 e 2026): nas perdas mais antigas, as duas mostram apenas o estado recente.
 
-As duas camadas geradas passam no validador de bases publicado pela Dataprev. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração. A ponte foi executada com dados reais de dois municípios, no MA e no ES; numa máquina comum, `propor` e `aplicar` levam de segundos a menos de 2 minutos por município, sem contar a revisão humana. Um estado inteiro não foi testado.
+As duas camadas geradas passam no validador de bases publicado pela Dataprev. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração. Um estado inteiro não foi testado.
+
+## Fora do exemplo: 12 municípios sorteados
+
+Em 24/12/2026, a ponte rodou também em **12 municípios do Maranhão escolhidos por sorteio**, com o método fixado antes. O teste achou defeitos da versão 1.1.0, corrigidos na 1.1.1, e hoje os 12 rodam. A perda registrada no PRODES de 2014 a 2025 foi de 0% a 25,8% da vegetação do mapa, com mediana de 9,6%: Lagoa do Mato fica acima da maioria. Detalhes em [docs/amostra_municipios.md](docs/amostra_municipios.md).
+
+Num notebook, `propor` e `aplicar` somados levaram de segundos a menos de 5 minutos por município, sem contar os downloads e a revisão humana. Na Amazônia, o PRODES só registra o primeiro corte: zero ali não quer dizer que não houve perda.
 
 ## Instalação
 
@@ -78,7 +84,7 @@ O radar compara imagens Sentinel-2 recentes com uma base de vegetação nativa (
    Cada etapa da CLI também acrescenta (tempo, pico de memória, km², cenas, versão, argumentos) a `execucao.json` na pasta da época.
 6. **Concordância com o PRODES/INPE**: limiares ajustados numa metade da área (xadrez de blocos de 5 km) e concordância medida na outra.
 
-Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, basta trocar o arquivo em `config/`. Método completo em `docs/metodologia.md`.
+Tudo com dados abertos e bibliotecas de código aberto, sem serviço pago. Para usar em outro município, crie um arquivo em `config/`; na ponte, o ano das imagens do mapa precisa ser informado e o programa não o confere. Método completo em `docs/metodologia.md`.
 
 ### Resultados do radar (rodadas de 20/12/2026)
 

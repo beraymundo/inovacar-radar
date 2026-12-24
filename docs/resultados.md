@@ -230,6 +230,10 @@ Omissão: vegetação do MapBiomas que o mapa não tem. Comissão: vegetação d
 
 **Limites.** O MapBiomas é outro mapa, não verdade de campo, e não é independente: usa o PRODES no treinamento. Perdas de 2025 em diante não podem aparecer num mapa de 2024 e ficaram fora desta tabela. O MapBiomas de 10 m não foi testado, porque o arquivo não abre sem login.
 
+## Ponte: 12 municípios sorteados do Maranhão (24/12/2026)
+
+Método, tabela e limites em `docs/amostra_municipios.md`; script em `scripts/lote_ponte.py`. A perda registrada no PRODES de 2014 a 2025, em manchas de 1 ha ou mais, foi de 0% a 25,8% da vegetação do mapa da FBDS, com mediana de 9,6%. Lagoa do Mato (16,6%) fica acima de 10 dos 12. Na versão 1.1.0, 10 rodaram sem falha; na 1.1.1, os 12. Nada foi conferido em imagem, e a amostra não vale como medida do estado.
+
 ## Pendências e observações
 
 - Rodada atual com 41% menos hectares que a validação: investigado, ver parágrafo "Por que a atual detecta menos". Falta só decidir se entra a época intermediária 2025.

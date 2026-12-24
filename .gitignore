@@ -22,6 +22,7 @@ docs/*
 !docs/arquitetura.md
 !docs/metodologia.md
 !docs/acuracia.md
+!docs/amostra_municipios.md
 
 # Video: saidas geradas e ferramentas baixadas
 video/saida/

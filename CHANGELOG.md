@@ -6,6 +6,22 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.1.1] - 2026-12-24
+
+A ponte rodou em 12 municípios sorteados do Maranhão (`docs/amostra_municipios.md`), e o teste achou estes defeitos.
+
+### Corrigido
+
+- **`aplicar` recusava um mapa correto** com "hectares não conservados": a medida perdia área quando as partes de uma feição se encostam. Agora é feita anel por anel; a tolerância não mudou.
+- **`aplicar` lento em mapas com um polígono gigante:** de 52 minutos para cerca de 2 no pior caso comparável, com o mesmo mapa.
+- **`preparar_ponte.py` parava** com um alerta do DETER que tem parte degenerada, ou sem nenhum alerta na área.
+- Nome da pasta da FBDS em municípios com hífen ou apóstrofo.
+- Aviso de anos sem PRODES: não afirma mais que faltam dados.
+
+### Adicionado
+
+- `scripts/lote_ponte.py`: sorteia os municípios e roda a ponte em lote, com retomada.
+
 ## [1.1.0] - 2026-12-24
 
 A ferramenta passa a levar os alertas oficiais ao mapa de referência, com revisão humana e versões. O radar da 1.0.0 continua, como complemento. O ganho de exatidão do mapa não está provado (`docs/resultados.md`).
