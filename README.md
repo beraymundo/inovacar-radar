@@ -41,11 +41,13 @@ As duas camadas geradas passam no validador de bases publicado pela Dataprev. A 
 
 Em 24/12/2026, a ponte rodou também em **12 municípios do Maranhão escolhidos por sorteio**, com o método fixado antes. O teste achou defeitos da versão 1.1.0, corrigidos na 1.1.1, e hoje os 12 rodam. A perda registrada no PRODES de 2014 a 2025 foi de 0% a 25,8% da vegetação do mapa, com mediana de 9,6%: Lagoa do Mato fica acima da maioria. Detalhes em [docs/amostra_municipios.md](docs/amostra_municipios.md).
 
-Num notebook, `propor` e `aplicar` somados levaram de segundos a menos de 5 minutos por município, sem contar os downloads e a revisão humana. Na Amazônia, o PRODES só registra o primeiro corte: zero ali não quer dizer que não houve perda.
+Depois, a ponte rodou em **seis municípios vizinhos**: Lagoa do Mato e os cinco que fazem divisa com ela, um a um e como uma área só, de 1,08 milhão de hectares. A versão 1.2.1 falhou em um deles e na área unida; a 1.2.2 corrige o defeito, e todos rodam. A soma dos municípios fica 21,6 ha (0,02%) abaixo da área unida, porque o pedaço de um alerta cortado pela divisa é descartado quando tem menos de 1 ha. Detalhes em [docs/regiao_contigua.md](docs/regiao_contigua.md).
+
+Num notebook, `propor` e `aplicar` somados levaram de segundos a 7 minutos por município, e cerca de 18 minutos na área unida, sem contar os downloads e a revisão humana. Na Amazônia, o PRODES só registra o primeiro corte: zero ali não quer dizer que não houve perda.
 
 ## Instalação
 
-Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar o radar numa janela de 5 km, cerca de 3 minutos. A ponte processa um município em menos de 5 minutos; o radar, opcional, leva algumas horas no município inteiro.
+Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar o radar numa janela de 5 km, cerca de 3 minutos. A ponte levou de segundos a 7 minutos por município; o radar, opcional, leva algumas horas no município inteiro.
 
 ```bash
 python -m venv .venv

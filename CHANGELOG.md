@@ -4,9 +4,11 @@ Todas as mudanças relevantes deste projeto ficam registradas aqui.
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números das versões 1.0.0 e 1.1.0 vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
 
-## [Não lançado]
+## [1.2.2] - 2026-12-24
 
 ### Adicionado
+
+- `docs/regiao_contigua.md`, com `scripts/regiao_contigua.py` e `scripts/vizinhos_ibge.py`: a ponte em seis municípios vizinhos, um a um e como uma área só. A 1.2.1 rodou em cinco dos seis e falhou na área unida; com a correção abaixo, todos rodam.
 
 - `scripts/amostra_revisao.py`: sorteia manchas, monta a página só com elas e, a partir das decisões, mede o tempo por mancha e as recusas. Nenhuma medida foi publicada ainda.
 
@@ -14,6 +16,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - **`propor` parava com erro interno (`TopologyException`) em algumas áreas**, quando a limpeza de franjas gerava um contorno que cruza a si mesmo. Achado num teste com municípios vizinhos; onde já funcionava, o resultado é o mesmo.
 - O solo exposto não aparece mais estourado em branco nos recortes de `scripts/imagens_ponte.py`. "Antes" e "depois" continuam com a mesma curva de cor; os recortes antigos são baixados de novo.
+- O README dizia que a ponte processa um município em menos de 5 minutos; dois dos seis vizinhos passaram disso, com até 7 minutos.
 - Ctrl+C em `scripts/imagens_ponte.py` para em poucos segundos, sem recorte pela metade.
 - `docs/custo.md`: o resumo traz os valores da medição mais nova, os mesmos do fim da seção 4.1.
 - `docs/ponte.md`: diz quantas manchas antigas ficam sem imagem por padrão.
