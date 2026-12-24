@@ -162,3 +162,7 @@ Pergunta: o pico de 6.047 ha (contra 2.631 ha em 2024) é real ou artefato? Núm
 | FBDS, documentação | `https://geo.fbds.org.br/` | `dados\fbds\doc\` (PDF, mapas JPG, tabela) | idem | 23 MB | RapidEye 2013 nos mapas JPG; a tabela XLS não foi lida |
 | IJSN, uso do solo ES 2019-2020 (Geobases) | `https://ide.geobases.es.gov.br/geoserver/ows` | `geonode:ijsn_map_uso_solo_es_2019_20200`, `cod_ibge=3204559`, `dados\ijsn\` | "Public Domain (PD)" no metadado | 25 MB | 21.716 polígonos, 73.524 ha, válidos |
 | PRODES, série completa | WFS do TerraBrasilis (seção 3) | `dados\prodes_historico\` e `dados\<area>\prodes_ponte.gpkg` | CC BY-SA 4.0 | 12 MB | anos presentes; 2026 preliminar |
+
+### MapBiomas 10 m, Coleção 4 (tentativa em 2026-12-24)
+
+- URL: `https://storage.googleapis.com/mapbiomas-public/initiatives/brasil/lulc_10m/collection4/coverage/brazil_coverage/brazil_coverage-col4_10m_{2024,2025}.tif`: HTTP 403 sem login. Nada baixado. Termos na página do produto: uso público mediante referência (CC BY 4.0).

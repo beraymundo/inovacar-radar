@@ -209,6 +209,27 @@ Concordância 83 de 89 (93%). Os 6 pontos que rotulei como perda e o PRODES 2025
 
 **Ressalva obrigatória.** Rotulador único: um agente de IA (modelo de linguagem) olhando imagens Sentinel-2 de 10 m, falsa-cor, uma data por época. Não é verdade de campo, nem imagem de alta resolução, nem fotointérprete humano; o rótulo pode errar em borda de talhão, em pasto que já estava aberto e em mudança sazonal. Não houve segundo rotulador nem medida de concordância entre rotuladores. O mapa de perda e o PRODES não foram usados na rotulagem, mas o agente sabia que o objetivo era perda de vegetação entre 2024 e 2025. Dizer "conferência por amostra de pontos por um rotulador único", nunca "verificação de campo".
 
+## Ponte: mapa de referência antes e depois, contra o MapBiomas (24/12/2026)
+
+Lagoa do Mato, mapa da FBDS com imagens de 2013. As manchas propostas foram aplicadas em memória como se todas tivessem sido aceitas, sem revisão humana. Comparação com o MapBiomas 2024 (Coleção 10, 30 m, 122.129 ha de vegetação nativa), em grade de 10 m, por `scripts/comparar_mapbiomas.py`.
+
+| Versão do mapa | Vegetação (ha) | Concordância | Omissão | Comissão | F1 |
+|---|---|---|---|---|---|
+| Original (2013) | 104.968 | 76,4% | 21,6% | 8,8% | 0,843 |
+| Com PRODES até 2024 | 93.308 | 77,4% | 25,8% | 2,9% | 0,841 |
+
+Omissão: vegetação do MapBiomas que o mapa não tem. Comissão: vegetação do mapa que o MapBiomas não vê.
+
+| Dentro das manchas | ha | O MapBiomas 2024 também não vê vegetação |
+|---|---|---|
+| PRODES 2023 e 2024 | 4.190 | 81% |
+| Até 2022 | 7.470 | 42,5% |
+| Fora das manchas (controle) | 84.100 | 3% |
+
+**Leitura.** Nas perdas recentes, os dois mapas concordam em 81%. No mapa inteiro, a concordância quase não muda: a comissão cai, e a omissão sobe. Nas perdas antigas, o MapBiomas vê vegetação de novo em mais da metade da área; por isso elas recebem aviso e ficam fora do aceite em lote. Aplicar tudo sem revisão seria errado.
+
+**Limites.** O MapBiomas é outro mapa, não verdade de campo, e não é independente: usa o PRODES no treinamento. Perdas de 2025 em diante não podem aparecer num mapa de 2024 e ficaram fora desta tabela. O MapBiomas de 10 m não foi testado, porque o arquivo não abre sem login.
+
 ## Pendências e observações
 
 - Rodada atual com 41% menos hectares que a validação: investigado, ver parágrafo "Por que a atual detecta menos". Falta só decidir se entra a época intermediária 2025.
