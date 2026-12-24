@@ -6,6 +6,17 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- `scripts/amostra_revisao.py`: sorteia manchas, monta a página só com elas e, a partir das decisões, mede o tempo por mancha e as recusas. Nenhuma medida foi publicada ainda.
+
+### Corrigido
+
+- O solo exposto não aparece mais estourado em branco nos recortes de `scripts/imagens_ponte.py`. "Antes" e "depois" continuam com a mesma curva de cor; os recortes antigos são baixados de novo.
+- Ctrl+C em `scripts/imagens_ponte.py` para em poucos segundos, sem recorte pela metade.
+- `docs/custo.md`: o resumo traz os valores da medição mais nova, os mesmos do fim da seção 4.1.
+- `docs/ponte.md`: diz quantas manchas antigas ficam sem imagem por padrão.
+
 ## [1.2.1] - 2026-12-24
 
 ### Corrigido
