@@ -128,6 +128,10 @@ python -m ruff check .
 
 Ver `docs/metodologia.md` para o metodo, `docs/decisoes.md` para as decisoes e `docs/dados.md` para as fontes.
 
+## Ponte: levar os alertas ao mapa de referência (em desenvolvimento)
+
+`inovacar ponte` junta PRODES, DETER e os indícios do radar numa lista de mudanças propostas, mostra cada uma com imagem antes e depois para uma pessoa aceitar ou recusar, e gera uma nova versão do mapa de vegetação, com histórico e opção de desfazer. O passo a passo, o formato e os limites estão em [docs/ponte.md](docs/ponte.md).
+
 ## Rodar com Docker
 
 A imagem (`ghcr.io/beraymundo/inovacar-radar`, publicada a cada tag `v*`) dispensa instalar Python. A raiz do projeto dentro do contêiner é `/trabalho`: o código deduz a raiz como a pasta-mãe da pasta do YAML, então `config/`, `dados/` e `saidas/` precisam ser irmãs. Os caminhos do YAML são relativos a essa raiz.

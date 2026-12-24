@@ -1,0 +1,91 @@
+# Ponte: dos alertas de desmatamento ao mapa de referência
+
+O CAR compara o que o produtor declara com um mapa de referência da vegetação. Um mapa feito com imagens de anos atrás não mostra o que mudou depois. A ponte leva os indícios de perda até esse mapa, com uma pessoa decidindo caso a caso:
+
+1. **propor**: junta o PRODES e o DETER (INPE) e, se houver, o radar deste projeto (indícios em imagens Sentinel-2) numa lista de manchas sem sobreposição;
+2. **revisar**: gera uma página local, com imagem antes e depois, para aceitar ou recusar cada mancha;
+3. **aplicar**: cria uma nova versão do mapa, em que o trecho aceito sai de `VEGETACAO_ATUAL` e entra em `AREA_ANTROPIZADA`;
+4. **desfazer**: volta à versão anterior.
+
+Uma mancha é um **indício de perda para conferência**. Não indica irregularidade. A decisão é do órgão ambiental.
+
+## Do zero
+
+Instale o projeto como descrito no `README.md`. Exemplo com Lagoa do Mato (MA); para Santa Maria de Jetibá (ES), troque o arquivo de configuração.
+
+```bash
+# 1. baixa o limite, o mapa de referência, o PRODES e o DETER e monta a base
+python scripts/preparar_ponte.py --config config/lagoa_do_mato.yaml
+
+# 2. lista de manchas
+inovacar ponte propor  --config config/lagoa_do_mato.yaml
+
+# 3. página de revisão (saidas/lagoa_do_mato/ponte/revisao.html); abra no navegador,
+#    decida e use "Exportar decisões (CSV)"
+inovacar ponte revisar --config config/lagoa_do_mato.yaml
+inovacar ponte revisar --config config/lagoa_do_mato.yaml --decisoes decisoes.csv
+
+# 4. nova versão do mapa (com --simular, só calcula e mostra)
+inovacar ponte aplicar --config config/lagoa_do_mato.yaml --simular
+inovacar ponte aplicar --config config/lagoa_do_mato.yaml
+
+# se precisar voltar
+inovacar ponte desfazer --config config/lagoa_do_mato.yaml
+```
+
+`preparar_ponte.py` não sobrescreve arquivos existentes (use `--sobrescrever`). Se o site da FBDS recusar o download, ele diz quais arquivos baixar à mão e onde salvar.
+
+**Radar e imagens são opcionais.** Sem eles, a ponte roda só com as fontes oficiais, e a página mostra os cartões sem imagem. Para tê-los, baixe os dados e rode as épocas e o `unir` como no `README.md`, gerando também as imagens (`--com-rgb` na época `atual`).
+
+Para usar o seu próprio mapa, passe `--base arquivo.gpkg` (camadas `VEGETACAO_ATUAL` e `AREA_ANTROPIZADA`) a `propor` e `aplicar`, e informe `--desde` com o ano seguinte ao das imagens dele.
+
+## O que a analista decide
+
+Para cada mancha: **aceitar**, **recusar** (com motivo: sem mudança visível, a vegetação voltou, fogo sem corte, limite errado, outro) ou deixar pendente. Nada é aplicado sem decisão. Não há "aceitar tudo" na linha de comando.
+
+Avisos que acompanham as manchas:
+
+- só o radar sustenta o indício (nenhuma fonte oficial);
+- alerta do DETER ainda sem PRODES;
+- PRODES preliminar;
+- perda antiga: a vegetação pode ter voltado, confira a imagem. Essas ficam fora do aceite em lote.
+
+No campo de responsável e de motivo, use apelido ou setor. Não escreva nome, CPF ou código de imóvel. Uma mancha decidida pode ser reaberta importando o CSV com `situacao=pendente`.
+
+## Formato de saída
+
+Tudo fica em `saidas/<area>/ponte/`:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `proposta.gpkg` | uma linha por mancha: fontes, datas, hectares dentro da vegetação, avisos e decisão |
+| `proposta.json` | parâmetros, arquivos de entrada (com sha256) e descartes |
+| `revisao.html`, `decisoes_modelo.csv` | revisão pela página ou por planilha |
+| `decisoes_log.csv` | todas as decisões importadas |
+| `versoes/vNNNN/base.gpkg` | o mapa de cada versão, em SIRGAS 2000 (EPSG:4674); `v0000` é a base de entrada normalizada |
+| `versoes/vNNNN/manifesto.json` | manchas aplicadas, áreas, conferências e hashes |
+| `historico.json` | o que foi aplicado e desfeito, em ordem |
+| `medidas.json`, `execucao.json` | números da proposta e da aplicação; tempo e memória |
+
+Cada versão é recalculada a partir da base original e das manchas aceitas, e o arquivo de entrada nunca é alterado. Antes de gravar, o programa confere que a área retirada de um lado é a mesma acrescentada do outro (descontado o que já era área antropizada) e que as demais camadas não mudaram.
+
+Opcionalmente, `aplicar --validador <caminho do validator.py>` passa a versão pelo validador de bases do Sicar publicado pela Dataprev (`Rural-Environmental-Registry/geo-dataset-readiness`, GPL-3.0). Ele é um programa à parte: não faz parte deste repositório.
+
+## Fontes e licenças
+
+| Fonte | Uso | Termos |
+|---|---|---|
+| PRODES e DETER, INPE (TerraBrasilis) | alertas | CC BY-SA 4.0; o que derivar deles segue a mesma licença |
+| FBDS, mapeamento em alta resolução (imagens de 2013) | base de Lagoa do Mato | sem licença nomeada; os metadados dizem "Restrições Legais: Irrestrito" |
+| IJSN, uso do solo do ES 2019-2020, via Geobases | base de Santa Maria de Jetibá | "Public Domain (PD)" no metadado |
+| IBGE | limite municipal | ver `docs/dados.md` |
+
+## Limites
+
+- **Não detecta regeneração.** A ponte só retira vegetação.
+- **Não separa desmatamento autorizado de não autorizado.** O mapa registra cobertura, não regularidade.
+- **Não sabemos se o Sicar usa estes mapas.** Eles são públicos e servem para demonstrar o caminho com dados reais.
+- **A base é parcial:** só as duas camadas. As demais camadas exigidas pelo validador não são criadas. Com uma base completa, elas passam sem alteração.
+- O radar é um indício próprio, com erros; rodou onde o MapBiomas 2024 via vegetação nativa, e não sobre o mapa de referência.
+- Não há DETER para a Mata Atlântica.
+- Testado em escala de município; as duas camadas são carregadas na memória.

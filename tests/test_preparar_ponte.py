@@ -1,0 +1,141 @@
+"""scripts/preparar_ponte.py, sem rede."""
+
+import importlib.util
+from pathlib import Path
+
+import geopandas as gpd
+import pytest
+import requests
+
+from inovacar import fontes
+from inovacar import ponte_esquema as pe
+from tests import ponte_dados as pdd
+
+RAIZ = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location("preparar_ponte", RAIZ / "scripts/preparar_ponte.py")
+prep = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(prep)
+
+
+def mapa_fbds(pasta: Path, classes=("Formação florestal", "Área antropizada", "Água")) -> Path:
+    geoms = [pdd.caixa(0, 0, 2000, 3500), pdd.caixa(2000, 0, 3000, 3000), pdd.caixa(0, 0, 9, 9)]
+    pasta.mkdir(parents=True, exist_ok=True)
+    caminho = pasta / "uso.shp"
+    gpd.GeoDataFrame({"CLASSE_USO": list(classes)}, geometry=geoms, crs=pdd.CRS).to_file(
+        caminho, encoding="utf-8"
+    )
+    return caminho
+
+
+def limite(pasta: Path) -> Path:
+    pasta.mkdir(parents=True, exist_ok=True)
+    pdd.limite().to_file(pasta / "limite.gpkg", driver="GPKG")
+    return pasta / "limite.gpkg"
+
+
+def test_pasta_fbds():
+    assert prep.pasta_fbds("Santa Maria de Jetibá") == "SANTA_MARIA_DE_JETIBA"
+    assert prep.pasta_fbds("Lagoa do Mato") == "LAGOA_DO_MATO"
+
+
+def test_gerar_base_classifica_e_recorta(tmp_path):
+    destino = tmp_path / "base.gpkg"
+    contagem = prep.gerar_base(mapa_fbds(tmp_path), "fbds", limite(tmp_path), destino)
+    assert contagem == {pe.CAMADA_VEGETACAO: 1, pe.CAMADA_ANTROPIZADA: 1}
+    veg = gpd.read_file(destino, layer=pe.CAMADA_VEGETACAO)
+    assert veg.crs == pe.CRS_PONTE and veg.is_valid.all()
+    # recortado ao municipio (3000 m de altura, o mapa vai a 3500)
+    assert veg.to_crs(pdd.EPSG).area.sum() == pytest.approx(6e6, rel=1e-4)
+
+
+def test_classe_desconhecida_para(tmp_path):
+    mapa = mapa_fbds(tmp_path, ("Formação florestal", "Área antropizada", "Nuvem"))
+    with pytest.raises(ValueError, match="nuvem"):
+        prep.gerar_base(mapa, "fbds", limite(tmp_path), tmp_path / "base.gpkg")
+    assert not (tmp_path / "base.gpkg").exists()
+
+
+class Resposta:
+    def __init__(self, erro=None, tipo="application/octet-stream"):
+        self.erro, self.headers, self.content = erro, {"content-type": tipo}, b"x"
+
+    def raise_for_status(self):
+        if self.erro:
+            raise requests.HTTPError(self.erro)
+
+
+class Sessao:
+    def __init__(self, resposta):
+        self.resposta, self.urls = resposta, []
+
+    def get(self, url, **_):
+        self.urls.append(url)
+        return self.resposta
+
+
+def test_fbds_baixa_e_nao_sobrescreve(tmp_path):
+    (tmp_path / "MA_2105922_USO.shp").write_bytes(b"meu")
+    sessao = Sessao(Resposta())
+    shp = prep.baixar_fbds("MA", "Lagoa do Mato", "2105922", tmp_path, sessao=sessao)
+    assert shp.read_bytes() == b"meu" and len(sessao.urls) == 4
+    assert sessao.urls[0] == ("https://geo.fbds.org.br/MA/LAGOA_DO_MATO/USO/MA_2105922_USO.shx")
+
+
+@pytest.mark.parametrize("resposta", [Resposta("403"), Resposta(tipo="text/html")])
+def test_fbds_recusa_pede_download_manual(tmp_path, resposta):
+    sessao = Sessao(resposta)
+    with pytest.raises(fontes.FonteIndisponivel, match="Baixe à mão"):
+        prep.baixar_fbds("MA", "Lagoa do Mato", "2105922", tmp_path, sessao=sessao)
+    assert len(sessao.urls) == 1 and not list(tmp_path.iterdir())  # sem insistir
+
+
+def test_preparar_faz_so_o_que_falta(tmp_path, monkeypatch):
+    proj = pdd.criar_projeto(tmp_path)
+    texto = proj["config"].read_text(encoding="utf-8")
+    texto += "  origem: fbds\n  deter_desde: 2024-08-01\nbioma: cerrado\n"
+    proj["config"].write_text(texto, encoding="utf-8")
+
+    def proibido(*a, **k):
+        raise AssertionError("não devia baixar")
+
+    for nome in ("baixar_limite", "baixar_ijsn_uso_solo", "_paginar_wfs"):
+        monkeypatch.setattr(fontes, nome, proibido)
+    pedidos = []
+
+    def falso_prodes(bioma, bbox, saida, sessao=None, ano_minimo=None):
+        pedidos.append((bioma, ano_minimo))
+        pdd.prodes().to_file(saida, layer="prodes", driver="GPKG")
+
+    monkeypatch.setattr(fontes, "baixar_prodes", falso_prodes)
+    antes = pe.sha256_arquivo(proj["base"])
+    saida = prep.preparar(proj["config"], avisar=lambda _: None)
+    assert pe.sha256_arquivo(proj["base"]) == antes
+    assert pedidos == [("cerrado", 2021)] and saida["prodes"].exists()
+
+
+def test_deter_recorta_ao_municipio(tmp_path, monkeypatch):
+    alertas = gpd.GeoDataFrame(
+        {"classname": ["DESMATAMENTO_CR"] * 2, "view_date": ["2025-01-02Z", "2025-02-03"]},
+        geometry=[pdd.caixa(2900, 0, 3100, 100), pdd.caixa(8000, 8000, 8100, 8100)],
+        crs=pdd.CRS,
+    ).to_crs(pe.CRS_PONTE)
+    filtros = []
+
+    def falso(sessao, url, camada, cql, *a):
+        filtros.append(cql)
+        return [alertas]
+
+    monkeypatch.setattr(fontes, "_paginar_wfs", falso)
+    n = prep.baixar_deter(limite(tmp_path), "2024-08-01", tmp_path / "deter.gpkg", pdd.EPSG)
+    lido = gpd.read_file(tmp_path / "deter.gpkg")
+    assert n == 1 and lido["ha"].iloc[0] == pytest.approx(1.0, rel=1e-3)
+    assert lido["view_date"].iloc[0] == "2025-01-02"
+    assert "st_multi" in filtros[0] and "view_date>='2024-08-01'" in filtros[0]
+
+
+@pytest.mark.parametrize(
+    "area, origem", [("lagoa_do_mato", "fbds"), ("santa_maria_de_jetiba", "ijsn")]
+)
+def test_yaml_das_areas_tem_origem(area, origem):
+    texto = (RAIZ / "config" / f"{area}.yaml").read_text(encoding="utf-8")
+    assert f"origem: {origem}" in texto

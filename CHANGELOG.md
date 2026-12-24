@@ -6,6 +6,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Ponte entre os alertas e o mapa de referência
+
+- `inovacar ponte propor`, `revisar`, `aplicar` e `desfazer`: manchas sem sobreposição a partir de PRODES, DETER e radar; página local de revisão; versões do mapa com conferência de área, histórico e hashes; chamada opcional do validador de bases da Dataprev.
+- `scripts/preparar_ponte.py`: baixa os mapas públicos (FBDS e IJSN), o PRODES e o DETER e monta a base de referência.
+- Guia em `docs/ponte.md`.
+
 ### Adicionado
 
 - **PRODES da Amazônia** em `inovacar.fontes` (`--bioma amazonia`) e configuração de Itanhangá (MT), para medir o método num terceiro bioma.

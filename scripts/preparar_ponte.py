@@ -1,0 +1,247 @@
+"""Baixa das fontes publicas o que a ponte precisa e monta o mapa de referencia de uma area.
+
+Uso, da raiz do projeto:
+    python scripts/preparar_ponte.py --config config/lagoa_do_mato.yaml [--sobrescrever]
+
+Gera (so o que ainda nao existe):
+    dados/<area>/limite.gpkg            limite do municipio (IBGE; nunca e sobrescrito)
+    dados/fbds/ ou dados/ijsn/          mapa de uso do solo como publicado
+    dados/base_referencia/<area>.gpkg   VEGETACAO_ATUAL e AREA_ANTROPIZADA, EPSG:4674
+    dados/<area>/prodes_ponte.gpkg      PRODES desde o ano seguinte ao do mapa (INPE)
+    dados/<area>/deter.gpkg             alertas DETER (so Cerrado, se o YAML pedir deter_desde)
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import unicodedata
+from pathlib import Path
+
+import geopandas as gpd
+import requests
+import shapely
+import yaml
+
+from inovacar import fontes
+from inovacar import ponte_esquema as pe
+from inovacar.configuracao import Configuracao, carregar
+
+URL_FBDS = "https://geo.fbds.org.br/{uf}/{municipio}/USO/{arquivo}"
+EXT_FBDS = ("shp", "shx", "dbf", "prj", "cpg")
+URL_DETER = "https://terrabrasilis.dpi.inpe.br/geoserver/deter-cerrado-nb/ows"
+CAMADA_DETER = "deter-cerrado-nb:deter_cerrado"
+
+# Classe do mapa (sem acento, minuscula) -> camada. Silvicultura nao e vegetacao nativa.
+CLASSES = {
+    "fbds": {
+        "coluna": "CLASSE_USO",
+        pe.CAMADA_VEGETACAO: {"formacao florestal", "formacao nao florestal"},
+        pe.CAMADA_ANTROPIZADA: {"area antropizada", "area edificada", "silvicultura"},
+        "fora": {"agua"},
+    },
+    "ijsn": {
+        "coluna": "classe",
+        pe.CAMADA_VEGETACAO: {
+            "mata nativa", "mata nativa em estagio inicial de regeneracao", "brejo",
+        },
+        pe.CAMADA_ANTROPIZADA: {
+            "pastagem", "solo exposto", "area edificada", "extracao mineracao",
+            "reflorestamento - eucalipto", "reflorestamento - seringueira",
+            "cultivo agricola - banana", "cultivo agricola - cafe",
+            "cultivo agricola - cana-de-acucar", "cultivo agricola - coco-da-baia",
+            "cultivo agricola - outros cultivos permanentes",
+            "cultivo agricola - outros cultivos temporarios",
+        },
+        # o conteudo de "Macega" e "Outros" nao foi conferido: ficam fora das duas camadas
+        "fora": {"massa d'agua", "afloramento rochoso", "macega", "outros"},
+    },
+}  # fmt: skip
+
+
+def chave(texto) -> str:
+    t = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode()
+    return t.strip().lower()
+
+
+def pasta_fbds(nome: str) -> str:
+    """Nome da pasta do municipio no site da FBDS: maiusculas, sem acento, com "_"."""
+    return "_".join(chave(nome).upper().split())
+
+
+def baixar_fbds(uf: str, nome: str, codigo: str, pasta: Path, sobrescrever=False,
+                sessao=None) -> Path:  # fmt: skip
+    """Shapefile de uso do solo da FBDS. Se o site recusar, pede o download manual."""
+    sessao = sessao or fontes.sessao_http()
+    base = f"{uf.upper()}_{codigo}_USO"
+    shp = pasta / f"{base}.shp"
+    for ext in EXT_FBDS:
+        destino = pasta / f"{base}.{ext}"
+        if destino.exists() and not sobrescrever:
+            continue
+        url = URL_FBDS.format(uf=uf.upper(), municipio=pasta_fbds(nome), arquivo=destino.name)
+        try:
+            r = sessao.get(url, timeout=120)
+            r.raise_for_status()
+            if "text/html" in r.headers.get("content-type", ""):
+                raise requests.RequestException("o site devolveu uma página, não o arquivo")
+        except requests.RequestException as erro:
+            arquivos = ", ".join(f"{base}.{e}" for e in EXT_FBDS)
+            raise fontes.FonteIndisponivel(
+                f"Não consegui baixar {url} ({erro}).\nBaixe à mão, no navegador, os arquivos "
+                f"{arquivos} de {url.rsplit('/', 1)[0]}/ e salve em {pasta}. Depois rode este "
+                "comando de novo."
+            ) from None
+        pe.gravar_atomico(destino, lambda tmp, dados=r.content: tmp.write_bytes(dados))
+    return shp
+
+
+def poligonos(geoms):
+    """Repara, separa as partes e fica so com poligonos 2D."""
+    g = shapely.force_2d(shapely.make_valid(geoms))
+    g = shapely.get_parts(shapely.get_parts(g))
+    return g[(shapely.get_type_id(g) == 3) & ~shapely.is_empty(g)]
+
+
+def gerar_base(mapa: Path, origem: str, limite: Path, destino: Path) -> dict:
+    """Grava as duas camadas da base, recortadas ao municipio. Devolve poligonos por camada."""
+    regras = CLASSES[origem]
+    g = gpd.read_file(mapa)
+    classes = g[regras["coluna"]].map(chave)
+    conhecidas = regras["fora"] | regras[pe.CAMADA_VEGETACAO] | regras[pe.CAMADA_ANTROPIZADA]
+    desconhecidas = set(classes) - conhecidas
+    if desconhecidas:
+        raise ValueError(f"Classes do mapa sem camada definida: {sorted(desconhecidas)}")
+    lim = shapely.make_valid(gpd.read_file(limite).to_crs(pe.CRS_PONTE).union_all())
+    shapely.prepare(lim)
+    camadas = {}
+    for camada in pe.CAMADAS_PONTE:
+        sel = g[classes.isin(regras[camada])].to_crs(pe.CRS_PONTE)
+        geo = shapely.make_valid(sel.geometry.values)
+        borda = ~shapely.contains(lim, geo)
+        geo[borda] = shapely.intersection(geo[borda], lim)
+        camadas[camada] = gpd.GeoDataFrame(geometry=poligonos(geo), crs=pe.CRS_PONTE)
+        if camadas[camada].empty:
+            raise ValueError(f"{camada} ficou vazia: confira o mapa e o limite.")
+
+    def escrever(tmp: Path) -> None:
+        for nome, gdf in camadas.items():
+            gdf.to_file(tmp, layer=nome, driver="GPKG", geometry_type="Polygon")
+
+    pe.gravar_atomico(destino, escrever)
+    return {nome: len(gdf) for nome, gdf in camadas.items()}
+
+
+def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None) -> int:
+    """Alertas DETER Cerrado desde `desde` (AAAA-MM-DD), recortados ao municipio."""
+    sessao = sessao or fontes.sessao_http()
+    lim = gpd.read_file(limite).to_crs(pe.CRS_PONTE)
+    x0, y0, x1, y1 = lim.total_bounds
+    filtro = f"BBOX(st_multi,{x0},{y0},{x1},{y1},'EPSG:4326') AND view_date>='{desde}'"
+    partes = fontes._paginar_wfs(
+        sessao, URL_DETER, CAMADA_DETER, filtro, 5000, {"srsName": pe.CRS_PONTE}
+    )
+    if not partes:
+        raise fontes.FonteIndisponivel("O DETER não devolveu nenhum alerta; nada foi gravado.")
+    gdf = gpd.GeoDataFrame(
+        {
+            "classname": [c for p in partes for c in p["classname"]],
+            "view_date": [str(d)[:10] for p in partes for d in p["view_date"]],
+        },
+        geometry=[g for p in partes for g in p.geometry],
+        crs=pe.CRS_PONTE,
+    )
+    area = shapely.make_valid(lim.union_all())
+    geoms = [pe.multipoligono(shapely.make_valid(g).intersection(area)) for g in gdf.geometry]
+    gdf = gdf.set_geometry(gpd.GeoSeries(geoms, index=gdf.index, crs=pe.CRS_PONTE))
+    gdf = gdf[~gdf.geometry.is_empty]
+    gdf.insert(2, "ha", gdf.geometry.to_crs(epsg).area / 1e4)
+    pe.gravar_atomico(destino, lambda tmp: gdf.to_file(tmp, layer="deter", driver="GPKG"))
+    return len(gdf)
+
+
+def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
+    """Executa as etapas que faltam para a area do YAML. Devolve os caminhos."""
+    cfg: Configuracao = carregar(config)
+    ponte = pe.ler_config_ponte(config, raiz=cfg.raiz)
+    secao = yaml.safe_load(Path(config).read_text(encoding="utf-8")).get("base_referencia") or {}
+    origem = str(secao.get("origem") or "").lower()
+    if origem not in CLASSES or not ponte["arquivo"] or ponte["ano_imagem"] is None:
+        raise ValueError(
+            "O YAML precisa de base_referencia com origem (fbds ou ijsn), arquivo e ano_imagem."
+        )
+    dados = cfg.raiz / "dados"
+    sessao = fontes.sessao_http()
+
+    def precisa(caminho: Path) -> bool:
+        if caminho.exists() and not sobrescrever:
+            avisar(f"Já existe, não mexi: {caminho}")
+            return False
+        return True
+
+    if not cfg.limite.exists():
+        avisar("Baixando o limite do município (IBGE)...")
+        fontes.baixar_limite(cfg.codigo_ibge, cfg.limite, sessao)
+
+    base = ponte["arquivo"]
+    if precisa(base):
+        avisar(f"Obtendo o mapa de uso do solo ({origem.upper()})...")
+        if origem == "fbds":
+            mapa = baixar_fbds(cfg.uf, cfg.nome, cfg.codigo_ibge, dados / "fbds", sobrescrever,
+                               sessao)  # fmt: skip
+        else:
+            mapa = dados / "ijsn" / f"uso_solo_2019_2020_{cfg.codigo_ibge}.gpkg"
+            if sobrescrever or not mapa.exists():
+                pe.gravar_atomico(
+                    mapa, lambda tmp: fontes.baixar_ijsn_uso_solo(cfg.codigo_ibge, tmp, sessao)
+                )
+        contagem = gerar_base(mapa, origem, cfg.limite, base)
+        avisar(f"Base gravada em {base}: {contagem}")
+
+    prodes = ponte["prodes"] or dados / cfg.slug / "prodes_ponte.gpkg"
+    bioma = yaml.safe_load(Path(config).read_text(encoding="utf-8"))["bioma"]
+    if precisa(prodes):
+        desde = ponte["ano_imagem"] + 1
+        avisar(f"Baixando o PRODES desde {desde} (INPE)...")
+        limites = fontes.bbox_do_limite(cfg.limite)
+        pe.gravar_atomico(
+            prodes,
+            lambda tmp: fontes.baixar_prodes(bioma, limites, tmp, sessao, ano_minimo=desde),
+        )
+
+    saida = {"base": base, "prodes": prodes, "limite": cfg.limite}
+    desde_deter = secao.get("deter_desde")
+    if desde_deter and bioma == "cerrado":
+        deter = dados / cfg.slug / "deter.gpkg"
+        if precisa(deter):
+            avisar(f"Baixando o DETER desde {desde_deter} (INPE)...")
+            n = baixar_deter(cfg.limite, str(desde_deter), deter, cfg.epsg, sessao)
+            avisar(f"DETER: {n} alertas no município.")
+        saida["deter"] = deter
+    else:
+        avisar("Sem DETER para esta área (o YAML não pede deter_desde).")
+    return saida
+
+
+def main(argv: list[str] | None = None) -> int:
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+    p = argparse.ArgumentParser(description="Prepara os dados da ponte para uma área.")
+    p.add_argument("--config", required=True, type=Path, help="config\\<area>.yaml")
+    p.add_argument(
+        "--sobrescrever", action="store_true", help="baixa e gera de novo o que já existe"
+    )
+    a = p.parse_args(argv)
+    try:
+        preparar(a.config, a.sobrescrever)
+    except (ValueError, OSError, yaml.YAMLError, fontes.FonteIndisponivel) as erro:
+        print(f"Erro: {erro}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
