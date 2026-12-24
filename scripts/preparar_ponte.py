@@ -14,6 +14,7 @@ Gera (so o que ainda nao existe):
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import unicodedata
 from pathlib import Path
@@ -65,8 +66,12 @@ def chave(texto) -> str:
 
 
 def pasta_fbds(nome: str) -> str:
-    """Nome da pasta do municipio no site da FBDS: maiusculas, sem acento, com "_"."""
-    return "_".join(chave(nome).upper().split())
+    """Nome da pasta do municipio no site da FBDS: maiusculas, sem acento, com "_".
+
+    O hifen tambem vira "_", e o apostrofo some (APICUM_ACU, OLHO_DAGUA_DAS_CUNHAS).
+    """
+    limpo = re.sub(r"['’`´]", "", chave(re.sub(r"['’`´]", "", nome)))
+    return "_".join(re.sub(r"[^a-z0-9]+", " ", limpo).upper().split())
 
 
 def baixar_fbds(uf: str, nome: str, codigo: str, pasta: Path, sobrescrever=False,
@@ -133,7 +138,10 @@ def gerar_base(mapa: Path, origem: str, limite: Path, destino: Path) -> dict:
 
 
 def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None) -> int:
-    """Alertas DETER Cerrado desde `desde` (AAAA-MM-DD), recortados ao municipio."""
+    """Alertas DETER Cerrado desde `desde` (AAAA-MM-DD), recortados ao municipio.
+
+    Devolve quantos gravou; sem nenhum alerta, devolve 0 e nao cria o arquivo.
+    """
     sessao = sessao or fontes.sessao_http()
     lim = gpd.read_file(limite).to_crs(pe.CRS_PONTE)
     x0, y0, x1, y1 = lim.total_bounds
@@ -142,7 +150,7 @@ def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None
         sessao, URL_DETER, CAMADA_DETER, filtro, 5000, {"srsName": pe.CRS_PONTE}
     )
     if not partes:
-        raise fontes.FonteIndisponivel("O DETER não devolveu nenhum alerta; nada foi gravado.")
+        return 0
     gdf = gpd.GeoDataFrame(
         {
             "classname": [c for p in partes for c in p["classname"]],
@@ -155,6 +163,8 @@ def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None
     geoms = [pe.multipoligono(pe.reparar(g).intersection(area)) for g in gdf.geometry]
     gdf = gdf.set_geometry(gpd.GeoSeries(geoms, index=gdf.index, crs=pe.CRS_PONTE))
     gdf = gdf[~gdf.geometry.is_empty]
+    if gdf.empty:
+        return 0
     gdf.insert(2, "ha", gdf.geometry.to_crs(epsg).area / 1e4)
     pe.gravar_atomico(destino, lambda tmp: gdf.to_file(tmp, layer="deter", driver="GPKG"))
     return len(gdf)
@@ -216,8 +226,13 @@ def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
         if precisa(deter):
             avisar(f"Baixando o DETER desde {desde_deter} (INPE)...")
             n = baixar_deter(cfg.limite, str(desde_deter), deter, cfg.epsg, sessao)
-            avisar(f"DETER: {n} alertas no município.")
-        saida["deter"] = deter
+            avisar(
+                f"DETER: {n} alertas no município."
+                if n
+                else "O DETER não tem alerta nesta área; a ponte segue sem essa fonte."
+            )
+        if deter.exists():
+            saida["deter"] = deter
     else:
         avisar("Sem DETER para esta área (o YAML não pede deter_desde).")
     return saida

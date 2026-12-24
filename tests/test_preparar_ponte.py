@@ -36,6 +36,15 @@ def limite(pasta: Path) -> Path:
 def test_pasta_fbds():
     assert prep.pasta_fbds("Santa Maria de Jetibá") == "SANTA_MARIA_DE_JETIBA"
     assert prep.pasta_fbds("Lagoa do Mato") == "LAGOA_DO_MATO"
+    assert prep.pasta_fbds("Apicum-Açu") == "APICUM_ACU"
+    assert prep.pasta_fbds("Olho d'Água das Cunhãs") == "OLHO_DAGUA_DAS_CUNHAS"
+
+
+def test_deter_sem_alerta_nao_para(tmp_path, monkeypatch):
+    monkeypatch.setattr(fontes, "_paginar_wfs", lambda *a, **k: [])
+    destino = tmp_path / "deter.gpkg"
+    assert prep.baixar_deter(limite(tmp_path), "2024-08-01", destino, pdd.EPSG, object()) == 0
+    assert not destino.exists()
 
 
 def test_gerar_base_classifica_e_recorta(tmp_path):

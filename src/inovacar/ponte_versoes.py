@@ -32,6 +32,9 @@ VERSAO_ORIGINAL = "v0000"
 TOL_GRAUS = 1e-9  # conservacao no plano da base (graus2), relativa a area removida
 TOL_HA = 1e-5  # conservacao em hectares, relativa a area removida
 PARTE_MIN_M2 = 0.01
+VERTICES_GRANDE = 2000  # feicao maior que isto e recortada em volta das manchas antes de operar
+CELULA_GRAUS = 0.02  # lado da celula que agrupa manchas vizinhas (cerca de 2 km)
+FOLGA_GRAUS = 1e-4  # cerca de 11 m em volta do recorte
 DENSIFICAR_GRAUS = 0.001  # cerca de 110 m: area metrica nao depende do numero de vertices
 LIMITE_VALIDADOR_S = 300
 MSG_DECISOES = (
@@ -66,12 +69,21 @@ def _m2_por_grau2(geom) -> float:
 
 
 def _ha(geoms, epsg: int) -> float:
-    """Soma das areas em hectares no CRS metrico (geometrias em EPSG:4674)."""
+    """Soma das areas em hectares no CRS metrico (geometrias em EPSG:4674).
+
+    Subdivide anel por anel. Num poligono inteiro, o GEOS "conserta" o resultado por conta
+    propria quando as partes se encostam, e a area pode mudar.
+    """
     geoms = [g for g in geoms if g is not None and not g.is_empty]
     if not geoms:
         return 0.0
-    densas = shapely.segmentize(np.array(geoms, dtype=object), DENSIFICAR_GRAUS)
-    return math.fsum(gpd.GeoSeries(densas, crs=pe.CRS_PONTE).to_crs(epsg).area) / 1e4
+    partes = shapely.get_parts(shapely.get_parts(np.array(geoms, dtype=object)))
+    partes = partes[shapely.get_type_id(partes) == 3]
+    aneis, de_quem = shapely.get_rings(partes, return_index=True)
+    externo = np.diff(de_quem, prepend=-1) > 0  # o primeiro anel de cada poligono
+    densos = shapely.polygons(shapely.segmentize(aneis, DENSIFICAR_GRAUS))
+    areas = gpd.GeoSeries(densos, crs=pe.CRS_PONTE).to_crs(epsg).area.to_numpy()
+    return math.fsum(np.where(externo, areas, -areas)) / 1e4
 
 
 def _area(geoms) -> float:
@@ -198,6 +210,45 @@ def _manchas_aceitas(pasta: Path):
     return proposta, registro, [pe.multipoligono(g) for g in disjuntas]
 
 
+def _vizinhas_recortadas(antigas: np.ndarray, removidos: list) -> list[list]:
+    """Para cada trecho retirado, as feicoes antropizadas que o tocam.
+
+    Um mapa pode ter uma unica feicao com centenas de milhares de vertices. Em vez de opera-la
+    inteira a cada mancha, ela e recortada em volta de cada grupo de manchas proximas e depois em
+    volta da mancha. O trecho dentro da mancha e o mesmo, porque o recorte tem folga.
+    """
+    trechos = np.array(removidos, dtype=object)
+    saida: list[list] = [[] for _ in removidos]
+    if not len(trechos) or not len(antigas):
+        return saida
+    grande = shapely.get_num_coordinates(antigas) > VERTICES_GRANDE
+    pares: dict[int, list[int]] = {}
+    for j, i in shapely.STRtree(antigas).query(trechos).T:
+        pares.setdefault(int(i), []).append(int(j))
+    limites = shapely.bounds(trechos)
+    caixas = shapely.box(*(limites + [-FOLGA_GRAUS, -FOLGA_GRAUS, FOLGA_GRAUS, FOLGA_GRAUS]).T)
+    for i in sorted(pares):
+        js = pares[i]
+        if not grande[i]:
+            for j in js:
+                saida[j].append(antigas[i])
+            continue
+        grupos: dict[tuple, list[int]] = {}
+        for j in js:
+            celula = tuple(np.floor(limites[j, :2] / CELULA_GRAUS).astype(int))
+            grupos.setdefault(celula, []).append(j)
+        for grupo in grupos.values():
+            perto = pe.so_poligonos(
+                shapely.intersection(antigas[i], shapely.box(*shapely.total_bounds(caixas[grupo])))
+            )
+            for j in grupo:
+                saida[j].append(pe.so_poligonos(shapely.intersection(perto, caixas[j])))
+    return [
+        [g for g in gs if not g.is_empty and shapely.intersects(trechos[j], g)]
+        for j, gs in enumerate(saida)
+    ]
+
+
 def _calcular(veg: gpd.GeoDataFrame, antr: gpd.GeoDataFrame, registro: list, manchas: list,
               epsg: int):  # fmt: skip
     """Tira as manchas da vegetacao e acrescenta o trecho retirado na area antropizada."""
@@ -232,18 +283,20 @@ def _calcular(veg: gpd.GeoDataFrame, antr: gpd.GeoDataFrame, registro: list, man
                 pedacos[j].append(parte)
 
     antigas = np.array(antr.geometry.values, dtype=object)
-    arvore_antr = shapely.STRtree(antigas)
-    novas, ids_novos, por_mancha, descarte_novo = [], [], [], []
-    for j, partes in enumerate(pedacos):
-        removido = pe.so_poligonos(
+    removidos = [
+        pe.so_poligonos(
             partes[0] if len(partes) == 1 else shapely.union_all(partes) if partes else None
         )
+        for partes in pedacos
+    ]
+    vizinhas = _vizinhas_recortadas(antigas, removidos)
+    novas, ids_novos, por_mancha, descarte_novo = [], [], [], []
+    for j, removido in enumerate(removidos):
         previa = shapely.Polygon()
         novo = removido
         if not removido.is_empty:
-            vizinhas = arvore_antr.query(removido, predicate="intersects")
-            if len(vizinhas):
-                existente = shapely.union_all(antigas[np.sort(vizinhas)])
+            if vizinhas[j]:
+                existente = shapely.union_all(vizinhas[j])
                 previa = pe.so_poligonos(shapely.intersection(removido, existente))
                 novo = shapely.difference(removido, existente)
         novo, lascas = _sem_lascas(novo)

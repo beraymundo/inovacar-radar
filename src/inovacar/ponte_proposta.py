@@ -417,7 +417,10 @@ def propor(cfg, ponte: dict, pasta: Path, **opcoes) -> dict:
         if fonte == pe.FONTE_PRODES:
             antigo = resumo["ano_mais_antigo"]
             if antigo is not None and antigo > desde:
-                avisos.append(f"Lacuna: sem PRODES de {desde} a {antigo - 1}; o total fica menor.")
+                avisos.append(
+                    f"Nenhum polígono do PRODES de {desde} a {antigo - 1} no município: confira se "
+                    "o arquivo cobre esses anos."
+                )
             anos = [a["ano"] for a in alertas]
             info["anos_prodes"] = [min(anos), max(anos)] if anos else None
         if fonte == pe.FONTE_DETER:

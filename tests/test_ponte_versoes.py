@@ -517,3 +517,63 @@ def test_validador_quando_nada_a_aplicar(amb, tmp_path):
     assert r["nada_a_aplicar"] and r["validador"]["resultado"] == "aprovado"
     manifesto = json.loads((pasta / "versoes/v0001/manifesto.json").read_text(encoding="utf-8"))
     assert manifesto["validador"] == r["validador"]
+
+
+def test_feicao_antropizada_gigante_recortada_da_o_mesmo(monkeypatch):
+    # pente com milhares de vertices e um buraco: o recorte nao pode mudar o resultado
+    n = 1500
+    x = np.linspace(-44.0, -43.8, 2 * n)
+    topo = np.where(np.arange(2 * n) % 4 < 2, -6.0, -6.05)
+    pente = shapely.Polygon([*zip(x, topo, strict=True), (-43.8, -6.2), (-44.0, -6.2)])
+    pente = pente.difference(shapely.box(-43.95, -6.15, -43.93, -6.13))
+    longe = shapely.box(-43.7, -6, -43.6, -5.9)
+    antigas = np.array([pe.multipoligono(pente), pe.multipoligono(longe)])
+    trechos = [
+        shapely.box(-43.99, -6.06, -43.97, -6.01),
+        shapely.box(-43.96, -6.16, -43.94, -6.14),  # pega a borda do buraco
+        shapely.box(-43.71, -5.95, -43.69, -5.93),
+        shapely.box(-43.5, -6.5, -43.4, -6.4),  # nao toca nada
+        shapely.Polygon(),
+    ]
+    assert shapely.get_num_coordinates(antigas[0]) > pv.VERTICES_GRANDE
+    recortadas = pv._vizinhas_recortadas(antigas, trechos)
+    monkeypatch.setattr(pv, "VERTICES_GRANDE", 10**9)
+    inteiras = pv._vizinhas_recortadas(antigas, trechos)
+    assert [len(v) for v in recortadas] == [len(v) for v in inteiras] == [1, 1, 1, 0, 0]
+    assert shapely.get_num_coordinates(recortadas[0][0]) < 500
+    for t, a, b in zip(trechos, recortadas, inteiras, strict=True):
+        if a:
+            r1, r2 = t.difference(a[0]), t.difference(b[0])
+            assert r1.symmetric_difference(r2).area <= pv.TOL_GRAUS * t.area
+
+
+def test_hectares_nao_dependem_do_conserto_do_segmentize():
+    # dois triangulos separados em que o segmentize do poligono inteiro perde quase toda a area
+    a = Polygon(
+        [
+            (-42.8439, -4.507400000000002),
+            (-42.8464, -4.509199999999994),
+            (-42.84423620694114, -4.507642068997621),
+        ]
+    )
+    b = Polygon(
+        [
+            (-42.847829643202274, -4.5097248310254825),
+            (-42.84740205594252, -4.508406892482036),
+            (-42.846953547657044, -4.50909290468591),
+        ]
+    )
+    juntos = MultiPolygon([a, b])
+    perdida = shapely.segmentize(juntos, pv.DENSIFICAR_GRAUS).area
+    assert juntos.is_valid and perdida < 0.01 * juntos.area
+    assert pv._ha([juntos], 31983) == pytest.approx(pv._ha([a], 31983) + pv._ha([b], 31983))
+    assert pv._ha([juntos], 31983) == pytest.approx(
+        gpd.GeoSeries([juntos], crs=4674).to_crs(31983).area.sum() / 1e4, rel=1e-5
+    )
+
+
+def test_hectares_descontam_buracos():
+    furado = shapely.box(-44, -6, -43.98, -5.98) - shapely.box(-43.995, -5.995, -43.99, -5.99)
+    cheio, buraco = shapely.box(-44, -6, -43.98, -5.98), shapely.box(-43.995, -5.995, -43.99, -5.99)
+    esperado = pv._ha([cheio], 31983) - pv._ha([buraco], 31983)
+    assert pv._ha([furado, None, Polygon()], 31983) == pytest.approx(esperado, rel=1e-9)
