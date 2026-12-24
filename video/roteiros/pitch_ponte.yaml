@@ -25,7 +25,7 @@ cenas:
   texto: Eu sou o Bernardo, técnico em informática pelo Ifes e ex-bolsista do IntegraCAR, projeto sobre o Cadastro no Espírito Santo.
   pausa: 0.4
 - html: ../slides/pitch_ponte/s8.html
-  texto: 'Os dados do PRODES cobrem o país. Sorteamos doze municípios do Maranhão: o teste achou defeitos, já corrigidos, e hoje os doze rodam. Não há licença paga nem fornecedor exclusivo. O próximo passo, na Fase 2, é processar um estado inteiro e testar com quem analisa o Cadastro, medindo o tempo que a revisão leva e a qualidade do mapa final.'
+  texto: 'O país inteiro tem dados do PRODES. Sorteamos doze municípios do Maranhão: o teste achou defeitos, já corrigidos, e hoje os doze rodam. Não há licença paga nem fornecedor exclusivo. O próximo passo, na Fase 2, é processar um estado inteiro e testar com quem analisa o Cadastro, medindo o tempo que a revisão leva e a qualidade do mapa final.'
   pausa: 0.4
 - html: ../slides/pitch_ponte/s9.html
   texto: 'Radar de Mapa Desatualizado: o que o satélite já viu, levado ao mapa de referência do Cadastro, com uma pessoa decidindo.'
