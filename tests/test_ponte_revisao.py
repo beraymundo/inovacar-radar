@@ -245,7 +245,7 @@ CHROME = os.environ.get("INOVACAR_CHROME") or (
 )
 
 
-def _no_navegador(projeto, tmp_path, acoes: str) -> dict:
+def _no_navegador(projeto, tmp_path, acoes: str, janela: str = "1366,768") -> dict:
     """Abre a pagina atual no Chrome headless (mesmo perfil), age e devolve o que a tela diz."""
     fim = (
         """
@@ -277,6 +277,7 @@ def _no_navegador(projeto, tmp_path, acoes: str) -> dict:
     saida = subprocess.run(
         [CHROME, "--headless=new", "--disable-gpu", "--no-first-run",
          f"--user-data-dir={tmp_path / 'perfil'}", "--virtual-time-budget=3000", "--dump-dom",
+         f"--window-size={janela}",
          copia.as_uri()],
         capture_output=True, timeout=90,
     ).stdout.decode("utf-8", "replace")  # fmt: skip
@@ -370,3 +371,86 @@ def test_texto_do_radar_com_duas_epocas(projeto):
     html = pr.gerar_pagina(projeto["cfg"], projeto["pasta"]).read_text(encoding="utf-8")
     assert "indício nas épocas 2025 e 2026; primeira janela comparada: 31/08/2024" in html
     assert "época 2026; janela comparada: 31/08/2024 a 31/08/2026" in html
+
+
+# --- teclas so no cartao que a pessoa esta vendo ---------------------------------------------
+
+_TECLA = """
+    function tecla(k, extra) {
+      var alvo = document.activeElement || document.body;
+      alvo.dispatchEvent(new KeyboardEvent("keydown",
+        Object.assign({key: k, bubbles: true, cancelable: true}, extra || {})));
+    }
+    var c = document.querySelectorAll(".cartao");
+    function ver(i) {
+      c[i].scrollIntoView({block: "start"});
+      window.dispatchEvent(new Event("scroll"));
+    }
+    function selos() {
+      return Array.from(document.querySelectorAll(".selo")).map(function (b) {
+        return b.textContent[0]; }).join("");
+    }
+    var passos = [];
+    function anotar() {
+      passos.push(selos() + " " + Array.from(c).findIndex(function (x) {
+        return x.classList.contains("atual"); }));
+    }
+    // cada cartao ocupa uma tela inteira: so um aparece de cada vez
+    c.forEach(function (x) { x.style.minHeight = "900px"; });
+"""
+
+
+def _passos(projeto, tmp_path, acoes: str) -> list[str]:
+    pr.gerar_pagina(projeto["cfg"], projeto["pasta"])
+    fim = 'document.getElementById("pendencias").textContent = passos.join("|");'
+    return _no_navegador(projeto, tmp_path, _TECLA + acoes + fim)["aviso"].split("|")
+
+
+@pytest.mark.skipif(not Path(CHROME).exists(), reason="sem Chrome para o teste de navegador")
+def test_tecla_nao_decide_cartao_fora_da_tela(projeto, tmp_path):
+    passos = _passos(
+        projeto,
+        tmp_path,
+        """
+    // rolou sem a pagina perceber: a tecla so volta ao atual
+    ver(0); window.scrollTo(0, document.body.scrollHeight);
+    tecla("a"); anotar();
+    tecla("a"); anotar();
+    // rolagem: o atual passa a ser o cartao na tela
+    ver(2); anotar();
+    tecla("a"); anotar();
+    // tecla presa nao decide
+    tecla("a", {repeat: true}); anotar();
+    """,
+    )
+    assert passos == ["PPPP 0", "APPP 1", "APPP 2", "APAP 3", "APAP 3"]
+
+
+@pytest.mark.skipif(not Path(CHROME).exists(), reason="sem Chrome para o teste de navegador")
+def test_teclas_nao_agem_em_campo_selecao_ou_botao(projeto, tmp_path):
+    passos = _passos(
+        projeto,
+        tmp_path,
+        """
+    ver(0);
+    ["responsavel", "f-fonte", "lote"].forEach(function (i) {
+      document.getElementById(i).focus(); tecla("a"); });
+    anotar();
+    document.activeElement.blur(); ver(1); tecla("r"); anotar();
+    // o foco fica no cartao e o numero do motivo vale
+    passos.push(document.activeElement === c[1] ? "cartao" : "outro");
+    c[2].querySelector(".aceitar").focus(); tecla("a"); anotar();
+    // campo "outro": clicar nele nao tira o foco, e digitar "a" nao decide
+    ver(3); c[3].focus(); tecla("r"); tecla(String(c[3].querySelectorAll(".motivo").length));
+    var campo = c[3].querySelector(".outro input");
+    campo.click(); tecla("a"); anotar();
+    passos.push(document.activeElement === campo ? "campo" : "outro");
+    """,
+    )
+    assert passos == ["PPPP 0", "PPPP 1", "cartao", "PPPP 2", "PPPP 3", "campo"]
+
+
+def test_pagina_traz_destaque_e_totais_para_tela_estreita(projeto):
+    html = pr.gerar_pagina(projeto["cfg"], projeto["pasta"]).read_text(encoding="utf-8")
+    assert ".cartao.atual header" in html and "@media (max-width:560px)" in html
+    assert 'addEventListener("scroll", acompanhar' in html

@@ -602,7 +602,8 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
 </div>
 <p class="ajuda"><kbd>J</kbd>/<kbd>K</kbd> próxima e anterior, <kbd>A</kbd> aceitar,
 <kbd>R</kbd> recusar e <kbd>1</kbd> a <kbd>{len(pe.MOTIVOS)}</kbd> para o motivo,
-<kbd>L</kbd> limpar.<span id="pendencias"></span><span id="recado" role="status"></span></p>
+<kbd>L</kbd> limpar. As teclas valem para o cartão destacado.<span id="pendencias"></span>
+<span id="recado" role="status"></span></p>
 </div>
 <div id="proposta" hidden data-todas="{escape(json.dumps(todas, separators=(",", ":")))}"></div>
 <main>{corpo}</main>
@@ -657,7 +658,9 @@ kbd{font:600 12px Consolas,monospace;border:1px solid currentColor;border-radius
 main{max-width:1560px;margin:0 auto;padding:14px 24px}
 .cartao{background:#fff;border:1px solid #c3c9c2;border-left:9px solid #8b938d;border-radius:8px;
  margin-bottom:18px;padding:10px 16px 14px;scroll-margin-top:var(--topo,180px)}
-.cartao.atual{box-shadow:0 0 0 3px #0b62d6}
+.cartao.atual{box-shadow:0 0 0 4px #0b62d6}
+.cartao.atual header{background:#dceaff;border-radius:4px}
+.cartao.atual .ordem::before{content:"Atual: ";font-weight:700;color:#0a4a9e}
 .cartao:focus{outline:none}
 .cartao[data-situacao=aceita]{border-left-color:#1b6b3a}
 .cartao[data-situacao=recusada]{border-left-color:#9b2c2c}
@@ -712,6 +715,9 @@ footer{max-width:1560px;margin:0 auto;padding:6px 24px 30px;font-size:14px;color
  main{padding:10px 16px}.corpo{grid-template-columns:minmax(0,1fr) 300px;gap:12px}
  .acoes button{padding:8px 6px;font-size:17px}.motivo{padding:2px 9px;font-size:14px}}
 @media (max-width:1000px){.corpo{grid-template-columns:1fr}.topo{position:static}}
+@media (max-width:560px){.totais{width:100%;gap:6px}
+ .total{flex:1 1 0;min-width:0;padding:3px 8px;grid-template-columns:minmax(0,1fr)}
+ .total span{grid-column:auto}}
 """
 
 # Sem nenhum dado aqui: a pagina le tudo dos atributos data-* (ja escapados no HTML).
@@ -851,8 +857,7 @@ function decidir(c, situacao, motivo, modo) {
 function pedirMotivo(c) {
   c.dataset.pedindo = "1";
   pintar(c);
-  var b = c.querySelector(".motivo");
-  b.focus({preventScroll: true});
+  marcar(c, false);
   c.querySelector(".motivos").scrollIntoView({block: "nearest"});
 }
 function escolherMotivo(c, k) {
@@ -873,13 +878,48 @@ function confirmarOutro(c) {
   marcar(c, false);
 }
 function visiveis() { return cartoes.filter(function (c) { return !c.hidden; }); }
-function marcar(c, rolar) {
+// parte do cartao que aparece na tela, abaixo do topo fixo (em pixels)
+function faixa() {
+  var t = document.querySelector(".topo");
+  var fixo = getComputedStyle(t).position === "sticky";
+  return [fixo ? Math.max(0, t.getBoundingClientRect().bottom) : 0, window.innerHeight];
+}
+function parte(c) {
+  var f = faixa(), r = c.getBoundingClientRect();
+  return Math.max(0, Math.min(r.bottom, f[1]) - Math.max(r.top, f[0]));
+}
+// visto: aparece pelo menos 60% do cartao (ou 60% da tela, se ele for maior que ela)
+function visto(c) {
+  var f = faixa(), alto = Math.min(c.getBoundingClientRect().height, f[1] - f[0]);
+  return alto > 0 && parte(c) >= 0.6 * alto;
+}
+function destacar(c) {
   if (atual) { atual.classList.remove("atual"); }
   atual = c;
+  if (c) { c.classList.add("atual"); }
+}
+function marcar(c, rolar) {
+  destacar(c);
   if (!c) { return; }
-  c.classList.add("atual");
-  c.focus({preventScroll: true});
+  var a = document.activeElement;
+  // nao tira o foco de quem esta digitando
+  if (!(a && a.type === "text" && a.offsetParent)) { c.focus({preventScroll: true}); }
   if (rolar) { c.scrollIntoView({block: "start"}); }
+}
+// com a rolagem, o atual passa a ser o cartao que mais aparece
+function acompanhar() {
+  if (atual && !atual.hidden && visto(atual)) { return; }
+  var melhor = null, maior = 0;
+  visiveis().forEach(function (c) {
+    var p = parte(c);
+    if (p > maior) { melhor = c; maior = p; }
+  });
+  if (!melhor || melhor === atual) { return; }
+  destacar(melhor);
+  var a = document.activeElement;
+  if (!a || a === document.body || a.classList.contains("cartao")) {
+    melhor.focus({preventScroll: true});
+  }
 }
 function mover(passo) {
   var v = visiveis(), i = v.indexOf(atual);
@@ -953,44 +993,64 @@ cartoes.forEach(function (c) {
   });
   c.querySelector(".outro input").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter") { ev.preventDefault(); confirmarOutro(c); }
-    if (ev.key === "Escape") { marcar(c, false); }
+    if (ev.key === "Escape") { ev.target.blur(); marcar(c, false); }
   });
+  c.addEventListener("focusin", function () { destacar(c); });
 });
 document.addEventListener("keydown", function (ev) {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
-  var alvo = ev.target.tagName;
-  if (alvo === "SELECT" || (alvo === "INPUT" && ev.target.type === "text")) { return; }
+  // em campo de texto, selecao ou botao, a tecla e do proprio controle
+  if (ev.target.closest("button,select,textarea,input:not([type=checkbox])")) { return; }
   var k = ev.key.toLowerCase();
   if (k === "j" || k === "arrowright") { ev.preventDefault(); mover(1); }
   else if (k === "k" || k === "arrowleft") { ev.preventDefault(); mover(-1); }
   else if (k === "c") { document.getElementById("ver-contorno").click(); }
   else if (!atual || atual.hidden) { return; }
-  else if (k === "a") { decidir(atual, "aceita"); mover(1); }
-  else if (k === "r") { ev.preventDefault(); pedirMotivo(atual); }
-  else if (k === "l") { decidir(atual, "pendente"); }
   else if (k === "escape") { delete atual.dataset.pedindo; pintar(atual); marcar(atual, false); }
-  else if (/^[1-9]$/.test(k) && !atual.querySelector(".motivos").hidden) {
-    var b = atual.querySelectorAll(".motivo")[Number(k) - 1];
-    if (b) {
-      ev.preventDefault();
-      if (escolherMotivo(atual, b.dataset.motivo)) { marcar(atual, false); mover(1); }
+  else {
+    var numero = /^[1-9]$/.test(k) && !atual.querySelector(".motivos").hidden;
+    if (!numero && k !== "a" && k !== "r" && k !== "l") { return; }
+    ev.preventDefault();
+    if (ev.repeat) { return; }              // tecla presa nao decide em serie
+    if (!visto(atual)) {                    // fora da tela: so mostra, sem decidir
+      recado.textContent = "O cartão atual estava fora da tela. Confira e aperte de novo.";
+      medirTopo();
+      marcar(atual, true);
+      return;
     }
+    recado.textContent = "";
+    tecla(k);
   }
 });
+function tecla(k) {
+  if (k === "a") { decidir(atual, "aceita"); mover(1); }
+  else if (k === "r") { pedirMotivo(atual); }
+  else if (k === "l") { decidir(atual, "pendente"); }
+  else {
+    var b = atual.querySelectorAll(".motivo")[Number(k) - 1];
+    if (b && escolherMotivo(atual, b.dataset.motivo)) { marcar(atual, false); mover(1); }
+  }
+}
 fFonte.addEventListener("change", filtrar);
 fSit.addEventListener("change", filtrar);
 resp.addEventListener("input", function () { ler(); gravar(); });
 document.getElementById("ver-contorno").addEventListener("change", function (ev) {
   document.body.classList.toggle("sem-contorno", !ev.target.checked);
 });
-document.getElementById("lote").addEventListener("click", lote);
-document.getElementById("exportar").addEventListener("click", exportar);
+// clique de mouse nos botoes do topo nao deixa o foco preso neles (os atalhos seguem valendo)
+[["lote", lote], ["exportar", exportar]].forEach(function (par) {
+  document.getElementById(par[0]).addEventListener("click", function (ev) {
+    if (ev.detail) { this.blur(); }
+    par[1]();
+  });
+});
 function medirTopo() {
   var t = document.querySelector(".topo");
   var h = getComputedStyle(t).position === "sticky" ? t.offsetHeight : 0;
   document.documentElement.style.setProperty("--topo", (h + 8) + "px");
 }
-window.addEventListener("resize", medirTopo);
+window.addEventListener("resize", function () { medirTopo(); acompanhar(); });
+window.addEventListener("scroll", acompanhar, {passive: true});
 
 recuperar();
 cartoes.forEach(pintar);
