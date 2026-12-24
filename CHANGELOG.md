@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- `scripts/exatidao_lote.py` e `docs/exatidao_lote.md`: comparação do mapa com o MapBiomas 2024 e o WorldCover 2021 em nove municípios sorteados, com tudo aplicado e só com o que o aceite em lote permite. O ganho de exatidão continua sem prova.
+
 ## [1.1.1] - 2026-12-24
 
 A ponte rodou em 12 municípios sorteados do Maranhão (`docs/amostra_municipios.md`), e o teste achou estes defeitos.

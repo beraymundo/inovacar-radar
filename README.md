@@ -25,9 +25,9 @@ A ponte (`inovacar ponte`) faz esse caminho em quatro passos:
 
 - **Não diz se houve irregularidade.** Cada mudança é um indício de perda para conferência, e não separa o que foi autorizado do que não foi. A decisão é do órgão ambiental.
 - **Não decide sozinha.** Nada entra no mapa sem uma pessoa aceitar.
-- **Não detecta regeneração.** Só retira vegetação. Como o PRODES não retira uma área quando a vegetação volta, perdas antigas recebem aviso e ficam fora do aceite em lote.
+- **Não detecta regeneração.** Só retira vegetação. Como o PRODES não retira uma área quando a vegetação volta, perdas com 2 anos ou mais recebem aviso e ficam fora do aceite em lote.
 - **Não sabemos se o Sicar usa os mapas dos exemplos.** São mapas públicos, para demonstrar o caminho com dados reais; o estado pode usar o seu.
-- **O ganho de exatidão não está provado, e o tempo de revisão humana não foi medido.** Num teste em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 não aproximou o mapa do MapBiomas 2024 (F1 de 0,843 para 0,841).
+- **O ganho de exatidão não está provado, e o tempo de revisão humana não foi medido.** Num teste em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 não aproximou o mapa do MapBiomas 2024 (F1 de 0,843 para 0,841). Em nove municípios sorteados do Cerrado, o resultado foi misto, e aplicar só o que o aceite em lote permite até 2024 quase não mudou o mapa ([docs/exatidao_lote.md](docs/exatidao_lote.md)).
 
 ## Exemplo: Lagoa do Mato (MA)
 

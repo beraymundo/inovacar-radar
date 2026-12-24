@@ -226,13 +226,24 @@ Omissão: vegetação do MapBiomas que o mapa não tem. Comissão: vegetação d
 | Até 2022 | 7.470 | 42,5% |
 | Fora das manchas (controle) | 84.100 | 3% |
 
-**Leitura.** Nas perdas recentes, os dois mapas concordam em 81%. No mapa inteiro, a concordância quase não muda: a comissão cai, e a omissão sobe. Nas perdas antigas, o MapBiomas vê vegetação de novo em mais da metade da área; por isso elas recebem aviso e ficam fora do aceite em lote. Aplicar tudo sem revisão seria errado.
+**Leitura.** Nas perdas recentes, os dois mapas concordam em 81%. No mapa inteiro, a concordância quase não muda: a comissão cai, e a omissão sobe. Nas perdas antigas, o MapBiomas vê vegetação de novo em mais da metade da área; aplicar tudo sem revisão seria errado. A ferramenta deixa fora do aceite em lote as perdas com 2 anos ou mais; a regra é só de data e inclui 2023 e 2024.
 
 **Limites.** O MapBiomas é outro mapa, não verdade de campo, e não é independente: usa o PRODES no treinamento. Perdas de 2025 em diante não podem aparecer num mapa de 2024 e ficaram fora desta tabela. O MapBiomas de 10 m não foi testado, porque o arquivo não abre sem login.
 
 ## Ponte: 12 municípios sorteados do Maranhão (24/12/2026)
 
 Método, tabela e limites em `docs/amostra_municipios.md`; script em `scripts/lote_ponte.py`. A perda registrada no PRODES de 2014 a 2025, em manchas de 1 ha ou mais, foi de 0% a 25,8% da vegetação do mapa da FBDS, com mediana de 9,6%. Lagoa do Mato (16,6%) fica acima de 10 dos 12. Na versão 1.1.0, 10 rodaram sem falha; na 1.1.1, os 12. Nada foi conferido em imagem, e a amostra não vale como medida do estado.
+
+## Ponte: o aceite em lote e a exatidão (24/12/2026)
+
+Método, tabelas e limites em `docs/exatidao_lote.md`; script em `scripts/exatidao_lote.py`. Nove municípios sorteados do Cerrado, contra o MapBiomas 2024, com F1 e um limiar de 0,001 fixados antes:
+
+| Manchas aplicadas, até 2024 | F1 sobe | F1 desce | Sem efeito |
+|---|---|---|---|
+| Só as que o lote aceita | 0 | 0 | 9 |
+| Todas, sem revisão | 3 | 5 | 1 |
+
+O lote quase não muda o mapa até 2024, porque deixa fora as perdas com 2 anos ou mais. Aplicar todas reduz a comissão nos nove e aumenta a omissão nos nove. **O ganho de exatidão continua sem prova**, e o efeito da revisão uma a uma não foi medido.
 
 ## Pendências e observações
 

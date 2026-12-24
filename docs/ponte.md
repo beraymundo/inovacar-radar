@@ -48,7 +48,7 @@ Avisos que acompanham as manchas:
 - só o radar sustenta o indício (nenhuma fonte oficial);
 - alerta do DETER ainda sem PRODES;
 - PRODES preliminar;
-- perda antiga: a vegetação pode ter voltado, confira a imagem. Essas ficam fora do aceite em lote.
+- perda antiga (2 anos ou mais antes do dia em que a proposta foi gerada): a vegetação pode ter voltado, confira a imagem. Essas ficam fora do aceite em lote.
 
 No campo de responsável e de motivo, use apelido ou setor. Não escreva nome, CPF ou código de imóvel. Uma mancha decidida pode ser reaberta importando o CSV com `situacao=pendente`.
 
