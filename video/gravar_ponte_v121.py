@@ -43,12 +43,10 @@ from narrar import duracao_wav, sintetizar  # noqa: E402
 SAIDAS = RAIZ / "saidas" / "lagoa_do_mato"
 ORIGEM = SAIDAS / "ponte"  # proposta e recortes, feitos em `preparar`
 PASTA = SAIDAS / "ponte_gravacao"
-QUADROS = VIDEO / "saida" / "quadros_ponte"
+QUADROS = VIDEO / "saida" / "quadros_v121"
 CONFIG = r"config\lagoa_do_mato.yaml"
 EXE = Path(sys.executable).with_name("inovacar.exe")
 VALIDADOR = os.environ.get("INOVACAR_VALIDADOR", "")
-# mosaicos usados só nas duas imagens da abertura (podem ficar fora da raiz de gravação)
-MOSAICOS = Path(os.environ.get("INOVACAR_MOSAICOS", SAIDAS / "atual"))
 TRAVA = Path(os.environ.get("INOVACAR_TRAVA", RAIZ / "saidas" / ".trava_pesado"))
 
 # manchas do vídeo: a preliminar, uma antiga com o terreno ainda aberto e uma antiga em que a
@@ -166,10 +164,15 @@ def preparar() -> None:
         "python " + " ".join(imagens),
         lambda: rodar(imagens, programa=Path(sys.executable)),
     )
-    shutil.copytree(ORIGEM, PASTA, ignore=shutil.ignore_patterns("versoes", "*.csv", "*.html"))
-    rodar(["ponte", "revisar", "--config", CONFIG, "--pasta", _rel(PASTA), "--titulo", TITULO,
-           "--ids", PRELIMINAR, ANTIGA, VOLTOU])  # fmt: skip
+    gerar_pagina(PASTA, [PRELIMINAR, ANTIGA, VOLTOU])
     print("pasta de gravação pronta")
+
+
+def gerar_pagina(pasta: Path, ids: list[str]) -> None:
+    """Copia a proposta com os recortes para `pasta` e gera a página só com as manchas `ids`."""
+    shutil.copytree(ORIGEM, pasta, ignore=shutil.ignore_patterns("versoes", "*.csv", "*.html"))
+    rodar(["ponte", "revisar", "--config", CONFIG, "--pasta", _rel(pasta), "--titulo", TITULO,
+           "--ids", *ids])  # fmt: skip
 
 
 # --- quadros parados ---------------------------------------------------------------------
@@ -222,11 +225,14 @@ def quadros() -> None:
     proposta = pe.ler_proposta(PASTA)
     metrica = proposta.set_index("id_mancha").to_crs(31983)
 
-    # 1. antes e depois de uma mancha, sem município, id ou coordenada
+    # 1. antes e depois de uma mancha, sem município, id ou coordenada; os mesmos recortes (e a
+    # mesma cor) dos cartões da página
+    recortes = PASTA / "recortes"
+    registro = json.loads((recortes / f"{PRELIMINAR}.json").read_text("utf-8"))
     geom = metrica.geometry[PRELIMINAR]
     esq, topo, lado = pr._janela(geom)
-    for nome, tif in (("antes", "rgb_base.tif"), ("depois", "rgb_final.tif")):
-        with rasterio.open(MOSAICOS / tif) as src:
+    for nome in ("antes", "depois"):
+        with rasterio.open(recortes / registro[nome]["arquivo"]) as src:
             uri = pr._jpeg(src, esq, topo, lado, False)
         img = Image.open(io.BytesIO(base64.b64decode(uri.split(",")[1]))).convert("RGB")
         img = img.resize((720, 720), Image.Resampling.BICUBIC)
@@ -585,13 +591,13 @@ def centro() -> None:
         cartao = '[data-id="{}"] '.format
 
         falas = [
-            "Esta é a página de revisão, sem servidor. Cada proposta traz fonte, data e "
-            "imagens recentes, aqui de 2024 e 2026.",
+            "Esta é a página de revisão, sem servidor. Cada proposta traz fonte e data. "
+            "As maiores têm imagens. Escolhemos três casos.",
             "Aqui há um aviso: o PRODES de 2026 é preliminar. Sem o contorno, a imagem fica "
-            "limpa: havia vegetação; agora, solo exposto. A analista aceita.",
+            "limpa: havia vegetação; agora, a vegetação densa já não aparece. A analista aceita.",
             "Esta perda é de 2020, por isso o antes é de 2019: a vegetação estava de pé. Em "
             "2026, o terreno está aberto. A analista aceita.",
-            "Nesta, também antiga, a área aparece de novo coberta de vegetação.",
+            "Nesta, também antiga, a área aparece coberta de vegetação.",
             "A analista recusa e registra o motivo.",
             "As decisões saem em uma planilha.",
             "No terminal, a planilha é importada.",

@@ -1,29 +1,29 @@
 # Vídeo do protótipo com a ponte, programa v1.2.1 (imagens só das manchas). Gerar antes os quadros e o trecho
-# contínuo: python video/gravar_ponte.py preparar | centro | quadros
+# contínuo: python video/gravar_ponte_v121.py preparar | centro | quadros
 titulo: Protótipo InovaCAR, com a ponte (v1.2.1)
 cenas:
-- html: ../saida/quadros_ponte/abertura.html
+- html: ../saida/quadros_v121/abertura.html
   texto: Em 2024, aqui havia vegetação. Em 2026, o satélite mostra outra coisa, e o INPE já registrou a mudança. A ferramenta leva essa informação até um mapa de referência, como os usados para conferir o Cadastro Ambiental Rural.
   pausa: 0.2
-- html: ../saida/quadros_ponte/propor.html
+- html: ../saida/quadros_v121/propor.html
   texto: Um comando junta os alertas do INPE, PRODES e DETER, e os indícios do nosso radar, sem contar a mesma área duas vezes. Esta é a saída real do programa.
   pausa: 0.2
-- html: ../saida/quadros_ponte/imagens.html
-  texto: Outro comando baixa imagens de antes e depois só das cem maiores manchas. Aqui, levou cerca de três minutos. A imagem ajuda a conferir, não prova.
+- html: ../saida/quadros_v121/imagens.html
+  texto: Outro comando baixa imagens de antes e depois só das cem maiores manchas. Aqui, levou cerca de dois minutos e meio. A imagem ajuda a conferir, não prova.
   pausa: 0.2
-- html: ../saida/quadros_ponte/mapa.html
+- html: ../saida/quadros_v121/mapa.html
   texto: Aqui está o mapa público da FBDS, feito com imagens de 2013. Cerca de dezessete mil e quatrocentos hectares da vegetação dele, ou 16,6 por cento, têm perda registrada pelo PRODES até 2025. Não sabemos se o Sicar usa esse mapa. E o PRODES não retira áreas onde a vegetação voltou.
   pausa: 0.2
-- clipe: ../saida/quadros_ponte/centro.mp4
-- html: ../saida/quadros_ponte/vetor.html
+- clipe: ../saida/quadros_v121/centro.mp4
+- html: ../saida/quadros_v121/vetor.html
   texto: No arquivo, é assim. Antes e depois, no mesmo recorte. O mapa original nunca é alterado.
   pausa: 0.3
-- html: ../saida/quadros_ponte/radar.html
+- html: ../saida/quadros_v121/radar.html
   texto: 'O radar tem uma medida própria, separada desta ponte: contra o INPE, precisão de 75 por cento e revocação de 74, e bem menos nas manchas pequenas.'
   pausa: 0.2
-- html: ../saida/quadros_ponte/testes.html
+- html: ../saida/quadros_v121/testes.html
   texto: O código é público, com testes automáticos. A ponte também rodou num município do Espírito Santo, com outro mapa de referência.
   pausa: 0.2
-- html: ../saida/quadros_ponte/fecho.html
+- html: ../saida/quadros_v121/fecho.html
   texto: 'Radar de Mapa Desatualizado. Indício de perda não prova irregularidade: quem decide é o órgão ambiental.'
   pausa: 0.8

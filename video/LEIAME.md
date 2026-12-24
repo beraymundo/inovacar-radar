@@ -13,19 +13,19 @@ Cena do roteiro: `html` (arquivo relativo ao roteiro ou URL), `texto` (narraçã
 ## Vídeos com a ponte
 Variáveis: `INOVACAR_VALIDADOR` (caminho do `validator.py` publicado pela Dataprev, programa à parte, GPL-3.0, não versionado) e `INOVACAR_MANCHA_PRELIMINAR`, `INOVACAR_MANCHA_ANTIGA` (perda antiga com o terreno ainda aberto) e `INOVACAR_MANCHA_VOLTOU` (perda antiga em que a vegetação voltou), ids da sua proposta que não são versionados. As três manchas precisam estar entre as 100 maiores. Só uma tarefa pesada por vez.
 
-Protótipo, de uma cópia do projeto com os dados e sem `saidas\lagoa_do_mato\atual` (com os mosaicos, a página ignora os recortes) e sem `saidas\lagoa_do_mato\ponte`. `INOVACAR_MOSAICOS` aponta os mosaicos usados só nas imagens da abertura; `INOVACAR_TRAVA`, a trava do projeto principal.
+Protótipo, de uma cópia do projeto com os dados e sem `saidas\lagoa_do_mato\atual` (com os mosaicos, a página ignora os recortes) e sem `saidas\lagoa_do_mato\ponte`. As imagens da abertura saem dos mesmos recortes dos cartões; `INOVACAR_TRAVA` aponta a trava do projeto principal.
 
 1. `python video\gravar_ponte_v121.py preparar`: roda `propor` e `imagens_ponte.py` (guarda saída e tempo) e gera a página.
 2. `python video\gravar_ponte_v121.py centro`: grava a página real e roda importar, aplicar e desfazer.
-3. `python video\gravar_ponte_v121.py quadros`: gera as telas paradas em `video\saida\quadros_ponte\` (`actions.png` é reaproveitada se existir).
-4. `python video\gerar_video.py video\roteiros\prototipo_v121.yaml -o video\saida\prototipo_v121_candidato.mp4 --legenda`
+3. `python video\gravar_ponte_v121.py quadros`: gera as telas paradas em `video\saida\quadros_v121\` (`actions.png` é reaproveitada se existir).
+4. `python video\gerar_video.py video\roteiros\prototipo_v121.yaml -o video\saida\prototipo_v121_r6.mp4 --legenda`
 
 O vídeo da v1.1.0 (`roteiros\prototipo_ponte.yaml`) continua saindo do `gravar_ponte.py`, com a `ponte_demo`, os mosaicos e as variáveis `INOVACAR_MANCHA_PRELIMINAR`, `INOVACAR_MANCHA_ANTIGA` e `INOVACAR_MANCHA_RECENTE`.
 
-Pitch (`video\saida\pitch_ponte.mp4`), depois dos passos 1 a 3 do `gravar_ponte.py` (usa a `ponte_demo`, as imagens, `actions.png` e a saída do aplicar):
+Pitch (`video\saida\pitch_v121_r6.mp4`), depois dos passos 1 a 3 do `gravar_ponte_v121.py` (usa os recortes, `actions.png` e a saída do aplicar; os slides s1 e s4 usam as imagens de `quadros_v121`):
 
 1. `python video\gravar_pitch_ponte.py`: grava o trecho da página real em `ponte_gravacao_pitch` (renomeie a pasta antiga antes) e monta o quadro do validador.
-2. `python video\gerar_video.py video\roteiros\pitch_ponte.yaml -o video\saida\pitch_ponte.mp4 --legenda`
+2. `python video\gerar_video.py video\roteiros\pitch_ponte.yaml -o video\saida\pitch_v121_r6.mp4 --legenda`
 
 Conferir: `python video\transcrever.py <mp4>` e olhar quadros extraídos com o ffmpeg (`-ss`). Cena com `clipe:` usa um mp4 pronto (1080p, com áudio), sem `texto` nem legenda própria do gerador.
 

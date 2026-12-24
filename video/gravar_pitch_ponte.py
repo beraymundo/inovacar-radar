@@ -1,13 +1,14 @@
-"""Grava o material do pitch com a ponte (revisao_R3, seção 5).
+"""Grava o material do pitch com a ponte, na página do programa v1.2.1.
 
-Uso:  python video/gravar_ponte.py preparar|centro|quadros   (antes, para as imagens e a saída real)
+Uso:  python video/gravar_ponte_v121.py preparar|centro|quadros   (antes, para a saída real)
       python video/gravar_pitch_ponte.py
       python video/gerar_video.py video/roteiros/pitch_ponte.yaml
-              -o video/saida/pitch_ponte.mp4 --legenda
+              -o video/saida/pitch_v121_r6.mp4 --legenda
 
-Copia a demo para saidas\\lagoa_do_mato\\ponte_gravacao_pitch (página sem decisões), grava a cena
-da página real (um aceite e uma recusa com motivo) e monta o quadro do validador com a saída
-real do `aplicar` gravada por gravar_ponte.py.
+Copia a proposta com os recortes para saidas\\lagoa_do_mato\\ponte_gravacao_pitch, grava a cena
+da página real (um aceite na mancha preliminar e uma recusa na que a vegetação voltou, ambas
+escolhidas) e monta o quadro do validador com a saída real do `aplicar`. Os slides s1 e s4 usam
+antes.png, depois.png e mapa_fontes.png de quadros_v121 (passo `quadros`).
 """
 
 from __future__ import annotations
@@ -16,14 +17,16 @@ import tempfile
 from html import escape
 from pathlib import Path
 
-import gravar_ponte as gp
+import gravar_ponte_v121 as gp
 
 PASTA = gp.SAIDAS / "ponte_gravacao_pitch"
 FALAS = [
-    "O INPE já mostra onde houve perda, e nós aproveitamos esse trabalho.",
+    "O INPE já mostra onde houve perda, e nós aproveitamos esse trabalho. "
+    "Escolhemos dois casos para mostrar.",
     "O que acrescentamos é o passo seguinte: tratar o mapa como um documento com versões.",
     "Cada mudança tem origem, data e decisão, e pode ser desfeita.",
-    "Se a perda é antiga, a tela avisa que a vegetação pode ter voltado.",
+    "Se a perda é antiga, a tela avisa que a vegetação pode ter voltado. "
+    "Aqui, a área aberta em 2018 aparece coberta em 2026.",
     "Indício de perda não prova irregularidade. Quem decide é o órgão ambiental.",
 ]
 
@@ -58,8 +61,9 @@ def quadro_validador() -> None:
 def centro() -> None:
     from playwright.sync_api import sync_playwright
 
-    gp.PASTA = PASTA  # preparar() copia a demo para esta pasta, nunca grava na demo
-    gp.preparar()
+    if PASTA.exists():
+        raise SystemExit(f"Já existe {PASTA}: mova antes de gravar de novo.")
+    gp.gerar_pagina(PASTA, [gp.PRELIMINAR, gp.VOLTOU])
     with (
         tempfile.TemporaryDirectory(dir=gp.QUADROS, ignore_cleanup_errors=True) as tmp,
         sync_playwright() as p,
@@ -75,7 +79,7 @@ def centro() -> None:
         pg.evaluate(gp.PREPARO, [gp.ESTILO, gp.FAIXA])
         g = gp.Gravador(pg, tmp)
         cartao = '[data-id="{}"] '.format
-        novo, antigo = cartao(gp.PRELIMINAR), cartao(gp.ANTIGA)
+        novo, voltou = cartao(gp.PRELIMINAR), cartao(gp.VOLTOU)
         g.sintetizar_antes(FALAS)
 
         g.ligar()
@@ -99,12 +103,12 @@ def centro() -> None:
         g.fala(
             FALAS[3],
             lambda: (
-                g.rolar(gp.ANTIGA),
-                g.ir(antigo + ".avisos"),
+                g.rolar(gp.VOLTOU),
+                g.ir(voltou + ".avisos"),
                 g.esperar(1.6),
-                g.clicar(antigo + ".recusar"),
+                g.clicar(voltou + ".recusar"),
                 g.esperar(0.4),
-                g.clicar(antigo + '[data-motivo="vegetacao_voltou"]'),
+                g.clicar(voltou + '[data-motivo="vegetacao_voltou"]'),
             ),
             folga=0.8,
         )
