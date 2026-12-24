@@ -14,7 +14,7 @@ import json
 import math
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import date
 from pathlib import Path
 
@@ -36,8 +36,13 @@ EPOCAS = ("antes", "depois")
 MESES = {"antes": ("06-01", "07-31"), "depois": ("06-01", "08-31")}
 ANO_ANTES_PADRAO = 2024
 ANO_MINIMO = 2018  # antes disso o Sentinel-2 L2A publico quase nao cobre o Brasil
-# cor natural: faixa fixa do canal de 8 bits, igual nas duas epocas, para a comparacao valer
-TCI_MIN, TCI_MAX = 10, 130
+# Cor natural, com a mesma curva fixa nas duas epocas para a comparacao valer. Valores do canal
+# `visual` (8 bits): ate o joelho a faixa e linear (10 a 130, o que a vegetacao usa); acima dele o
+# solo claro e comprimido em vez de estourar em branco, e so chega ao branco em 255.
+TCI_MIN, TCI_CHEIO = 10, 130
+CURVA_TCI = (10, 90, 200, 255)  # pontos da curva: entrada ...
+CURVA_SAIDA = (0.0, 2 / 3, 0.96, 1.0)  # ... e saida (0 a 1); 2/3 = (90 - 10) / (130 - 10)
+REALCE = "joelho-90"  # gravado em cada recorte: se a curva mudar, mude o nome e eles sao refeitos
 LIMPA = 0.98  # fracao sem nuvem a partir da qual uma cena sozinha basta
 MAX_CENAS_MANCHA = 3
 MAX_CANDIDATAS = 8  # mascaras de nuvem olhadas por mancha
@@ -47,6 +52,12 @@ CELULA_M = 10240.0  # ladrilho de 1024 px de 10 m: manchas do mesmo ladrilho sao
 THREADS = 6  # no maximo 8 leituras simultaneas
 TENTATIVAS = 3
 ARQ_RESUMO = "resumo.json"
+PREFIXO_LEITURA = "recortes"  # nome das threads de leitura
+ESPERA_PARADA_S = 5.0  # no Ctrl+C, quanto esperar pelas leituras em andamento
+
+
+class Cancelado(BaseException):
+    """Pedido de parada. Fora de `Exception` para as novas tentativas não o engolirem."""
 
 
 def ano_mais_recente(hoje: date | None = None) -> int:
@@ -131,8 +142,19 @@ def compor(imagens: list[np.ndarray], mascaras: list[np.ndarray]) -> tuple[np.nd
 
 
 def realcar(tci: np.ndarray) -> np.ndarray:
-    """Cor natural com a mesma faixa fixa nas duas epocas; 0 continua sendo sem dado."""
-    norm = np.clip((tci.astype(np.float32) - TCI_MIN) / (TCI_MAX - TCI_MIN), 0, 1)
+    """Cor natural com a mesma curva fixa nas duas epocas; 0 continua sendo sem dado.
+
+    A compressao das partes claras e calculada no canal mais forte do pixel e aplicada igual aos
+    tres, para o solo exposto manter a cor (comprimir canal a canal o deixaria acinzentado).
+    """
+    linear = np.maximum(tci.astype(np.float32) - TCI_MIN, 0) / (TCI_CHEIO - TCI_MIN)
+    forte = tci.max(axis=0)
+    claro = forte > CURVA_TCI[1]
+    fator = np.ones(forte.shape, np.float32)
+    fator[claro] = np.interp(forte[claro], CURVA_TCI, CURVA_SAIDA) / (
+        (forte[claro].astype(np.float32) - TCI_MIN) / (TCI_CHEIO - TCI_MIN)
+    )
+    norm = np.clip(linear * fator, 0, 1)
     saida = (1 + np.round(norm * 254)).astype(np.uint8)
     saida[:, ~(tci > 0).any(axis=0)] = 0
     return saida
@@ -166,6 +188,31 @@ class Leitor:
         for src in self._abertos.values():
             src.close()
         self._abertos.clear()
+
+
+class _LeitorParavel:
+    """Antes de cada leitura, confere se pediram para parar."""
+
+    def __init__(self, leitor, parar: threading.Event):
+        self._leitor, self._parar = leitor, parar
+
+    def ler(self, *args):
+        if self._parar.is_set():
+            raise Cancelado
+        return self._leitor.ler(*args)
+
+    def fechar(self):
+        self._leitor.fechar()
+
+
+def _esperar_parada(futuros, limite: float) -> None:
+    """Espera as leituras em andamento, por no máximo `limite` segundos (outro Ctrl+C encurta)."""
+    fim = time.monotonic() + limite
+    try:
+        while time.monotonic() < fim and not all(f.done() for f in futuros):
+            time.sleep(0.05)
+    except KeyboardInterrupt:
+        pass
 
 
 def _insistir(funcao, tentativas: int, ao_falhar=lambda: None, espera=time.sleep):
@@ -250,6 +297,7 @@ def _pronta(registro: dict, epoca: str, ano: int, janela, pasta: Path) -> bool:
     return (
         feito.get("ano") == ano
         and feito.get("periodo") == list(periodo_busca(epoca, ano))
+        and feito.get("realce") == REALCE  # antes e depois sempre com a mesma curva
         and registro.get("janela") == [round(v, 2) for v in janela]
         and (pasta / str(feito.get("arquivo"))).is_file()
     )
@@ -351,15 +399,19 @@ def gerar_recortes(
                 tarefas.setdefault(m["id"], []).append((epoca, ano))
     grupos = agrupar([m for m in manchas if m["id"] in tarefas])
     trava = threading.Lock()
+    gravacao = threading.Lock()
+    parar = threading.Event()
     feitos = [0]
     total = sum(map(len, tarefas.values()))
 
     def um_grupo(grupo: list[dict]) -> None:
         with mo._ambiente_gdal(), rasterio.Env(GDAL_HTTP_TIMEOUT=60, GDAL_HTTP_CONNECTTIMEOUT=20):
-            leitor = fabrica_leitor()
+            leitor = _LeitorParavel(fabrica_leitor(), parar)
             try:
                 for m in grupo:
                     um(leitor, m)
+            except Cancelado:
+                pass
             finally:
                 leitor.fechar()
 
@@ -377,12 +429,16 @@ def gerar_recortes(
                     tentativas, leitor.fechar, espera,
                 )  # fmt: skip
                 nome = f"{ident}_{epoca}.tif"
-                _gravar_tif(destino / nome, img, info.pop("transform"), crs)
-                registro[epoca] = {
-                    "arquivo": nome, "ano": ano, "periodo": list(periodo_busca(epoca, ano)),
-                    **info,
-                }  # fmt: skip
-                pe.gravar_json_atomico(destino / f"{ident}.json", registro)
+                # imagem e registro juntos: depois do pedido de parada nada mais é gravado
+                with gravacao:
+                    if parar.is_set():
+                        raise Cancelado
+                    _gravar_tif(destino / nome, img, info.pop("transform"), crs)
+                    registro[epoca] = {
+                        "arquivo": nome, "ano": ano, "periodo": list(periodo_busca(epoca, ano)),
+                        "realce": REALCE, **info,
+                    }  # fmt: skip
+                    pe.gravar_json_atomico(destino / f"{ident}.json", registro)
             except Exception as erro:  # uma mancha com problema nao derruba as outras
                 # so o texto das nossas mensagens: erros de rede trazem enderecos e caminhos
                 motivo = str(erro) if type(erro) is ValueError else type(erro).__name__
@@ -393,13 +449,27 @@ def gerar_recortes(
                 if feitos[0] % 20 == 0 or feitos[0] == total:
                     avisar(f"{feitos[0]} de {total} recortes ({time.time() - t0:.0f} s)")
 
-    with ThreadPoolExecutor(max_workers=threads) as pool:
-        try:
-            for futuro in as_completed([pool.submit(um_grupo, g) for g in grupos]):
+    # sem `with`: a saída dele esperaria os grupos em andamento até o fim
+    pool = ThreadPoolExecutor(max_workers=threads, thread_name_prefix=PREFIXO_LEITURA)
+    futuros = []
+    try:
+        futuros = [pool.submit(um_grupo, g) for g in grupos]
+        pendentes = set(futuros)
+        while pendentes:
+            # com prazo: no Windows, uma espera sem prazo segura o Ctrl+C
+            feitas, pendentes = wait(pendentes, timeout=0.2, return_when=FIRST_COMPLETED)
+            for futuro in feitas:
                 futuro.result()
-        except BaseException:  # Ctrl+C: nao comeca grupos novos; o que ja foi gravado fica
-            pool.shutdown(cancel_futures=True)
-            raise
+    except BaseException as erro:
+        parar.set()
+        pool.shutdown(wait=False, cancel_futures=True)
+        if isinstance(erro, KeyboardInterrupt):
+            avisar("Parando: esperando só a leitura em andamento (poucos segundos)...")
+        _esperar_parada(futuros, ESPERA_PARADA_S)
+        with gravacao:  # nenhuma gravação pela metade quando o programa sair
+            pass
+        raise
+    pool.shutdown()
 
     datas = {e: [] for e in EPOCAS}
     prontos = 0

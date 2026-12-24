@@ -1,7 +1,10 @@
 """Testes dos recortes por mancha (sem internet: busca e leitura sao falsas)."""
 
+import _thread
 import importlib.util
 import json
+import threading
+import time
 from datetime import date
 from pathlib import Path
 
@@ -196,3 +199,97 @@ def test_script(projeto, monkeypatch, capsys):
     assert script.main(["--config", str(projeto["config"])]) == 0
     assert "1 de 2 recortes prontos" in capsys.readouterr().out
     assert script.main(["--config", "nao_existe.yaml"]) == 1
+
+
+def test_solo_claro_nao_satura_e_vegetacao_igual():
+    def pixel(*rgb):
+        return pi.realcar(np.array(rgb, np.uint8).reshape(3, 1, 1))[:, 0, 0].astype(int)
+
+    # vegetacao (abaixo do joelho): exatamente a faixa linear de 10 a 130
+    for v in (11, 30, 60, 90):
+        assert (pixel(v, v, v) == 1 + round((v - 10) / 120 * 254)).all()
+    # solo exposto, que antes virava 255 no vermelho: nao estoura e mantem a cor
+    r, g, b = pixel(180, 140, 100)
+    assert 255 > r > g > b and abs((g - 1) / (r - 1) - 130 / 170) < 0.01
+    # mais claro na entrada continua mais claro na saida, e o branco so chega em 255
+    cinzas = [pixel(v, v, v)[0] for v in range(11, 256)]
+    assert cinzas == sorted(cinzas) and cinzas[-1] == 255 and pixel(200, 200, 200)[0] < 250
+    assert (pixel(0, 0, 0) == 0).all()
+
+
+def test_recorte_de_curva_antiga_refaz_as_duas_epocas(projeto):
+    _gerar(projeto)
+    for arq in (projeto["pasta"] / pr.DIR_RECORTES).glob("*.json"):
+        if arq.name == pi.ARQ_RESUMO:
+            continue
+        dados = json.loads(arq.read_text(encoding="utf-8"))
+        for epoca in pi.EPOCAS:
+            del dados[epoca]["realce"]  # como gravava a versao anterior
+        pe.gravar_json_atomico(arq, dados)
+    r = _gerar(projeto)
+    assert r["ja_prontos_antes"] == 0 and r["recortes_prontos"] == 8
+
+
+class LeitorLento(Leitor):
+    """Cada leitura demora; na terceira, chega o Ctrl+C na thread principal."""
+
+    atraso = 0.3
+    soltar = threading.Event()
+
+    def ler(self, *args):
+        img = super().ler(*args)
+        if len(Leitor.lidas) == 3:
+            _thread.interrupt_main()
+        LeitorLento.soltar.wait(self.atraso)
+        return img
+
+
+def _sem_threads_de_leitura(prazo=5.0):
+    fim = time.monotonic() + prazo
+    while any(t.name.startswith(pi.PREFIXO_LEITURA) for t in threading.enumerate()):
+        assert time.monotonic() < fim, "leitura não parou"
+        time.sleep(0.02)
+
+
+def test_ctrl_c_para_logo_sem_recorte_quebrado_e_retoma(projeto):
+    avisos = []
+    LeitorLento.soltar.clear()
+    inicio = time.monotonic()
+    with pytest.raises(KeyboardInterrupt):
+        _gerar(projeto, fabrica_leitor=LeitorLento, threads=2, avisar=avisos.append)
+    assert time.monotonic() - inicio < 3  # sem parar seriam 16 leituras de 0,3 s por duas threads
+    assert any(a.startswith("Parando") for a in avisos)
+    _sem_threads_de_leitura()
+    lidas = len(Leitor.lidas)
+    assert lidas < 16
+    destino = projeto["pasta"] / pr.DIR_RECORTES
+    assert not list(destino.glob("*.tmp-*")) and not (destino / pi.ARQ_RESUMO).exists()
+    registrados = [
+        (destino / d[e]["arquivo"])
+        for d in (pi._ler_json(a) for a in destino.glob("*.json"))
+        for e in pi.EPOCAS
+        if e in d
+    ]
+    assert sorted(registrados) == sorted(destino.glob("*.tif"))  # tudo o que há está registrado
+    r = _gerar(projeto)
+    assert r["recortes_prontos"] == 8 and r["ja_prontos_antes"] == len(registrados)
+
+
+def test_ctrl_c_com_leitura_presa_nao_espera_nem_grava(projeto, monkeypatch):
+    monkeypatch.setattr(pi, "ESPERA_PARADA_S", 0.3)
+    monkeypatch.setattr(LeitorLento, "atraso", 30)
+    LeitorLento.soltar.clear()
+
+    class Preso(LeitorLento):
+        def ler(self, *args):
+            if not Leitor.lidas:
+                threading.Timer(0.2, _thread.interrupt_main).start()
+            return super().ler(*args)
+
+    inicio = time.monotonic()
+    with pytest.raises(KeyboardInterrupt):
+        _gerar(projeto, fabrica_leitor=Preso, threads=1)
+    assert time.monotonic() - inicio < 3
+    LeitorLento.soltar.set()  # a leitura presa volta depois: não pode gravar mais nada
+    _sem_threads_de_leitura()
+    assert not list((projeto["pasta"] / pr.DIR_RECORTES).glob("*.tif"))

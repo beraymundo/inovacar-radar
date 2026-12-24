@@ -11,7 +11,9 @@ Se parar no meio, rode de novo: continua de onde parou e tenta outra vez o que f
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import threading
 from pathlib import Path
 
 import yaml
@@ -20,6 +22,14 @@ from inovacar import execucao as ex
 from inovacar import ponte_imagens as pi
 from inovacar import ponte_revisao as pr
 from inovacar.configuracao import carregar
+
+
+def _sair_sem_esperar() -> None:
+    """Se uma leitura da internet ficou presa, encerra o processo sem esperar por ela."""
+    if any(t.name.startswith(pi.PREFIXO_LEITURA) for t in threading.enumerate()):
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(1)  # seguro: as gravações já terminaram
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -54,7 +64,12 @@ def main(argv: list[str] | None = None) -> int:
             antes_fixo=a.antes_fixo, tentativas=a.tentativas, threads=a.leituras,
         )  # fmt: skip
     except KeyboardInterrupt:
-        print("Interrompido. Rode de novo para continuar.", file=sys.stderr)
+        print(
+            "Interrompido por Ctrl+C. Os recortes já gravados ficam; rode o mesmo comando "
+            "para continuar.",
+            file=sys.stderr,
+        )
+        _sair_sem_esperar()
         return 1
     except (ValueError, OSError, yaml.YAMLError) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
