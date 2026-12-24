@@ -68,6 +68,7 @@ def centro() -> None:
         ctx = p.chromium.launch_persistent_context(
             tmp / "perfil", channel="chrome", headless=True,
             viewport={"width": 1536, "height": 864}, device_scale_factor=1.25,
+            accept_downloads=True,
         )  # fmt: skip
         pg = ctx.new_page()
         pg.goto((PASTA / "revisao.html").as_uri())
@@ -78,7 +79,10 @@ def centro() -> None:
         g.sintetizar_antes(FALAS)
 
         g.ligar()
-        g.fala(FALAS[0], lambda: (g.esperar(1.0), g.rolar(gp.PRELIMINAR)))
+        g.fala(
+            FALAS[0],
+            lambda: (g.esperar(0.5), g.rolar(gp.PRELIMINAR), gp.preencher_responsavel(g)),
+        )
         g.fala(
             FALAS[1],
             lambda: (
@@ -106,11 +110,20 @@ def centro() -> None:
         )
         g.fala(FALAS[4], folga=0.8)
         g.desligar()
+        # fora da gravação: exporta, importa e confere o responsável
+        csv = PASTA / "decisoes.csv"
+        with pg.expect_download() as baixado:
+            pg.click("#exportar")
+        baixado.value.save_as(csv)
+        gp.rodar(["ponte", "revisar", "--config", gp.CONFIG, "--pasta", gp._rel(PASTA),
+                  "--decisoes", gp._rel(csv)])  # fmt: skip
+        gp.conferir_responsavel(csv, PASTA)
         g.montar(gp.QUADROS / "pitch_centro.mp4")
         print(f"pitch_centro.mp4: {g.tempo:.1f} s")
         ctx.close()
 
 
 if __name__ == "__main__":
+    gp.exigir_manchas()
     quadro_validador()
     centro()

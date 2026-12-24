@@ -45,7 +45,7 @@ CONFIG = r"config\lagoa_do_mato.yaml"
 EXE = Path(sys.executable).with_name("inovacar.exe")
 VALIDADOR = os.environ.get("INOVACAR_VALIDADOR", "")
 
-# manchas do vídeo (revisao_R3, seção 5): a preliminar, outra recente e uma antiga
+# manchas do vídeo (revisao_R3, seção 5): a preliminar, outra recente e uma antiga.
 # Manchas da gravação: ids só no ambiente, para o repositório não apontar uma área.
 PRELIMINAR = os.environ.get("INOVACAR_MANCHA_PRELIMINAR", "")
 ANTIGA = os.environ.get("INOVACAR_MANCHA_ANTIGA", "")
@@ -53,6 +53,47 @@ RECENTE = os.environ.get("INOVACAR_MANCHA_RECENTE", "")
 TITULO = "Indícios de perda de vegetação para conferência"
 FAIXA = "Demonstração: decisões sem valor de análise"
 CSS = "../../slides/prototipo/prototipo.css"
+RESPONSAVEL = "setor-demonstração"
+
+
+def exigir_manchas() -> None:
+    """Para com mensagem clara se faltar o id de alguma mancha no ambiente."""
+    faltam = [
+        f"INOVACAR_MANCHA_{nome}"
+        for nome, valor in (("PRELIMINAR", PRELIMINAR), ("ANTIGA", ANTIGA), ("RECENTE", RECENTE))
+        if not valor
+    ]
+    if faltam:
+        raise SystemExit(
+            f"Defina no ambiente: {', '.join(faltam)}. São os ids das manchas mostradas no vídeo "
+            "(coluna id_mancha da proposta); não grave esses ids no repositório."
+        )
+
+
+def preencher_responsavel(g) -> None:
+    """Digita o responsável na página e tira o foco, para as teclas voltarem a ser atalhos."""
+    g.clicar("#responsavel")
+    g.pg.keyboard.type(RESPONSAVEL, delay=55)
+    g.pg.evaluate("() => document.activeElement.blur()")
+
+
+def conferir_responsavel(csv: Path, pasta: Path) -> int:
+    """Confere o responsável no CSV exportado e na proposta já importada; devolve as linhas."""
+    import csv as modulo_csv
+
+    from inovacar import ponte_esquema as pe
+
+    with open(csv, encoding="utf-8-sig", newline="") as f:
+        linhas = list(modulo_csv.DictReader(f))
+    proposta = pe.ler_proposta(pasta).set_index("id_mancha")
+    for ln in linhas:
+        gravado = proposta.loc[ln["id_mancha"], "responsavel"]
+        if ln["responsavel"] != RESPONSAVEL or gravado != RESPONSAVEL:
+            raise RuntimeError(f"Responsável não saiu: CSV={ln['responsavel']!r}, {gravado!r}")
+    if not linhas:
+        raise RuntimeError("CSV sem decisões.")
+    print(f"Responsável conferido em {len(linhas)} decisões (CSV e proposta).")
+    return len(linhas)
 
 
 @contextlib.contextmanager
@@ -231,8 +272,8 @@ def quadros() -> None:
         "<div class=faixa></div>"
         '<img src="mapa_fontes.png" style="position:absolute;left:60px;top:30px;height:800px">'
         '<div style="position:absolute;left:880px;right:80px;top:50px">'
-        '<h2 style="font-size:46px;margin:0 0 10px">Lagoa do Mato (MA): onde o mapa ficou '
-        "velho</h2>"
+        '<h2 style="font-size:46px;margin:0 0 10px">Lagoa do Mato (MA), escolhido por '
+        "ter muita mudança</h2>"
         '<div class=num style="font-size:130px">17,4 mil ha</div>'
         '<p style="font-size:34px">16,6% da vegetação do mapa da FBDS de 2013 têm perda '
         "registrada no PRODES/INPE de 2014 a 2025, em manchas de 1 ha ou mais.</p>"
@@ -240,7 +281,9 @@ def quadros() -> None:
         "não retira polígono onde a vegetação voltou. Consulta de 23/12/2026.</p>"
         '<p style="font-size:27px;color:#6b5a43">Só como indícios a conferir: o radar acrescenta '
         "187 manchas, 672 ha, fora do PRODES e do DETER consultados. Sem precisão medida; rodado "
-        "sobre a máscara do MapBiomas 2024.</p></div>",
+        "sobre a máscara do MapBiomas 2024.</p>"
+        '<p style="font-size:27px;color:#6b5a43">O mapa também mostra PRODES 2026 (preliminar'
+        "), DETER e radar, fora dos 17,4 mil ha.</p></div>",
     )
 
     # 7. medida do radar
@@ -503,12 +546,12 @@ def centro() -> None:
         cartao = '[data-id="{}"] '.format
 
         falas = [
-            "Esta é a página de revisão, sem servidor. Cada proposta traz antes, depois, fonte "
-            "e data.",
+            "Esta é a página de revisão, sem servidor. Cada proposta traz fonte, data e "
+            "imagens recentes, aqui de 2024 e 2026.",
             "Aqui há um aviso: o PRODES de 2026 é preliminar. Sem o contorno, a imagem fica "
             "limpa: havia vegetação; agora, solo exposto. A analista aceita.",
             "Esta perda é antiga, e a tela pede para conferir se a vegetação voltou. Na "
-            "imagem, a área está coberta de novo.",
+            "imagem, a área aparece coberta de vegetação.",
             "A analista recusa e registra o motivo.",
             "As decisões saem em uma planilha.",
             "No terminal, a planilha é importada.",
@@ -522,7 +565,7 @@ def centro() -> None:
         g.ligar()
         g.fala(
             falas[0],
-            lambda: (g.esperar(3.0), g.rolar(PRELIMINAR)),
+            lambda: (g.esperar(1.5), g.rolar(PRELIMINAR), preencher_responsavel(g)),
             folga=1.6,
         )
         g.fala(
@@ -565,6 +608,7 @@ def centro() -> None:
         # comandos reais, fora da gravação (a espera é cortada e avisada na tela)
         a_imp = ["ponte", "revisar", *base_args, "--decisoes", _rel(csv)]
         imp, _ = rodar(a_imp)
+        conferir_responsavel(csv, PASTA)
         with trava():
             a_apl = ["ponte", "aplicar", *base_args, "--validador", VALIDADOR]
             apl, seg = rodar(a_apl)
@@ -623,4 +667,5 @@ def centro() -> None:
 
 
 if __name__ == "__main__":
+    exigir_manchas()
     {"preparar": preparar, "quadros": quadros, "centro": centro}[sys.argv[1]]()

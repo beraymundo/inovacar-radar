@@ -176,3 +176,34 @@ def test_pronuncia_inpe_e_notebook():
     d = narrar.carregar_pronuncia()
     assert narrar.aplicar_pronuncia("O INPE", d) == "O ímpi"
     assert narrar.aplicar_pronuncia("um notebook", d) == "um nôutibuk"
+
+
+def test_gravacao_para_sem_os_ids_das_manchas(monkeypatch):
+    import gravar_ponte as gp
+
+    monkeypatch.setattr(gp, "PRELIMINAR", "x")
+    monkeypatch.setattr(gp, "ANTIGA", "")
+    monkeypatch.setattr(gp, "RECENTE", "")
+    with pytest.raises(SystemExit) as erro:
+        gp.exigir_manchas()
+    assert "INOVACAR_MANCHA_ANTIGA, INOVACAR_MANCHA_RECENTE" in str(erro.value)
+    monkeypatch.setattr(gp, "ANTIGA", "y")
+    monkeypatch.setattr(gp, "RECENTE", "z")
+    gp.exigir_manchas()
+
+
+def test_responsavel_conferido_no_csv_e_na_proposta(tmp_path, monkeypatch):
+    import gravar_ponte as gp
+    import pandas as pd
+
+    from inovacar import ponte_esquema as pe
+
+    csv = tmp_path / "d.csv"
+    csv.write_text(f"id_mancha,responsavel\na,{gp.RESPONSAVEL}\n", encoding="utf-8-sig")
+    tabela = pd.DataFrame({"id_mancha": ["a"], "responsavel": [gp.RESPONSAVEL]})
+    monkeypatch.setattr(pe, "ler_proposta", lambda pasta: tabela)
+    assert gp.conferir_responsavel(csv, tmp_path) == 1
+    tabela["responsavel"] = None
+    with pytest.raises(RuntimeError):
+        gp.conferir_responsavel(csv, tmp_path)
+

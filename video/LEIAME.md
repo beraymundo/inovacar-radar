@@ -11,7 +11,7 @@ Teste de vozes: `.venv\Scripts\python.exe video\narrar.py` (grava em `video\said
 Cena do roteiro: `html` (arquivo relativo ao roteiro ou URL), `texto` (narração), `js_passos` (JS executado entre capturas, p.ex. navegar num mapa folium/Leaflet; a cena divide o tempo entre as capturas), `espera_ms`, `pausa`. A duração da cena é a da narração mais `pausa` (0,6 s). `--legenda` queima o texto narrado na imagem.
 
 ## Vídeos com a ponte
-Precisam de `saidas\lagoa_do_mato\ponte_demo` (proposta da ponte) e da variável `INOVACAR_VALIDADOR` com o caminho do `validator.py` publicado pela Dataprev (programa à parte, GPL-3.0, não versionado). As manchas mostradas vêm de `INOVACAR_MANCHA_PRELIMINAR`, `INOVACAR_MANCHA_ANTIGA` e `INOVACAR_MANCHA_RECENTE` (ids da sua proposta; não são versionados). Só uma tarefa pesada por vez.
+Precisam de `saidas\lagoa_do_mato\ponte_demo` (proposta da ponte) e da variável `INOVACAR_VALIDADOR` com o caminho do `validator.py` publicado pela Dataprev (programa à parte, GPL-3.0, não versionado). Também de `INOVACAR_MANCHA_PRELIMINAR`, `INOVACAR_MANCHA_ANTIGA` e `INOVACAR_MANCHA_RECENTE` (ids das manchas mostradas; não versionar). As manchas mostradas vêm de `INOVACAR_MANCHA_PRELIMINAR`, `INOVACAR_MANCHA_ANTIGA` e `INOVACAR_MANCHA_RECENTE` (ids da sua proposta; não são versionados). Só uma tarefa pesada por vez.
 
 Protótipo (`video\saida\prototipo_ponte.mp4`):
 

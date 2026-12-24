@@ -2,7 +2,7 @@
 titulo: Pitch InovaCAR, com a ponte
 cenas:
 - html: ../slides/pitch_ponte/s1.html
-  texto: No mapa, esta área é vegetação. Na imagem de 2026, já não parece ser. O INPE registrou a mudança. Falta levar essa informação aos mapas de referência do Cadastro Ambiental Rural.
+  texto: No mapa, esta área é vegetação. Na imagem de 2026, já não parece ser. O INPE registrou a mudança. Levar essa informação aos mapas de referência do Cadastro Ambiental Rural ainda exige trabalho técnico.
   pausa: 0.4
 - html: ../slides/pitch_ponte/s2.html
   texto: 'Quando o mapa de referência envelhece, a checagem automática pode falhar e a analista do estado repete o trabalho à mão. Refazer tudo pode levar anos. O desafio pede outro caminho: incorporar, de forma contínua, os dados de desmatamento.'
