@@ -255,3 +255,10 @@ def test_ladrilhos_preservam_a_area():
     assert lad.area_ha() == pytest.approx(esperado)
     assert len(lad.quadros) > 10
     assert lad.dentro_ha(caixa(-500, -500, 20000, 20000)) == pytest.approx(esperado)
+
+
+def test_radar_sem_epocas_explica(proj):
+    cfg = configuracao.carregar(proj["config"])
+    cfg.epocas.clear()
+    with pytest.raises(ValueError, match="épocas no YAML"):
+        propor(cfg, pe.ler_config_ponte(proj["config"]), proj["pasta"], hoje=HOJE)

@@ -408,6 +408,11 @@ def propor(cfg, ponte: dict, pasta: Path, **opcoes) -> dict:
         dado = opcoes.get(fonte.lower())
         caminho = Path(dado or padroes[fonte] or "")
         if caminho.is_file():
+            if fonte == pe.FONTE_RADAR and not cfg.epocas:
+                raise ValueError(
+                    f"O radar em {caminho} precisa das épocas no YAML (seção epocas), de onde saem "
+                    "as datas de cada indício. Inclua a seção, ou use --fontes prodes deter."
+                )
             caminhos[fonte] = caminho
         elif dado:
             raise ValueError(f"Arquivo não encontrado: {dado}.")
