@@ -181,3 +181,14 @@ def test_yaml_das_areas(area, ano):
     assert dados["arquivo"] == RAIZ / "dados" / "base_referencia" / f"{area}.gpkg"
     assert dados["prodes"] == RAIZ / "dados" / area / "prodes_ponte.gpkg"
     assert configuracao.carregar(arquivo).prodes == RAIZ / "dados" / area / "prodes.gpkg"
+
+
+@pytest.mark.parametrize("quantas, frase", [(1, "1 mancha aceita."), (2, "2 manchas aceitas.")])
+def test_contagem_das_aceitas_no_singular_e_no_plural(proj, capsys, quantas, frase):
+    assert ponte(proj, "propor") == 0
+    ids = pe.ler_proposta(proj["pasta"])["id_mancha"].tolist()[:quantas]
+    csv = decidir(proj, "d.csv", [(i, "aceita", "") for i in ids])
+    assert ponte(proj, "revisar", "--decisoes", csv) == 0
+    capsys.readouterr()
+    assert ponte(proj, "aplicar") == 0
+    assert frase in capsys.readouterr().out

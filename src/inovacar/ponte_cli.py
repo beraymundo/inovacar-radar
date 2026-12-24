@@ -133,7 +133,8 @@ def _aplicar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
     if len(sem_efeito) > 3:
         print(f"Aviso: mais {len(sem_efeito) - 3} manchas na mesma situação.")
     prefixo = "Simulação (nada gravado)" if r["simulado"] else f"Versão {r['versao']} criada"
-    print(f"{prefixo}: {r['n_manchas']} manchas aceitas.")
+    n = r["n_manchas"]
+    print(f"{prefixo}: {n} {'mancha aceita' if n == 1 else 'manchas aceitas'}.")
     print(f"  Retirada da vegetação: {_ha(r['area_removida_ha'])} ha")
     print(f"  Acrescentada à área antropizada: {_ha(r['area_acrescentada_ha'])} ha")
     print(f"  Já estava como antropizada: {_ha(r['sobreposicao_previa_ha'])} ha")
