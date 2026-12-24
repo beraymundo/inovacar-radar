@@ -440,6 +440,15 @@ def propor(cfg, ponte: dict, pasta: Path, **opcoes) -> dict:
         _metrico(congeladas, cfg.epsg, pe.ARQ_PROPOSTA) if n_congeladas else np.array([], object)
     )
     if n_congeladas:
+        # a base pode ter mudado: area_ha e sempre medida na vegetacao atual
+        areas = [round(ladrilhos.dentro_ha(g), 4) for g in geoms_congeladas]
+        mudaram = int((np.abs(congeladas["area_ha"].to_numpy(float) - areas) > 0.01).sum())
+        congeladas = congeladas.assign(area_ha=areas)
+        if mudaram:
+            avisos.append(
+                f"{mudaram} mancha(s) já decidida(s) com area_ha diferente na base atual: a área "
+                "foi medida de novo; geometria e decisão não mudaram."
+            )
         ids = set(congeladas["id_mancha"])
         candidatos = [c for c in candidatos if c["id_mancha"] not in ids]
     if candidatos:

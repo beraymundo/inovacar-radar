@@ -1,6 +1,7 @@
 """Linha de comando da ponte, com os dados sinteticos (ver tests/ponte_dados.py)."""
 
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -64,7 +65,9 @@ def test_fluxo_completo(proj, capsys):
     assert [e["etapa"] for e in etapas][:3] == ["ponte propor", "ponte revisar", "ponte revisar"]
     assert etapas[-1]["status"] == "erro" and all(e["duracao_s"] >= 0 for e in etapas)
     medidas = json.loads((pasta / pe.ARQ_MEDIDAS).read_text(encoding="utf-8"))
-    assert {"propor", "revisar", "aplicar", "desfazer"} <= set(medidas["desempenho"])
+    assert set(medidas["desempenho"]) == {
+        "propor", "revisar_pagina", "revisar_importar", "aplicar_simular", "aplicar", "desfazer",
+    }  # fmt: skip
     assert medidas["proposta"]["n_manchas"] == len(ids)
     assert medidas["aplicada"]["v0001"]["area_removida_ha"] > 0
 
@@ -100,6 +103,50 @@ def test_arquivo_aberto_em_outro_programa(proj, capsys, monkeypatch):
     assert "QGIS" in capsys.readouterr().err
     assert pe.sha256_arquivo(proj["pasta"] / pe.ARQ_PROPOSTA) == antes
     assert not list(proj["pasta"].glob("*.tmp-*"))
+
+
+def test_nada_a_aplicar_nao_sobrescreve_desempenho(proj, capsys, monkeypatch):
+    pasta = proj["pasta"]
+    assert ponte(proj, "propor") == 0
+    ident = pe.ler_proposta(pasta)["id_mancha"].iloc[0]
+    csv = decidir(proj, "d.csv", [(ident, "aceita", "")])
+    assert ponte(proj, "revisar", "--decisoes", csv) == 0
+    assert ponte(proj, "aplicar") == 0
+    caminho = pasta / pe.ARQ_MEDIDAS
+    medidas = json.loads(caminho.read_text(encoding="utf-8"))
+    for chave in ("aplicar", "revisar_importar"):
+        medidas["desempenho"][chave]["duracao_s"] = 999
+    pe.gravar_json_atomico(caminho, medidas)
+    assert ponte(proj, "aplicar") == 0  # nada a aplicar
+    assert ponte(proj, "revisar", "--decisoes", csv) == 0  # nada muda
+    assert ponte(proj, "revisar") == 0
+    desempenho = json.loads(caminho.read_text(encoding="utf-8"))["desempenho"]
+    assert desempenho["aplicar"]["duracao_s"] == desempenho["revisar_importar"]["duracao_s"] == 999
+
+    # o validador que vier em "nada a aplicar" aparece na tela
+    def falso(*a, **k):
+        return {"nada_a_aplicar": True, "n_manchas": 1, "versao": "v0001",
+                "validador": {"resultado": "nao_executado", "motivo": "teste"}}  # fmt: skip
+
+    monkeypatch.setattr("inovacar.ponte_versoes.aplicar", falso)
+    capsys.readouterr()
+    assert ponte(proj, "aplicar") == 0
+    assert "Validador oficial: nao executado (teste)" in capsys.readouterr().out
+
+
+def test_proposta_travada_da_mensagem_clara(proj, capsys):
+    assert ponte(proj, "propor") == 0
+    trava = sqlite3.connect(proj["pasta"] / pe.ARQ_PROPOSTA)
+    try:
+        trava.execute("BEGIN EXCLUSIVE")
+        trava.execute("create table trava(a)")
+        capsys.readouterr()
+        assert ponte(proj, "revisar") == 1
+        erro = capsys.readouterr().err
+    finally:
+        trava.rollback()
+        trava.close()
+    assert "feche o arquivo" in erro and "locked" not in erro
 
 
 def test_ajuda(capsys):

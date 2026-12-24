@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,7 @@ MSG_DECISOES = (
     "As decisões continuam gravadas; para tirar uma mancha de vez, recuse-a e aplique de novo."
 )
 SEM_EFEITO = "não retira nada da vegetação."
+DIR_INCOMPLETAS = "_incompletas"
 MSG_CONFERIR = "Checagem falhou, nenhuma versão foi criada: {motivo}"
 
 _CODIGO_VALIDADOR = """\
@@ -480,8 +482,8 @@ def _atualizar_medidas(pasta: Path, proposta, versao: str, areas: dict) -> None:
     try:
         dados = json.loads(caminho.read_text(encoding="utf-8"))
         assert isinstance(dados, dict)
-    except (OSError, ValueError, AssertionError):
-        dados = {}
+    except (FileNotFoundError, ValueError, AssertionError):
+        dados = {}  # outro erro de leitura sobe: nao sobrescrever o que nao foi lido
     dados.setdefault("aplicada", {})[versao] = areas
     dados["decisoes"] = {
         s: {
@@ -493,7 +495,78 @@ def _atualizar_medidas(pasta: Path, proposta, versao: str, areas: dict) -> None:
     pe.gravar_json_atomico(caminho, dados)
 
 
+def _separar_incompletas(pasta: Path, historico: dict) -> list[str]:
+    """Trata o que uma execucao interrompida deixou em versoes\\ e devolve os avisos.
+
+    Temporarios do programa (.tmp-*) sao apagados. Pasta vNNNN que nao consta no historico
+    nunca foi registrada: e movida para versoes\\_incompletas (nada e apagado, caso o
+    historico e que tenha se perdido). Versao registrada nao e tocada.
+    """
+    dir_versoes = pasta / pe.DIR_VERSOES
+    if not dir_versoes.is_dir():
+        return []
+    registradas = {e["para"] for e in historico["eventos"]}
+    avisos = []
+    for item in sorted(dir_versoes.iterdir()):
+        if not item.is_dir():
+            continue
+        if re.fullmatch(r"\.tmp-[0-9a-f]{8}", item.name):
+            shutil.rmtree(item, ignore_errors=True)
+        elif re.fullmatch(r"v\d{4,}", item.name) and item.name not in registradas:
+            destino = dir_versoes / DIR_INCOMPLETAS / f"{item.name}-{uuid.uuid4().hex[:8]}"
+            try:
+                destino.parent.mkdir(exist_ok=True)
+                item.rename(destino)
+            except OSError:
+                raise ValueError(
+                    f"A pasta {item} sobrou de uma execução interrompida e não consegui movê-la: "
+                    "feche o programa que usa o arquivo e aplique de novo."
+                ) from None
+            avisos.append(
+                f"Uma execução anterior foi interrompida: {item.name}, sem registro no histórico, "
+                f"foi movida para {destino}. As decisões não mudaram."
+            )
+    return avisos
+
+
+def _conferir_base_proposta(pasta: Path, sha_base: str) -> list[str]:
+    """Para se a base nao e a que `propor` mediu; sem como saber, devolve um aviso."""
+    try:
+        dados = json.loads((pasta / pe.ARQ_PROPOSTA_JSON).read_text(encoding="utf-8"))
+        esperado = dados["entradas"]["base"]["sha256"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return ["Sem proposta.json legível: não conferi se a base é a mesma usada em 'propor'."]
+    if esperado != sha_base:
+        raise ValueError(
+            "A base não é a mesma usada em 'propor'. Rode 'inovacar ponte propor' de novo com "
+            "esta base (--atualizar mantém as decisões) ou informe a base certa. "
+            "Nada foi gravado."
+        )
+    return []
+
+
 # --- validador oficial ------------------------------------------------------------------
+
+
+def _validar_atual(pasta: Path, base: Path, versao: str | None, validador: Path,
+                   gravar: bool, avisos: list) -> tuple[Path, dict]:  # fmt: skip
+    """Valida a versao atual (ou a base de entrada, se nada foi aplicado ainda)."""
+    if versao is None:
+        arquivo, manifesto = base, None
+        ausentes = [c for c in pe.CAMADAS_OBRIGATORIAS if pe.nome_camada(base, c) is None]
+        conjunto = "parcial" if ausentes else "completo"
+    else:
+        arquivo = pasta / pe.DIR_VERSOES / versao / pe.ARQ_BASE_VERSAO
+        manifesto = _conferir_versao(pasta, versao)
+        conjunto = manifesto["conjunto"]
+    resultado = _rodar_validador(validador, arquivo, conjunto)
+    if manifesto is not None and gravar:
+        manifesto["validador"] = resultado
+        try:
+            pe.gravar_json_atomico(arquivo.parent / pe.ARQ_MANIFESTO, manifesto)
+        except (OSError, ValueError) as erro:
+            avisos.append(f"Não gravei o resultado do validador no manifesto: {erro}")
+    return arquivo, resultado
 
 
 def _rodar_validador(validador: Path, base: Path, conjunto: str) -> dict:
@@ -555,6 +628,7 @@ def aplicar(pasta: Path, base: Path, epsg: int, simular: bool = False,
     sha_base = pe.sha256_arquivo(base)
     dir_versoes = pasta / pe.DIR_VERSOES
     dir_v0 = dir_versoes / VERSAO_ORIGINAL
+    recuperados = [] if simular else _separar_incompletas(pasta, historico)
 
     manifesto0 = None
     ja_aplicadas = set()
@@ -567,11 +641,17 @@ def aplicar(pasta: Path, base: Path, epsg: int, simular: bool = False,
         ja_aplicadas = {
             (m["id_mancha"], m["sha_geom"]) for m in _ler_manifesto(pasta, atual)["manchas"]
         }
-    elif dir_v0.exists():
-        raise ValueError(f"Há {dir_v0} sem histórico (execução interrompida). Use outra --pasta.")
+    avisos = recuperados + _conferir_base_proposta(pasta, sha_base)
     if {(m["id_mancha"], m["sha_geom"]) for m in registro} == ja_aplicadas:
-        return {"nada_a_aplicar": True, "simulado": simular, "versao": atual or VERSAO_ORIGINAL,
-                "n_manchas": len(registro)}  # fmt: skip
+        nada = {"nada_a_aplicar": True, "simulado": simular,
+                "versao": atual or VERSAO_ORIGINAL, "n_manchas": len(registro),
+                "avisos": avisos}  # fmt: skip
+        if validador is not None:
+            arquivo, resultado_validador = _validar_atual(
+                pasta, base, atual, validador, not simular, avisos
+            )
+            nada.update(base=str(arquivo), validador=resultado_validador)
+        return nada
 
     origem = dir_v0 / pe.ARQ_BASE_VERSAO if manifesto0 else base
     nomes = {alvo: pe.nome_camada(origem, alvo) for alvo in pe.CAMADAS_PONTE}
@@ -580,7 +660,6 @@ def aplicar(pasta: Path, base: Path, epsg: int, simular: bool = False,
         raise ValueError(f"A base não tem a camada {', '.join(ausentes_ponte)}.")
     ausentes = [c for c in pe.CAMADAS_OBRIGATORIAS if pe.nome_camada(origem, c) is None]
     conjunto = "parcial" if ausentes else "completo"
-    avisos = []
     if ausentes:
         avisos.append(f"Conjunto parcial: a base não tem {', '.join(ausentes)}.")
     nome_veg, nome_antr = nomes[pe.CAMADA_VEGETACAO], nomes[pe.CAMADA_ANTROPIZADA]
@@ -710,15 +789,22 @@ def aplicar(pasta: Path, base: Path, epsg: int, simular: bool = False,
         if sem_versoes and dir_versoes.is_dir() and not any(dir_versoes.iterdir()):
             dir_versoes.rmdir()
 
+    # daqui em diante a versao existe e esta no historico: falha so vira aviso
     final = dir_versoes / versao / pe.ARQ_BASE_VERSAO
     if validador is not None:
-        manifesto["validador"] = _rodar_validador(validador, final, conjunto)
-        pe.gravar_json_atomico(final.parent / pe.ARQ_MANIFESTO, manifesto)
+        try:
+            manifesto["validador"] = _rodar_validador(validador, final, conjunto)
+            pe.gravar_json_atomico(final.parent / pe.ARQ_MANIFESTO, manifesto)
+        except Exception as erro:  # noqa: B902
+            avisos.append(f"Versão criada, mas não registrei o resultado do validador: {erro}")
     areas = {
         k: checagens[k]
         for k in ("area_removida_ha", "area_acrescentada_ha", "sobreposicao_previa_ha")
     }
-    _atualizar_medidas(pasta, proposta, versao, areas)
+    try:
+        _atualizar_medidas(pasta, proposta, versao, areas)
+    except Exception as erro:  # noqa: B902
+        avisos.append(f"Versão criada, mas {pe.ARQ_MEDIDAS} não foi atualizado: {erro}")
     return {
         **resultado,
         "versao": versao,

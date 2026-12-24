@@ -67,7 +67,7 @@ def _ha(valor: float) -> str:
     return f"{valor:,.2f}".replace(",", " ").replace(".", ",")
 
 
-def _propor(cfg: Configuracao, ponte: dict, pasta: Path, args) -> None:
+def _propor(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
     from inovacar.ponte_proposta import propor
 
     nomes = ("base", "prodes", "deter", "radar", "desde", "area_min_ha", "fontes", "refazer",
@@ -82,9 +82,10 @@ def _propor(cfg: Configuracao, ponte: dict, pasta: Path, args) -> None:
     for aviso in r["avisos"]:
         print(f"Aviso: {aviso}")
     print(f"Arquivos em {pasta}")
+    return "propor"
 
 
-def _revisar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> None:
+def _revisar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
     from inovacar import ponte_revisao
 
     if args.decisoes:
@@ -92,40 +93,39 @@ def _revisar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> None:
         print(f"Importadas {r['linhas']} linhas; {r['alteradas']} decisões mudaram.")
         print(f"Aceitas: {r['aceitas']}  Recusadas: {r['recusadas']}  "
               f"Pendentes: {r['pendentes']}")  # fmt: skip
-        return
+        return "revisar_importar" if r["alteradas"] else None
     nomes = ("limite", "fonte", "situacao", "ids", "titulo")
     opcoes = {n: getattr(args, n) for n in nomes if getattr(args, n) is not None}
     pagina = ponte_revisao.gerar_pagina(cfg, pasta, ponte=ponte, **opcoes)
     print(f"Página de revisão: {pagina}")
     print(f"Planilha (alternativa): {pasta / pe.ARQ_DECISOES_MODELO}")
     print("Depois: inovacar ponte revisar --config ... --decisoes <arquivo.csv>")
+    return "revisar_pagina"
 
 
-def _conferir_base_da_proposta(pasta: Path, base: Path) -> None:
-    """Avisa se `aplicar` usa uma base diferente da que `propor` mediu."""
-    try:
-        dados = json.loads((pasta / pe.ARQ_PROPOSTA_JSON).read_text(encoding="utf-8"))
-        esperado = dados["entradas"]["base"]["sha256"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return
-    if base.is_file() and pe.sha256_arquivo(base) != esperado:
-        print("Aviso: a base difere da usada em 'propor'; as áreas propostas podem não valer.")
+def _mostrar_validador(r: dict) -> None:
+    v = r["validador"]
+    motivo = f" ({v['motivo']})" if v.get("motivo") else ""
+    print(f"Validador oficial: {v['resultado'].replace('_', ' ')}{motivo}")
 
 
-def _aplicar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> None:
+def _aplicar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
     from inovacar import ponte_versoes
 
     base = args.base or ponte.get("arquivo")
     if not base:
         raise ValueError("Informe --base ou base_referencia.arquivo no YAML.")
-    _conferir_base_da_proposta(pasta, Path(base))
     r = ponte_versoes.aplicar(
         pasta, Path(base), cfg.epsg, simular=args.simular, validador=args.validador
     )
     if r["nada_a_aplicar"]:
+        for aviso in r.get("avisos", []):
+            print(f"Aviso: {aviso}")
         print(f"Nada a aplicar: as manchas aceitas ({r['n_manchas']}) são as da versão "
               f"{r['versao']}.")  # fmt: skip
-        return
+        if r.get("validador"):
+            _mostrar_validador(r)
+        return None
     sem_efeito = [a for a in r["avisos"] if a.endswith(ponte_versoes.SEM_EFEITO)]
     for aviso in r["avisos"]:
         if aviso not in sem_efeito[3:]:
@@ -138,21 +138,21 @@ def _aplicar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> None:
     print(f"  Acrescentada à área antropizada: {_ha(r['area_acrescentada_ha'])} ha")
     print(f"  Já estava como antropizada: {_ha(r['sobreposicao_previa_ha'])} ha")
     if r["simulado"]:
-        return
+        return "aplicar_simular"
     print(f"Base nova: {r['base']}")
     if args.validador:
-        v = r["validador"]
-        motivo = f" ({v['motivo']})" if v.get("motivo") else ""
-        print(f"Validador oficial: {v['resultado'].replace('_', ' ')}{motivo}")
+        _mostrar_validador(r)
+    return "aplicar"
 
 
-def _desfazer(cfg: Configuracao, ponte: dict, pasta: Path, args) -> None:
+def _desfazer(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
     from inovacar import ponte_versoes
 
     r = ponte_versoes.desfazer(pasta, args.para)
     print(f"Versão atual: {r['versao']} (antes: {r['de']}).")
     print(f"Base: {r['base']}")
     print(r["mensagem"])
+    return "desfazer"
 
 
 ACOES = {"propor": _propor, "revisar": _revisar, "aplicar": _aplicar, "desfazer": _desfazer}
@@ -191,8 +191,9 @@ def main(argv: list[str] | None = None) -> int:
         pasta = args.pasta or cfg.raiz / "saidas" / cfg.slug / "ponte"
         nome = f"ponte {args.acao}"
         with ex.etapa(nome, pasta, args, _area_km2(cfg)):
-            ACOES[args.acao](cfg, ponte, pasta, args)
-        _guardar_desempenho(pasta, args.acao)
+            feito = ACOES[args.acao](cfg, ponte, pasta, args)
+        if feito:  # quem nao fez o trabalho nao sobrescreve a medida de quem fez
+            _guardar_desempenho(pasta, feito)
     except PermissionError as erro:
         arquivo = Path(erro.filename).name if erro.filename else "o arquivo"
         print(f"Erro: {pe.MSG_ABERTO.format(nome=arquivo)}", file=sys.stderr)
@@ -201,6 +202,8 @@ def main(argv: list[str] | None = None) -> int:
         ValueError, OSError, yaml.YAMLError,
         pyogrio.errors.DataSourceError, pyogrio.errors.DataLayerError,
     ) as erro:  # fmt: skip
+        if "database is locked" in str(erro):
+            erro = "Um GeoPackage está travado: feche o arquivo no QGIS ou no programa que o usa."
         print(f"Erro: {erro}", file=sys.stderr)
         return 1
     return 0

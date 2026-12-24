@@ -1,9 +1,15 @@
 """Testes da revisao da ponte: pagina local e importacao das decisoes (sem internet)."""
 
+import base64
 import csv
 import io
 import json
+import os
 import re
+import subprocess
+import time
+from html import unescape
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -91,7 +97,7 @@ def test_filtros_limite_e_totais_da_proposta_inteira(projeto):
     cfg, pasta = projeto["cfg"], projeto["pasta"]
     html = pr.gerar_pagina(cfg, pasta, limite=1).read_text(encoding="utf-8")
     assert html.count('<article class="cartao"') == 1
-    assert "1 das 4 manchas" in html and 'data-fora-n="3"' in html
+    assert "1 das 4 manchas" in html
     html = pr.gerar_pagina(cfg, pasta, fonte="radar").read_text(encoding="utf-8")
     assert html.count('<article class="cartao"') == 1
     html = pr.gerar_pagina(cfg, pasta, ids=",".join(_ids(projeto)[:2])).read_text("utf-8")
@@ -177,15 +183,19 @@ def test_uma_linha_ruim_cancela_tudo(projeto, linha, trecho):
     assert not (projeto["pasta"] / pe.ARQ_DECISOES_LOG).exists()
 
 
+# valores inventados, montados em partes para o repositorio nao ter nada com cara de dado real
+_HEX = "0A1B" * 8
+
+
 @pytest.mark.parametrize(
     "valor",
     [
-        "111.222.333-44",
-        "CPF 11122233344",
-        "11.222.333/0001-44",
-        "fulano@exemplo.org",
-        "MA-2105922-0123456789ABCDEF0123456789ABCDEF",
-        "ma-2105922-0123.4567.89AB.CDEF.0123.4567.89AB.CDEF",
+        ".".join(["000"] * 3) + "-00",
+        "CPF " + "0" * 11,
+        "00.000.000" + "/0000-00",
+        "alguem" + "@" + "exemplo.org",
+        "-".join(["MA", "0" * 7, _HEX]),
+        "-".join(["ma", "0" * 7, ".".join(["0a1b"] * 8)]),
     ],
 )
 @pytest.mark.parametrize("campo", ["motivo", "responsavel"])
@@ -226,3 +236,137 @@ def test_cabecalho_incompleto(projeto):
     arq.write_text("id_mancha,situacao\n", encoding="utf-8")
     with pytest.raises(ValueError, match="Faltam colunas"):
         pr.importar_decisoes(projeto["pasta"], arq)
+
+
+# --- falhas achadas no teste independente (docs\teste_ponte.md) ---------------------------
+
+CHROME = os.environ.get("INOVACAR_CHROME") or (
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+)
+
+
+def _no_navegador(projeto, tmp_path, acoes: str) -> dict:
+    """Abre a pagina atual no Chrome headless (mesmo perfil), age e devolve o que a tela diz."""
+    fim = (
+        """
+    var csv = "";
+    URL.createObjectURL = function (b) {
+      b.text().then(function (t) { csv = t; }); return "blob:x"; };
+    HTMLAnchorElement.prototype.click = function () {};
+    """
+        + acoes
+        + """
+    document.getElementById("exportar").click();
+    setTimeout(function () {
+      var p = document.createElement("pre"); p.id = "saida";
+      p.textContent = btoa(unescape(encodeURIComponent(JSON.stringify({
+        csv: csv, aviso: document.getElementById("pendencias").textContent,
+        totais: Array.from(document.querySelectorAll(".total b")).map(function (b) {
+          return Number(b.textContent); }),
+        selos: Array.from(document.querySelectorAll(".selo")).map(function (b) {
+          return b.textContent; })}))));
+      document.body.appendChild(p); }, 300);
+    """
+    )
+    pagina = projeto["pasta"] / pe.ARQ_REVISAO
+    copia = tmp_path / "pagina.html"
+    copia.write_text(
+        pagina.read_text(encoding="utf-8").replace("</body>", f"<script>{fim}</script></body>"),
+        encoding="utf-8",
+    )
+    saida = subprocess.run(
+        [CHROME, "--headless=new", "--disable-gpu", "--no-first-run",
+         f"--user-data-dir={tmp_path / 'perfil'}", "--virtual-time-budget=3000", "--dump-dom",
+         copia.as_uri()],
+        capture_output=True, timeout=90,
+    ).stdout.decode("utf-8", "replace")  # fmt: skip
+    achado = re.search(r'<pre id="saida">([^<]+)</pre>', saida)
+    assert achado, "o navegador não devolveu a página"
+    return json.loads(base64.b64decode(achado.group(1)))
+
+
+def _clicar(ident: str, classe: str = "aceitar") -> str:
+    return f"""document.querySelector('[data-id="{ident}"] .{classe}').click();"""
+
+
+@pytest.mark.skipif(not Path(CHROME).exists(), reason="sem Chrome para o teste de navegador")
+def test_decisoes_sobrevivem_entre_paginas_e_importacao(projeto, tmp_path):
+    cfg, pasta = projeto["cfg"], projeto["pasta"]
+    ids = pe.ler_proposta(pasta).set_index("fonte_principal")["id_mancha"]
+    radar, deter = ids["RADAR"], ids["DETER"]
+
+    pr.gerar_pagina(cfg, pasta)
+    _no_navegador(projeto, tmp_path, _clicar(deter))
+    pr.gerar_pagina(cfg, pasta, fonte="radar")
+    r = _no_navegador(projeto, tmp_path, _clicar(radar))
+    assert "2 decisão(ões)" in r["aviso"] and "1 de manchas fora" in r["aviso"]
+    assert r["totais"] == [2, 2, 0]
+    assert deter in r["csv"] and radar in r["csv"]
+    pr.gerar_pagina(cfg, pasta)
+    r = _no_navegador(projeto, tmp_path, "")
+    assert r["selos"].count("Aceita") == 2 and r["totais"] == [2, 2, 0]
+
+    # importadas: nao voltam como pendencia
+    arq = tmp_path / "decisoes.csv"
+    arq.write_bytes(("\ufeff" + r["csv"].lstrip("\ufeff")).encode("utf-8"))
+    assert pr.importar_decisoes(pasta, arq)["alteradas"] == 2
+    pr.gerar_pagina(cfg, pasta)
+    r = _no_navegador(projeto, tmp_path, "")
+    assert r["aviso"] == "" and r["csv"] == "" and r["totais"] == [2, 2, 0]
+
+    # decisao guardada e nao importada perde para uma mais nova gravada na proposta
+    _no_navegador(projeto, tmp_path, _clicar(deter, "limpar"))
+    time.sleep(1.1)
+    pr.importar_decisoes(pasta, _csv(projeto, [(deter, "recusada", "limite_errado")]))
+    pr.gerar_pagina(cfg, pasta)
+    r = _no_navegador(projeto, tmp_path, "")
+    assert r["aviso"] == "" and r["csv"] == "" and r["totais"] == [2, 1, 1]
+
+
+def test_pagina_parcial_leva_a_proposta_inteira_e_mantem_a_chave(projeto):
+    cfg, pasta = projeto["cfg"], projeto["pasta"]
+
+    def _partes(**opcoes):
+        html = pr.gerar_pagina(cfg, pasta, **opcoes).read_text(encoding="utf-8")
+        todas = json.loads(unescape(re.search(r'data-todas="([^"]*)"', html).group(1)))
+        return re.search(r'data-chave="(\w+)"', html).group(1), [t[0] for t in todas]
+
+    chave, ids = _partes()
+    assert _partes(fonte="radar") == (chave, ids) and len(ids) == 4
+    pr.importar_decisoes(pasta, _csv(projeto, [(ids[0], "aceita")]))
+    assert _partes(limite=1) == (chave, ids)
+
+
+def test_nota_de_perda_posterior_a_imagem(projeto):
+    _rasters(projeto)
+    proposta = pe.ler_proposta(projeto["pasta"])
+    deter = proposta.index[proposta["fonte_principal"] == "DETER"][0]
+    proposta.loc[deter, ["deter_data_inicio", "deter_data_fim"]] = "2026-10-01"
+    pe.gravar_proposta(proposta, projeto["pasta"])
+    html = pr.gerar_pagina(projeto["cfg"], projeto["pasta"]).read_text(encoding="utf-8")
+    assert html.count("A perda pode ser posterior a esta imagem.") == 1
+
+
+@pytest.mark.parametrize(
+    "corpo, trecho",
+    [
+        ('{a},aceita,"' + "x" * 140_000 + '",,,\n', "malformado"),
+        ('{a},recusada,"aberta,,,\n{b},aceita,,,,\n', "malformado"),
+        ('{a},recusada,"aberta,,,\n{b},aceita,fechada",,,\n', "quebra de linha"),
+        ("{a},aceita,,,1900-01-01,\n", "decidido_em"),
+    ],
+)
+def test_csv_estragado_cancela_com_mensagem(projeto, corpo, trecho):
+    a, b, *_ = _ids(projeto)
+    arq = projeto["raiz"] / "ruim.csv"
+    texto = ",".join(pe.CABECALHO_CSV) + "\n" + corpo.replace("{a}", a).replace("{b}", b)
+    arq.write_text(texto, encoding="utf-8")
+    with pytest.raises(ValueError, match=trecho):
+        pr.importar_decisoes(projeto["pasta"], arq)
+    assert set(pe.ler_proposta(projeto["pasta"])["situacao"]) == {"pendente"}
+
+
+def test_texto_do_radar_com_duas_epocas(projeto):
+    html = pr.gerar_pagina(projeto["cfg"], projeto["pasta"]).read_text(encoding="utf-8")
+    assert "indício nas épocas 2025 e 2026; primeira janela comparada: 31/08/2024" in html
+    assert "época 2026; janela comparada: 31/08/2024 a 31/08/2026" in html

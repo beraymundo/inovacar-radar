@@ -438,3 +438,82 @@ def test_validador_oficial(amb):
     _propor(pasta, _linha((300, 300, 500, 500)), _linha((900, 1000, 1100, 1200), ano=2022))
     r = _aplicar(base, pasta, validador=os.environ["INOVACAR_VALIDADOR"])
     assert r["validador"]["resultado"] == "aprovado", r["validador"]
+
+
+def test_falha_depois_do_historico_vira_aviso(amb, monkeypatch):
+    base, pasta = amb
+    _propor(pasta, _linha((300, 300, 500, 500)))
+    original = pe.gravar_json_atomico
+
+    def _gravar(caminho, conteudo):
+        if caminho.name == pe.ARQ_MEDIDAS:
+            raise ValueError(pe.MSG_ABERTO.format(nome=caminho.name))
+        return original(caminho, conteudo)
+
+    monkeypatch.setattr(pe, "gravar_json_atomico", _gravar)
+    r = _aplicar(base, pasta)
+    assert r["versao"] == "v0001" and _historico(pasta)["versao_atual"] == "v0001"
+    assert any("medidas.json" in a for a in r["avisos"])
+
+
+def test_recupera_primeira_aplicacao_interrompida(amb, monkeypatch):
+    base, pasta = amb
+    _propor(pasta, _linha((300, 300, 500, 500)))
+    original = pe.gravar_json_atomico
+
+    def _interromper(caminho, conteudo):
+        if caminho.name == pe.ARQ_HISTORICO:
+            raise KeyboardInterrupt
+        return original(caminho, conteudo)
+
+    monkeypatch.setattr(pe, "gravar_json_atomico", _interromper)
+    with pytest.raises(KeyboardInterrupt):
+        _aplicar(base, pasta)
+    monkeypatch.undo()
+    versoes = pasta / "versoes"
+    assert (versoes / "v0000").is_dir() and not (pasta / "historico.json").exists()
+    sobra = versoes / ".tmp-0123abcd" / "v0000"
+    sobra.mkdir(parents=True)
+    (sobra / "base.gpkg").write_bytes(b"x")
+    assert _aplicar(base, pasta, simular=True)["area_removida_ha"] > 0
+    assert sobra.exists()  # simular nao mexe em nada
+    r = _aplicar(base, pasta)
+    assert r["versao"] == "v0001" and any("interrompida" in a for a in r["avisos"])
+    assert sorted(p.name for p in versoes.iterdir()) == ["_incompletas", "v0000", "v0001"]
+    assert len(list((versoes / "_incompletas").iterdir())) == 2  # movidas, nao apagadas
+    # versao registrada nunca e movida; orfa posterior e separada
+    (versoes / "v0002").mkdir()
+    r = _aplicar(base, pasta)
+    assert r["nada_a_aplicar"] and any("v0002" in a for a in r["avisos"])
+    assert not (versoes / "v0002").exists() and (versoes / "v0001" / "base.gpkg").exists()
+    _conferir_conservacao(pasta, "v0001")
+
+
+def test_base_diferente_da_usada_em_propor(amb):
+    base, pasta = amb
+    _propor(pasta, _linha((300, 300, 500, 500)))
+    arquivo = pasta / "proposta.json"
+    arquivo.write_text('{"entradas": {"base": {"sha256": "outra"}}}', encoding="utf-8")
+    with pytest.raises(ValueError, match="propor"):
+        _aplicar(base, pasta)
+    with pytest.raises(ValueError, match="propor"):
+        _aplicar(base, pasta, simular=True)
+    assert not (pasta / "versoes").exists() and not (pasta / "historico.json").exists()
+    arquivo.unlink()
+    r = _aplicar(base, pasta)
+    assert r["versao"] == "v0001" and any("proposta.json" in a for a in r["avisos"])
+
+
+def test_validador_quando_nada_a_aplicar(amb, tmp_path):
+    base, pasta = amb
+    programa = _falso(tmp_path, FALSO.format(expressao="True"))
+    _propor(pasta, _linha((300, 300, 500, 500), situacao="pendente"))
+    r = _aplicar(base, pasta, validador=programa)
+    assert r["nada_a_aplicar"] and r["validador"]["resultado"] == "aprovado"
+    assert r["base"] == str(base) and not (pasta / "versoes").exists()
+    _propor(pasta, _linha((300, 300, 500, 500)))
+    _aplicar(base, pasta)
+    r = _aplicar(base, pasta, validador=programa)
+    assert r["nada_a_aplicar"] and r["validador"]["resultado"] == "aprovado"
+    manifesto = json.loads((pasta / "versoes/v0001/manifesto.json").read_text(encoding="utf-8"))
+    assert manifesto["validador"] == r["validador"]

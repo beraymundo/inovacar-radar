@@ -226,6 +226,27 @@ def test_atualizar_mantem_decididas(proj):
     )
 
 
+def test_atualizar_com_base_trocada_remede_as_decididas(proj, tmp_path):
+    rodar(proj)
+    g = pe.ler_proposta(proj["pasta"])
+    g["situacao"], g["decidido_em"] = "aceita", "2026-12-23T10:00:00"
+    pe.gravar_proposta(g, proj["pasta"])
+    # base nova: a vegetacao vira um quadrado de 1 ha dentro do alerta A
+    pequena = tmp_path / "pequena.gpkg"
+    gpd.GeoDataFrame(geometry=[caixa(100, 100, 200, 200)], crs=CRS).to_crs(4674).to_file(
+        pequena, layer=pe.CAMADA_VEGETACAO, driver="GPKG"
+    )
+    res = rodar(proj, atualizar=True, base=pequena)
+    novo = pe.ler_proposta(proj["pasta"])
+    assert res["area_proposta_ha"] == pytest.approx(1.0, abs=0.01)
+    assert medidas(proj)["percentual_vegetacao_mapa"] <= 100
+    assert any("medida de novo" in a for a in res["avisos"])
+    antes = g.set_index("id_mancha").sort_index()
+    depois = novo.set_index("id_mancha").loc[antes.index]
+    assert depois.geometry.geom_equals_exact(antes.geometry, 1e-12).all()
+    assert (depois["situacao"] == "aceita").all()
+
+
 def test_ladrilhos_preservam_a_area():
     anel = caixa(0, 0, 9000, 7000).difference(caixa(1500, 1500, 6500, 5500))
     sobreposta = caixa(0, 0, 3000, 3000)

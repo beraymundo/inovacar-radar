@@ -92,7 +92,14 @@ def _ler_csv(caminho: Path) -> list[tuple[int, dict]]:
         texto = bruto.decode("cp1252", errors="replace")  # planilha salva no padrao do Windows
     primeira = texto.split("\n", 1)[0]
     separador = ";" if primeira.count(";") > primeira.count(",") else ","
-    registros = list(csv.reader(io.StringIO(texto, newline=""), delimiter=separador))
+    leitor = csv.reader(io.StringIO(texto, newline=""), delimiter=separador, strict=True)
+    try:
+        registros = list(leitor)
+    except csv.Error:
+        raise ValueError(
+            f"Importação cancelada: o CSV está malformado perto da linha {leitor.line_num} "
+            "(aspas sem fechar ou campo grande demais)."
+        ) from None
     if not registros:
         raise ValueError("O CSV de decisões está vazio.")
     nomes = [n.strip().lower() for n in registros[0]]
@@ -103,6 +110,11 @@ def _ler_csv(caminho: Path) -> list[tuple[int, dict]]:
     for numero, valores in enumerate(registros[1:], start=2):
         if not any(v.strip() for v in valores):
             continue
+        if any("\n" in v or "\r" in v for v in valores):
+            raise ValueError(
+                f"Importação cancelada: o registro {numero} tem um campo com quebra de linha "
+                "(provável aspas sem fechar)."
+            )
         campos = dict(zip(nomes, valores, strict=False))
         linhas.append(
             (numero, {c: _desproteger(campos.get(c, "").strip()) for c in pe.CABECALHO_CSV})
@@ -122,10 +134,13 @@ def _data_iso(texto: str) -> str | None:
                 break
             except ValueError:
                 continue
-    if quando is None:
+    if quando is None or quando.year < 2000:
         return None
-    if quando.tzinfo is None:
-        quando = quando.astimezone()
+    try:
+        if quando.tzinfo is None:
+            quando = quando.astimezone()
+    except (OSError, OverflowError, ValueError):
+        return None
     return quando.isoformat(timespec="seconds")
 
 
@@ -249,8 +264,8 @@ def importar_decisoes(pasta: Path, csv: Path) -> dict:  # noqa: A002 - assinatur
 # --- imagens ----------------------------------------------------------------------------
 
 
-def _periodo(tif: Path) -> tuple[str, int | None]:
-    """Periodo real do mosaico, lido do JSON ao lado dele: (texto, ano final)."""
+def _periodo(tif: Path) -> tuple[str, date | None]:
+    """Periodo real do mosaico, lido do JSON ao lado dele: (texto, data final)."""
     nomes = [tif.with_suffix(".json"), tif.with_name(tif.stem.replace("rgb", "mosaico") + ".json")]
     for arq in nomes:
         try:
@@ -258,7 +273,7 @@ def _periodo(tif: Path) -> tuple[str, int | None]:
             d0, d1 = date.fromisoformat(str(ini)[:10]), date.fromisoformat(str(fim)[:10])
         except (OSError, ValueError, KeyError, TypeError):
             continue
-        return f"{d0:%d/%m/%Y} a {d1:%d/%m/%Y}", d1.year
+        return f"{d0:%d/%m/%Y} a {d1:%d/%m/%Y}", d1
     return "período não informado", None
 
 
@@ -332,6 +347,26 @@ def _tem(v) -> bool:
     return v is not None and not pd.isna(v) and str(v) != ""
 
 
+def _posterior(p, fim: date) -> bool:
+    """A primeira evidencia da perda e de depois do fim da imagem?
+
+    Vale a data mais antiga entre a imagem do PRODES e o primeiro alerta do DETER; so com
+    radar, o fim da janela de deteccao.
+    """
+
+    def _datas(*valores):
+        saida = []
+        for v in valores:
+            try:
+                saida.append(date.fromisoformat(str(v)[:10]))
+            except ValueError:
+                continue
+        return saida
+
+    datas = _datas(p.prodes_data_imagem, p.deter_data_inicio) or _datas(p.radar_fim)
+    return min(datas) > fim if datas else int(p.ano) > pe.ano_ciclo(fim)
+
+
 def _fontes_html(p) -> str:
     itens = []
     fontes = str(p.fontes or p.fonte_principal).split("+")
@@ -344,9 +379,14 @@ def _fontes_html(p) -> str:
             datas = [_data_br(d) for d in (p.deter_data_inicio, p.deter_data_fim) if _tem(d)]
             texto = " a ".join(dict.fromkeys(datas)) if datas else "sem data"
         else:
-            texto = f"época {p.radar_epoca}" if _tem(p.radar_epoca) else "sem época"
+            epoca = str(p.radar_epoca) if _tem(p.radar_epoca) else ""
+            varias = " e " in epoca
+            texto = f"indício nas épocas {epoca}" if varias else f"época {epoca}"
+            if not epoca:
+                texto = "sem época"
             if _tem(p.radar_inicio) and _tem(p.radar_fim):
-                texto += f" ({_data_br(p.radar_inicio)} a {_data_br(p.radar_fim)})"
+                rotulo = "primeira janela comparada" if varias else "janela comparada"
+                texto += f"; {rotulo}: {_data_br(p.radar_inicio)} a {_data_br(p.radar_fim)}"
         itens.append(f"<dt>{escape(NOMES_FONTE.get(f, f))}</dt><dd>{escape(texto)}</dd>")
     return "<dl>" + "".join(itens) + "</dl>"
 
@@ -486,43 +526,43 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
                     caminho = _contorno(geom, esq, topo, lado)
                     periodo, fim = periodos[k]
                     escala = f"Cada imagem cobre {_numero(lado / 1000, 2)} km de lado."
-                    if k == "antes" and fim and int(p.ano) <= fim:
+                    if k == "antes" and fim and int(p.ano) <= fim.year:
                         nota = "A perda pode ser anterior a esta imagem."
+                    elif k == "depois" and fim and _posterior(p, fim):
+                        nota = "A perda pode ser posterior a esta imagem."
                 figuras.append(_figura(rotulo, periodo, uri, caminho, nota))
             cartoes.append(_cartao(p, n, len(sel), "".join(figuras), escala))
     finally:
         for src in abertos.values():
             src.close()
 
-    fora = proposta[~proposta["id_mancha"].isin(sel["id_mancha"])]
-    fora_n = {s: int((fora["situacao"] == s).sum()) for s in pe.SITUACOES}
-    fora_ha = {s: float(fora.loc[fora["situacao"] == s, "area_ha"].sum()) for s in pe.SITUACOES}
-    assinatura = "|".join(
-        f"{i},{s},{q}"
-        for i, s, q in sorted(
-            zip(
-                proposta["id_mancha"],
-                proposta["situacao"],
-                proposta["decidido_em"].fillna(""),
-                strict=True,
-            )
+    # estado de TODA a proposta: a pagina precisa dele para as decisoes feitas em outras paginas
+    todas = [
+        [i, s, q, m, round(float(h), 4)]
+        for i, s, q, m, h in zip(
+            proposta["id_mancha"],
+            proposta["situacao"],
+            proposta["decidido_em"].fillna(""),
+            proposta["motivo"].fillna(""),
+            proposta["area_ha"].fillna(0),
+            strict=True,
         )
-    )
-    chave = hashlib.sha256(assinatura.encode()).hexdigest()[:20]
+    ]
+    # a chave depende so da pasta: paginas diferentes e a pagina gerada apos importar a mantem
+    chave = hashlib.sha256(str(pasta.resolve()).lower().encode()).hexdigest()[:20]
 
     titulo = opcoes.get("titulo") or f"Indícios de perda de vegetação: {cfg.nome}"
-    anos = sorted({fim for _, fim in periodos.values() if fim})
+    anos = sorted({fim.year for _, fim in periodos.values() if fim})
     recorte = ""
     if len(sel) < len(proposta):
         recorte = (
             f"Esta página traz {len(sel)} das {len(proposta)} manchas (as maiores primeiro). "
-            "Os totais abaixo contam a proposta inteira."
+            "Os totais e a exportação valem para a proposta inteira."
         )
     if imagens and imagens["falsa_cor"]:
         recorte += " Imagens em falsa cor."
     contadores = "".join(
-        f'<div class="total {s}" data-s="{s}" data-fora-n="{fora_n[s]}" '
-        f'data-fora-ha="{fora_ha[s]:.4f}"><span>{nome}</span><b></b><small></small></div>'
+        f'<div class="total {s}" data-s="{s}"><span>{nome}</span><b></b><small></small></div>'
         for s, nome in (
             (pe.PENDENTE, "Pendentes"),
             (pe.ACEITA, "Aceitas"),
@@ -562,8 +602,9 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
 </div>
 <p class="ajuda"><kbd>J</kbd>/<kbd>K</kbd> próxima e anterior, <kbd>A</kbd> aceitar,
 <kbd>R</kbd> recusar e <kbd>1</kbd> a <kbd>{len(pe.MOTIVOS)}</kbd> para o motivo,
-<kbd>L</kbd> limpar.<span id="recado" role="status"></span></p>
+<kbd>L</kbd> limpar.<span id="pendencias"></span><span id="recado" role="status"></span></p>
 </div>
+<div id="proposta" hidden data-todas="{escape(json.dumps(todas, separators=(",", ":")))}"></div>
 <main>{corpo}</main>
 <footer><p><b>{escape(RODAPE)}</b></p><p>{_rodape(ponte, anos, bool(imagens))}</p></footer>
 <script>{_JS}</script>
@@ -609,7 +650,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
  outline-offset:2px}
 #exportar{background:#1d3527;color:#fff}
 .ajuda{margin:5px 0 0;font-size:13px;color:#444c46}
-#recado{margin-left:14px;font-weight:700;color:#8a3b00}
+#recado,#pendencias{margin-left:14px;font-weight:700;color:#8a3b00}
+#pendencias{color:#0a4a9e}
 kbd{font:600 12px Consolas,monospace;border:1px solid currentColor;border-radius:4px;
  padding:0 5px;opacity:.85}
 main{max-width:1560px;margin:0 auto;padding:14px 24px}
@@ -689,40 +731,70 @@ var atual = null;
 document.querySelectorAll(".motivo").forEach(function (b) {
   MOTIVOS[b.dataset.motivo] = b.textContent.replace(/^\s*\d+\s*/, "");
 });
-var inicial = {};
-cartoes.forEach(function (c) { inicial[c.dataset.id] = c.dataset.situacao; });
+// proposta inteira: id -> [id, situacao, decidido_em, motivo, ha]
+var TODAS = JSON.parse(document.getElementById("proposta").dataset.todas);
+var PROP = {};
+TODAS.forEach(function (p) { PROP[p[0]] = p; });
+var naPagina = {};
+cartoes.forEach(function (c) { naPagina[c.dataset.id] = true; });
+// decisoes ainda nao importadas, de todas as paginas: id -> {s, m, q, mo, b, t}
+var itens = {};
 
-function guardar() {
-  var d = {resp: resp.value, itens: {}};
-  cartoes.forEach(function (c) {
-    if (c.dataset.mudou) {
-      d.itens[c.dataset.id] = [c.dataset.situacao, c.dataset.motivo, c.dataset.quando,
-                               c.dataset.modo];
-    }
-  });
-  try { localStorage.setItem(chave, JSON.stringify(d)); } catch (e) { /* segue sem guardar */ }
-}
-function recuperar() {
+function ler() {
   try {
     var d = JSON.parse(localStorage.getItem(chave) || "null");
-    if (!d) { return; }
-    resp.value = d.resp || "";
-    cartoes.forEach(function (c) {
-      var v = d.itens[c.dataset.id];
-      if (!v || !NOMES[v[0]]) { return; }
-      c.dataset.situacao = v[0]; c.dataset.motivo = v[1]; c.dataset.quando = v[2];
-      c.dataset.modo = v[3]; c.dataset.mudou = "1";
-    });
-  } catch (e) { /* armazenamento bloqueado ou estragado */ }
+    if (d && d.itens) { itens = d.itens; }
+    return d;
+  } catch (e) { return null; /* armazenamento bloqueado ou estragado */ }
+}
+function gravar() {
+  try {
+    localStorage.setItem(chave, JSON.stringify({resp: resp.value, itens: itens}));
+  } catch (e) { /* segue sem guardar */ }
+}
+function assinatura(p) { return p[1] + "|" + p[2]; }
+// a decisao guardada ainda vale diante do que a proposta diz hoje?
+function vale(id, v) {
+  var p = PROP[id];
+  if (!p || !v || !NOMES[v.s]) { return false; }
+  if (v.s === p[1] && v.m === p[3]) { return false; }          // ja gravada
+  if (assinatura(p) === v.b) { return true; }                  // proposta nao mudou
+  return !!p[2] && Date.parse(p[2]) < Date.parse(v.t);         // senao, so se for mais nova
+}
+function recuperar() {
+  var d = ler();
+  if (d) { resp.value = d.resp || ""; }
+  Object.keys(itens).forEach(function (id) {
+    if (!vale(id, itens[id])) { delete itens[id]; }
+  });
+  gravar();
+  cartoes.forEach(function (c) {
+    var v = itens[c.dataset.id];
+    if (!v) { return; }
+    c.dataset.situacao = v.s; c.dataset.motivo = v.m; c.dataset.quando = v.q;
+    c.dataset.modo = v.mo;
+  });
+}
+function pendencias() {
+  var ids = Object.keys(itens);
+  var fora = ids.filter(function (i) { return !naPagina[i]; }).length;
+  var texto = "";
+  if (ids.length) {
+    texto = ids.length + " decisão(ões) ainda não importada(s)";
+    if (fora) { texto += ", " + fora + " de manchas fora desta página"; }
+    texto += ".";
+  }
+  document.getElementById("pendencias").textContent = texto;
 }
 function num(v) {
   return v.toLocaleString("pt-BR", {minimumFractionDigits: 1, maximumFractionDigits: 1});
 }
 function totais() {
   document.querySelectorAll(".total").forEach(function (t) {
-    var n = Number(t.dataset.foraN), ha = Number(t.dataset.foraHa);
-    cartoes.forEach(function (c) {
-      if (c.dataset.situacao === t.dataset.s) { n += 1; ha += Number(c.dataset.ha); }
+    var n = 0, ha = 0;
+    TODAS.forEach(function (p) {
+      var s = itens[p[0]] ? itens[p[0]].s : p[1];
+      if (s === t.dataset.s) { n += 1; ha += p[4]; }
     });
     t.querySelector("b").textContent = n;
     t.querySelector("small").textContent = num(ha) + " ha";
@@ -762,11 +834,19 @@ function decidir(c, situacao, motivo, modo) {
   c.dataset.motivo = motivo || "";
   c.dataset.quando = situacao === "pendente" ? "" : agora();
   c.dataset.modo = situacao === "pendente" ? "" : (modo || "individual");
-  c.dataset.mudou = "1";
   delete c.dataset.pedindo;
   c.querySelector(".outro").hidden = true;
   recado.textContent = "";
-  pintar(c); totais(); guardar();
+  var id = c.dataset.id, p = PROP[id];
+  ler();                                  // nao apaga o que outra pagina ou aba guardou
+  if (situacao === p[1] && c.dataset.motivo === p[3]) {
+    delete itens[id];                     // igual ao que a proposta ja diz
+  } else {
+    itens[id] = {s: situacao, m: c.dataset.motivo, q: c.dataset.quando, mo: c.dataset.modo,
+                 b: assinatura(p), t: agora()};
+  }
+  gravar();
+  pintar(c); totais(); pendencias();
 }
 function pedirMotivo(c) {
   c.dataset.pedindo = "1";
@@ -840,11 +920,11 @@ function celula(v) {
 }
 function exportar() {
   var linhas = ["id_mancha,situacao,motivo,responsavel,decidido_em,modo_decisao"];
-  cartoes.forEach(function (c) {
-    var d = c.dataset;
-    if (!d.mudou || (d.situacao === "pendente" && inicial[d.id] === "pendente")) { return; }
-    linhas.push([d.id, d.situacao, d.motivo, resp.value.trim(), d.quando, d.modo]
-      .map(celula).join(","));
+  ler();
+  TODAS.forEach(function (p) {
+    var v = itens[p[0]];
+    if (!v || !vale(p[0], v)) { return; }
+    linhas.push([p[0], v.s, v.m, resp.value.trim(), v.q, v.mo].map(celula).join(","));
   });
   if (linhas.length === 1) {
     recado.textContent = "Nenhuma decisão nova para exportar.";
@@ -899,7 +979,7 @@ document.addEventListener("keydown", function (ev) {
 });
 fFonte.addEventListener("change", filtrar);
 fSit.addEventListener("change", filtrar);
-resp.addEventListener("input", guardar);
+resp.addEventListener("input", function () { ler(); gravar(); });
 document.getElementById("ver-contorno").addEventListener("change", function (ev) {
   document.body.classList.toggle("sem-contorno", !ev.target.checked);
 });
@@ -915,6 +995,7 @@ window.addEventListener("resize", medirTopo);
 recuperar();
 cartoes.forEach(pintar);
 totais();
+pendencias();
 medirTopo();
 marcar(cartoes[0] || null, false);
 })();

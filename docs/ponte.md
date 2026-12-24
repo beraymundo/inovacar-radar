@@ -83,6 +83,11 @@ Opcionalmente, `aplicar --validador <caminho do validator.py>` passa a versão p
 ## Limites
 
 - **Não detecta regeneração.** A ponte só retira vegetação.
+- **As imagens só cobrem as épocas baixadas.** A perda pode ser anterior à imagem "antes" ou posterior à imagem "depois"; nesses casos, a imagem sozinha não mostra a mudança.
+- **As decisões marcadas na página ficam no navegador até serem exportadas** (e a exportação precisa ser importada com `revisar --decisoes` para valer). Limpar os dados do navegador apaga o que não foi exportado.
+- **As fontes têm escalas diferentes.** O PRODES tem escala nominal de 1:75.000, e o mapa da FBDS, de 1:25.000. A atualização pode trazer um contorno menos fino que o do mapa. A pessoa pode recusar a mancha por "limite errado", mas a ferramenta não edita contornos.
+- **`AREA_ANTROPIZADA` é uma simplificação nas bases de demonstração.** Reúne tudo o que já era antropizado na data do mapa, antes ou depois de 2008, inclusive silvicultura. Numa base oficial, a área consolidada até 2008 fica em camada própria.
+- **O ganho de exatidão do mapa final e o tempo de revisão humana ainda não foram medidos.** As conferências do programa garantem que a conta fecha, não que o alerta está certo.
 - **Não separa desmatamento autorizado de não autorizado.** O mapa registra cobertura, não regularidade.
 - **Não sabemos se o Sicar usa estes mapas.** Eles são públicos e servem para demonstrar o caminho com dados reais.
 - **A base é parcial:** só as duas camadas. As demais camadas exigidas pelo validador não são criadas. Com uma base completa, elas passam sem alteração.
