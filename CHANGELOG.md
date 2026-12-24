@@ -2,15 +2,21 @@
 
 Todas as mudanças relevantes deste projeto ficam registradas aqui.
 
-O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números da próxima versão vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números das versões 1.0.0 e 1.1.0 vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
 
 ## [Não lançado]
+
+## [1.1.0] - 2026-12-24
+
+A ferramenta passa a levar os alertas oficiais ao mapa de referência, com revisão humana e versões. O radar da 1.0.0 continua, como complemento. O ganho de exatidão do mapa não está provado (`docs/resultados.md`).
 
 ### Ponte entre os alertas e o mapa de referência
 
 - `inovacar ponte propor`, `revisar`, `aplicar` e `desfazer`: manchas sem sobreposição a partir de PRODES, DETER e radar; página local de revisão; versões do mapa com conferência de área, histórico e hashes; chamada opcional do validador de bases da Dataprev.
 - `scripts/preparar_ponte.py`: baixa os mapas públicos (FBDS e IJSN), o PRODES e o DETER e monta a base de referência.
 - Guia em `docs/ponte.md`.
+- `scripts/comparar_mapbiomas.py`: compara o mapa antes e depois com o MapBiomas 2024.
+- Vídeos do protótipo e do pitch refeitos com a ponte (`video/`).
 
 ### Adicionado
 
@@ -28,8 +34,6 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - **Memória em áreas que tocam várias quadrículas do Sentinel-2:** cada bloco do mosaico lia e empilhava todas as cenas da busca, inclusive as das quadrículas vizinhas que não o cobrem (236 cenas numa quadrícula inteira). Agora só entram as que têm pixel válido no bloco; resultado idêntico nas duas janelas reais comparadas.
 
 ## [1.0.0] - 2026-12-20
-
-Vai virar a versão 1.0.0.
 
 ### Adicionado
 

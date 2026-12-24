@@ -184,7 +184,7 @@ Ver `docs/metodologia.md` para o metodo, `docs/decisoes.md` para as decisoes e `
 
 ## Rodar com Docker
 
-A imagem (`ghcr.io/beraymundo/inovacar-radar`, publicada a cada tag `v*`) dispensa instalar Python. A imagem da versão 1.0.0 traz só o radar, sem o comando `ponte`; para a ponte, instale a partir do código ou construa a imagem localmente (o `preparar_ponte.py` roda fora dela). A raiz do projeto dentro do contêiner é `/trabalho`: o código deduz a raiz como a pasta-mãe da pasta do YAML, então `config/`, `dados/` e `saidas/` precisam ser irmãs. Os caminhos do YAML são relativos a essa raiz.
+A imagem (`ghcr.io/beraymundo/inovacar-radar`, publicada a cada tag `v*`) dispensa instalar Python. O comando `ponte` está na imagem a partir da versão 1.1.0 (a 1.0.0 traz só o radar); o `scripts/preparar_ponte.py`, que baixa os dados, roda fora dela. A raiz do projeto dentro do contêiner é `/trabalho`: o código deduz a raiz como a pasta-mãe da pasta do YAML, então `config/`, `dados/` e `saidas/` precisam ser irmãs. Os caminhos do YAML são relativos a essa raiz.
 
 ```bash
 docker pull ghcr.io/beraymundo/inovacar-radar:latest
