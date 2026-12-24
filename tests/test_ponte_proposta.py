@@ -1,0 +1,236 @@
+"""Testes de `ponte propor` com os dados sinteticos (ver tests/ponte_dados.py)."""
+
+import json
+from datetime import date
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import pytest
+import shapely
+from shapely.geometry import GeometryCollection, LineString, Polygon
+
+from inovacar import configuracao
+from inovacar import ponte_esquema as pe
+from inovacar.ponte_proposta import Ladrilhos, propor
+from tests import ponte_dados as pdd
+from tests.ponte_dados import CRS, EPSG, caixa
+
+HOJE = date(2026, 12, 23)
+
+
+@pytest.fixture
+def proj(tmp_path):
+    return pdd.criar_projeto(tmp_path)
+
+
+def rodar(proj, pasta=None, **opcoes):
+    cfg = configuracao.carregar(proj["config"])
+    opcoes.setdefault("hoje", HOJE)
+    return propor(cfg, pe.ler_config_ponte(proj["config"]), pasta or proj["pasta"], **opcoes)
+
+
+def por_id(gdf, fonte, ano, limites):
+    """Mancha que veio do alerta dado (o id usa a geometria original, apos ida e volta)."""
+    sub = gdf[(gdf["fonte_principal"] == fonte) & (gdf["ano"] == ano)]
+    metrico, centro = sub.to_crs(EPSG), gpd.GeoSeries([caixa(*limites)], crs=CRS).iloc[0]
+    sub = sub[metrico.intersection(centro).area > 0.5 * metrico.area]
+    assert len(sub) == 1, sub
+    return sub.iloc[0]
+
+
+def medidas(proj):
+    return json.loads((proj["pasta"] / pe.ARQ_MEDIDAS).read_text(encoding="utf-8"))["proposta"]
+
+
+def test_tres_fontes_sem_sobreposicao(proj):
+    res = rodar(proj, area_min_ha=0.5)
+    g = pe.ler_proposta(proj["pasta"]).to_crs(EPSG)
+    # A, B, C, E (PRODES), F, G, J (DETER) e K (radar); D, H, I, L, M e N ficam fora
+    assert res["n_manchas"] == len(g) == 8
+    assert g["area_mancha_ha"].sum() == pytest.approx(31.0, abs=0.02)
+    assert g.union_all().area / 1e4 == pytest.approx(31.0, abs=0.02)
+    assert g["area_ha"].sum() == pytest.approx(31.0, abs=0.02)
+
+    a = por_id(g, "PRODES", 2025, pdd.PRODES["A"][1])
+    assert a["fontes"] == "PRODES+DETER+RADAR" and a["n_fontes"] == 3
+    assert a["frac_prodes"] == pytest.approx(1, abs=1e-3)
+    assert a["frac_deter"] == pytest.approx(0.25, abs=1e-3)
+    assert a["frac_radar"] == pytest.approx(1, abs=1e-3)
+    assert (a["deter_data_inicio"], a["radar_epoca"]) == ("2025-05-01", "2025")
+    assert (a["radar_inicio"], a["radar_fim"]) == ("2024-08-31", "2025-08-31")
+    assert a["a_conferir"] is None
+
+    f = por_id(g, "DETER", 2026, pdd.DETER["F"][2])
+    assert f["fontes"] == "DETER+RADAR" and f["a_conferir"] == "so_deter"
+    assert f["radar_epoca"] == "2025 e 2026" and pd.isna(f["prodes_ano"])
+    k = por_id(g, "RADAR", 2026, pdd.RADAR["K"][1])
+    assert k["fontes"] == "RADAR" and k["a_conferir"] == "so_radar"
+    assert por_id(g, "PRODES", 2026, pdd.PRODES["E"][1])["a_conferir"] == "prodes_preliminar"
+
+    m = medidas(proj)
+    assert m["area_proposta_ha"] == pytest.approx(31.0, abs=0.02)
+    for chave in ("por_fonte_principal", "por_n_fontes"):
+        assert sum(v["area_ha"] for v in m[chave].values()) == pytest.approx(
+            m["area_proposta_ha"], abs=0.02
+        )
+    assert m["acrescimo_radar_ha"] == pytest.approx(2.25, abs=0.01)
+    assert m["vegetacao_mapa_ha"] == pytest.approx(599, abs=0.1)
+    assert m["descartes"]["fora_da_vegetacao_ha"]["RADAR"] == pytest.approx(2.25, abs=0.01)
+    assert 0 < m["descartes"]["descartado_franja_ha"]["RADAR"] < 1
+    # a cobertura por fonte se sobrepoe e passa do proposto
+    assert sum(m["cobertura_por_fonte_ha"].values()) > m["area_proposta_ha"]
+    registro = json.loads((proj["pasta"] / pe.ARQ_PROPOSTA_JSON).read_text(encoding="utf-8"))
+    assert registro["parametros"]["desde"] == 2021
+    assert registro["entradas"]["deter"]["classes_fora"] == {"CICATRIZ_DE_QUEIMADA": 1}
+    assert len(registro["entradas"]["base"]["sha256"]) == 64
+
+
+def test_prodes_sobreposto_fica_com_o_mais_antigo(proj):
+    rodar(proj, fontes=["prodes"], area_min_ha=0.5)
+    g = pe.ler_proposta(proj["pasta"])
+    b = por_id(g, "PRODES", 2022, pdd.PRODES["B"][1])
+    c = por_id(g, "PRODES", 2023, pdd.PRODES["C"][1])
+    assert b["area_ha"] == pytest.approx(4.0, abs=0.01)
+    assert c["area_ha"] == pytest.approx(2.75, abs=0.01)
+    assert c["area_alerta_ha"] == pytest.approx(5.0, abs=0.01)
+    assert b["prodes_ano"] == c["prodes_ano"] - 1 == 2022
+    assert b["a_conferir"] == c["a_conferir"] == "pode_ter_voltado"
+
+
+def test_filtro_desde(proj):
+    rodar(proj, area_min_ha=0.5)
+    ids = set(pe.ler_proposta(proj["pasta"])["id_mancha"].str[:5])
+    assert ids == {"P2022", "P2023", "P2025", "P2026", "D2025", "D2026", "D2021", "R2026"}
+    # J (01/08/2020) entra, I (31/07/2020) e D (2019) nao
+    res = rodar(proj, desde=2026, refazer=True, area_min_ha=0.5)
+    g = pe.ler_proposta(proj["pasta"])
+    assert res["entradas"]["prodes"]["feicoes_no_filtro"] == 1
+    assert res["entradas"]["deter"]["feicoes_no_filtro"] == 1  # so F; G e de 05/2025
+    assert res["entradas"]["radar"]["feicoes_no_filtro"] == 2  # K e N; M comeca em 2025
+    assert set(g["fonte_principal"]) == {"PRODES", "DETER", "RADAR"}
+
+
+def test_area_minima(proj):
+    res = rodar(proj, area_min_ha=3.0)
+    assert res["n_manchas"] == 5  # A, B, E, F, G
+    assert res["descartado_area_minima_ha"]["PRODES"] == pytest.approx(2.75, abs=0.01)
+    assert res["descartado_area_minima_ha"]["RADAR"] == pytest.approx(2.25, abs=0.01)
+    res = rodar(proj, refazer=True)  # J tem exatamente 1 ha e entra no padrao
+    assert res["n_manchas"] == 8
+
+
+def test_ids_nao_dependem_da_ordem_nem_da_base(proj, tmp_path):
+    rodar(proj)
+    ids = set(pe.ler_proposta(proj["pasta"])["id_mancha"])
+    for nome, gdf in (("prodes", pdd.prodes()), ("deter", pdd.deter()), ("radar", pdd.radar())):
+        proj[nome].unlink()
+        gdf.iloc[::-1].to_file(proj[nome], driver="GPKG")
+    outra = pdd.criar_base(tmp_path / "parcial.gpkg", completa=False)
+    rodar(proj, tmp_path / "outra", base=outra)
+    assert set(pe.ler_proposta(tmp_path / "outra")["id_mancha"]) == ids
+
+
+def test_duplicata_exata_vira_uma(proj):
+    pdd.prodes("AAE").to_file(proj["prodes"], driver="GPKG")
+    res = rodar(proj, fontes=["prodes"])
+    assert res["entradas"]["prodes"]["feicoes_no_filtro"] == 2 == res["n_manchas"]
+
+
+def test_geometrias_ruins(proj):
+    laco = Polygon(
+        [(pdd.X0 + x, pdd.Y0 + y) for x, y in ((100, 100), (500, 500), (500, 100), (100, 500))]
+    )
+    geoms = [
+        laco,
+        GeometryCollection(
+            [caixa(1200, 100, 1400, 300), LineString([(pdd.X0, pdd.Y0), (pdd.X0 + 9, pdd.Y0)])]
+        ),
+        shapely.force_3d(caixa(1200, 600, 1400, 800), 7.0),
+        caixa(5000, 5000, 5200, 5200),  # fora do municipio
+        caixa(2300, 1000, 2500, 1200),  # fora da vegetacao
+        caixa(2900, 2900, 3200, 3200),  # so um pedaco no municipio, fora da vegetacao
+    ]
+    gpd.GeoDataFrame(
+        {"year": [2025] * 6, "image_date": ["2025-08-01"] * 6}, geometry=geoms, crs=CRS
+    ).to_file(proj["prodes"], driver="GPKG")
+    res = rodar(proj, fontes=["prodes"])
+    g = pe.ler_proposta(proj["pasta"])
+    assert res["n_manchas"] == 3
+    assert sorted(g["area_ha"].round(1)) == [4.0, 4.0, 8.0]
+    assert g.is_valid.all() and not g.has_z.any()
+    assert res["fora_da_vegetacao_ha"]["PRODES"] == pytest.approx(5.0, abs=0.01)
+
+
+def test_buraco_menor_que_um_metro_nao_derruba():
+    furo = caixa(50, 50, 50.3, 50.3)
+    geom = caixa(0, 0, 100, 100).difference(furo)
+    assert pe.id_mancha("PRODES", 2025, geom) == pe.id_mancha("PRODES", 2025, geom)
+
+
+def test_sem_deter_sem_radar_e_sem_nada(proj, tmp_path):
+    proj["deter"].unlink()
+    proj["radar"].unlink()
+    res = rodar(proj)
+    assert res["n_manchas"] == 4
+    assert sum(a.startswith(("Sem DETER", "Sem RADAR")) for a in res["avisos"]) == 2
+    proj["prodes"].unlink()
+    with pytest.raises(ValueError, match="Nenhuma fonte"):
+        rodar(proj, tmp_path / "x")
+    with pytest.raises(ValueError, match="não encontrado"):
+        rodar(proj, tmp_path / "x", deter=tmp_path / "nao_existe.gpkg")
+
+
+def test_sem_ano_da_base_e_zero_manchas(proj):
+    cfg = configuracao.carregar(proj["config"])
+    with pytest.raises(ValueError, match="ano_imagem"):
+        propor(cfg, {"arquivo": proj["base"]}, proj["pasta"])
+    res = rodar(proj, desde=2035)
+    assert res["n_manchas"] == 0
+    assert not (proj["pasta"] / pe.ARQ_PROPOSTA).exists()
+    assert (proj["pasta"] / pe.ARQ_PROPOSTA_JSON).exists()
+
+
+def test_lacuna_do_prodes(proj):
+    res = rodar(proj, desde=2015)
+    assert any("de 2015 a 2018" in a for a in res["avisos"])
+
+
+def test_atualizar_mantem_decididas(proj):
+    rodar(proj)
+    with pytest.raises(ValueError, match="atualizar"):
+        rodar(proj)
+    g = pe.ler_proposta(proj["pasta"])
+    b = g.index[g["ano"] == 2022][0]
+    g.loc[b, ["situacao", "decidido_em", "motivo"]] = ["recusada", "2026-12-23T10:00:00", "outro"]
+    pe.gravar_proposta(g, proj["pasta"])
+    with pytest.raises(ValueError, match="decisão"):
+        rodar(proj, refazer=True)
+    antes = g.loc[b]
+
+    res = rodar(proj, atualizar=True)
+    assert res["n_decididas_mantidas"] == 1 and res["n_manchas"] == len(g)
+    novo = pe.ler_proposta(proj["pasta"])
+    assert set(novo["id_mancha"]) == set(g["id_mancha"])
+    mantida = novo[novo["id_mancha"] == antes["id_mancha"]].iloc[0]
+    assert (mantida["situacao"], mantida["motivo"]) == ("recusada", "outro")
+    assert mantida.geometry.equals_exact(antes.geometry, 1e-12)
+
+    # sem o alerta B nos dados, a decisao continua; C volta a ser medida sem a parte de B
+    pdd.prodes("AC").to_file(proj["prodes"], driver="GPKG")
+    rodar(proj, atualizar=True)
+    novo = pe.ler_proposta(proj["pasta"]).to_crs(EPSG)
+    assert antes["id_mancha"] in set(novo["id_mancha"])
+    assert por_id(novo, "PRODES", 2023, pdd.PRODES["C"][1])["area_ha"] == pytest.approx(
+        2.75, abs=0.01
+    )
+
+
+def test_ladrilhos_preservam_a_area():
+    anel = caixa(0, 0, 9000, 7000).difference(caixa(1500, 1500, 6500, 5500))
+    sobreposta = caixa(0, 0, 3000, 3000)
+    lad = Ladrilhos(np.array([anel, sobreposta], dtype=object), caixa(-10, -10, 9999, 9999))
+    esperado = shapely.union_all([anel, sobreposta]).area / 1e4
+    assert lad.area_ha() == pytest.approx(esperado)
+    assert len(lad.quadros) > 10
+    assert lad.dentro_ha(caixa(-500, -500, 20000, 20000)) == pytest.approx(esperado)

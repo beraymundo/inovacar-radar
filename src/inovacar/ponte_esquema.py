@@ -217,7 +217,11 @@ def assinatura_mancha(fonte: str, ano: int, geom) -> str:
     if g.is_empty:
         raise ValueError("Alerta sem área: não há como gerar o identificador.")
     g = shapely.transform(g, np.round)
-    g = shapely.normalize(shapely.remove_repeated_points(g, 0))
+    try:
+        g = shapely.remove_repeated_points(g, 0)
+    except shapely.errors.GEOSException:
+        pass  # anel menor que 1 m colapsa no arredondamento; fica com os pontos repetidos
+    g = shapely.normalize(g)
     conteudo = f"{fonte}|{int(ano)}|".encode() + shapely.to_wkb(g, byte_order=1)
     return hashlib.sha256(conteudo).hexdigest()
 
