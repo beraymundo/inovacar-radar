@@ -39,9 +39,9 @@ def _metrico(gdf: gpd.GeoDataFrame, epsg: int, arquivo: str) -> np.ndarray:
     """Geometrias reparadas, so poligonos, no CRS metrico."""
     if gdf.crs is None:
         raise ValueError(f"{arquivo} está sem sistema de coordenadas.")
-    crua = gpd.GeoSeries(shapely.make_valid(np.array(gdf.geometry.values, dtype=object)),
+    crua = gpd.GeoSeries(pe.reparar(np.array(gdf.geometry.values, dtype=object)),
                          crs=gdf.crs).to_crs(epsg)  # fmt: skip
-    geoms = shapely.make_valid(np.array(crua.values, dtype=object))
+    geoms = pe.reparar(np.array(crua.values, dtype=object))
     return np.array([pe.so_poligonos(g) for g in geoms], dtype=object)
 
 
@@ -148,7 +148,7 @@ class Ladrilhos:
                         celulas.setdefault((i, j), []).append(pedaco)
         quadros = []
         for pedacos in celulas.values():
-            uniao = pe.so_poligonos(shapely.union_all(shapely.make_valid(pedacos)))
+            uniao = pe.so_poligonos(shapely.union_all(pe.reparar(pedacos)))
             if not uniao.is_empty:
                 quadros.append(uniao)
         self.quadros = _recortar(np.array(quadros, dtype=object), limite)
@@ -174,7 +174,7 @@ def _abrir(geom):
     """Abertura de FRANJA_M: tira franjas e pontas mais estreitas que o dobro da margem."""
     m = pe.FRANJA_M
     aberta = geom.buffer(-m, join_style="mitre").buffer(m, join_style="mitre")
-    return pe.so_poligonos(shapely.make_valid(aberta.intersection(geom)))
+    return pe.so_poligonos(pe.reparar(aberta.intersection(geom)))
 
 
 def _sustentacao(geom, alertas: list, arvore) -> tuple[float, list]:

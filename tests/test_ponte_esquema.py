@@ -212,3 +212,16 @@ def test_utilitarios():
     assert pe.ano_ciclo("2025-07-31") == 2025 and pe.ano_ciclo("2025-08-01") == 2026
     assert pe.lista_avisos("so_radar;pode_ter_voltado") == ["so_radar", "pode_ter_voltado"]
     assert pe.lista_avisos(None) == []
+
+
+def test_reparar_aguenta_parte_degenerada():
+    # caso real do DETER: a primeira parte e um anel com o mesmo ponto repetido
+    ponto = shapely.polygons([(20, 20)] * 6)
+    ruim = shapely.MultiPolygon([ponto, shapely.box(0, 0, 10, 10)])
+    with pytest.raises(shapely.errors.GEOSException):
+        shapely.make_valid(ruim)
+    assert pe.multipoligono(pe.reparar(ruim)).area == 100
+    boa = shapely.box(0, 0, 1, 1)
+    vetor = pe.reparar(np.array([boa, ruim, None], dtype=object))
+    assert vetor[0].equals_exact(boa) and pe.multipoligono(vetor[1]).area == 100
+    assert vetor[2] is None

@@ -129,7 +129,7 @@ def _normalizar(gdf: gpd.GeoDataFrame, nome: str, epsg: int):
     novas, mudadas = [], int(reprojetada and len(gdf))
     for i, g in enumerate(gdf.geometry):
         if g is not None and not shapely.is_valid(g):
-            g = shapely.make_valid(g)
+            g = pe.reparar(g)
         multi = pe.multipoligono(g)
         novas.append(multi)
         if not reprojetada:
@@ -181,7 +181,7 @@ def _manchas_aceitas(pasta: Path):
     """Manchas aceitas em EPSG:4674, na ordem da fusao, sem sobreposicao de arredondamento."""
     proposta = pe.ler_proposta(pasta)
     aceitas = pe.ordem_precedencia(proposta[proposta["situacao"] == pe.ACEITA])
-    geoms = [pe.multipoligono(shapely.make_valid(g)) for g in aceitas.geometry]
+    geoms = [pe.multipoligono(pe.reparar(g)) for g in aceitas.geometry]
     registro = [
         {
             "id_mancha": linha.id_mancha,

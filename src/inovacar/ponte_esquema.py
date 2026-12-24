@@ -186,6 +186,24 @@ def nome_camada(caminho: Path, alvo: str) -> str | None:
     return None
 
 
+def reparar(geoms):
+    """`make_valid` que aguenta partes degeneradas (anel reduzido a um ponto ou a uma linha).
+
+    Alguns alertas do INPE trazem partes assim, e o metodo padrao do GEOS para com erro. So
+    nesses casos usa o metodo `structure`, que descarta a parte sem area; o resto nao muda.
+    Aceita uma geometria ou um vetor.
+    """
+    try:
+        return shapely.make_valid(geoms)
+    except shapely.errors.GEOSException:
+        if isinstance(geoms, shapely.Geometry):
+            return shapely.make_valid(geoms, method="structure", keep_collapsed=False)
+    saida = np.empty(len(geoms), dtype=object)
+    for i, g in enumerate(geoms):
+        saida[i] = reparar(g) if g is not None else None
+    return saida
+
+
 def so_poligonos(geom):
     """So as partes poligonais de uma geometria (Polygon vazio se nao sobrar nada)."""
     if geom is None or geom.is_empty:
@@ -213,7 +231,7 @@ def assinatura_mancha(fonte: str, ano: int, geom) -> str:
     """
     if fonte not in FONTES:
         raise ValueError(f"Fonte desconhecida: {fonte!r}")
-    g = multipoligono(shapely.make_valid(geom))
+    g = multipoligono(reparar(geom))
     if g.is_empty:
         raise ValueError("Alerta sem área: não há como gerar o identificador.")
     g = shapely.transform(g, np.round)

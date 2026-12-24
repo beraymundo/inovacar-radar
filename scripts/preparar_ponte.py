@@ -98,7 +98,7 @@ def baixar_fbds(uf: str, nome: str, codigo: str, pasta: Path, sobrescrever=False
 
 def poligonos(geoms):
     """Repara, separa as partes e fica so com poligonos 2D."""
-    g = shapely.force_2d(shapely.make_valid(geoms))
+    g = shapely.force_2d(pe.reparar(geoms))
     g = shapely.get_parts(shapely.get_parts(g))
     return g[(shapely.get_type_id(g) == 3) & ~shapely.is_empty(g)]
 
@@ -112,12 +112,12 @@ def gerar_base(mapa: Path, origem: str, limite: Path, destino: Path) -> dict:
     desconhecidas = set(classes) - conhecidas
     if desconhecidas:
         raise ValueError(f"Classes do mapa sem camada definida: {sorted(desconhecidas)}")
-    lim = shapely.make_valid(gpd.read_file(limite).to_crs(pe.CRS_PONTE).union_all())
+    lim = pe.reparar(gpd.read_file(limite).to_crs(pe.CRS_PONTE).union_all())
     shapely.prepare(lim)
     camadas = {}
     for camada in pe.CAMADAS_PONTE:
         sel = g[classes.isin(regras[camada])].to_crs(pe.CRS_PONTE)
-        geo = shapely.make_valid(sel.geometry.values)
+        geo = pe.reparar(sel.geometry.values)
         borda = ~shapely.contains(lim, geo)
         geo[borda] = shapely.intersection(geo[borda], lim)
         camadas[camada] = gpd.GeoDataFrame(geometry=poligonos(geo), crs=pe.CRS_PONTE)
@@ -151,8 +151,8 @@ def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None
         geometry=[g for p in partes for g in p.geometry],
         crs=pe.CRS_PONTE,
     )
-    area = shapely.make_valid(lim.union_all())
-    geoms = [pe.multipoligono(shapely.make_valid(g).intersection(area)) for g in gdf.geometry]
+    area = pe.reparar(lim.union_all())
+    geoms = [pe.multipoligono(pe.reparar(g).intersection(area)) for g in gdf.geometry]
     gdf = gdf.set_geometry(gpd.GeoSeries(geoms, index=gdf.index, crs=pe.CRS_PONTE))
     gdf = gdf[~gdf.geometry.is_empty]
     gdf.insert(2, "ha", gdf.geometry.to_crs(epsg).area / 1e4)
