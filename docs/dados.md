@@ -153,3 +153,12 @@ Pergunta: o pico de 6.047 ha (contra 2.631 ha em 2024) é real ou artefato? Núm
 - Mesma fonte, URL e licença da 4a (espelho Source Cooperative, CC BY-SA 4.0 declarada, atribuição "MapBiomas Project - Collection 10 of the Annual Land Use Land Cover Maps of Brazil"; espelho não oficial). Anos 2023 e 2022.
 - Saídas: `dados\lagoa_do_mato\mapbiomas_2023.tif` (0,25 MB) e `mapbiomas_2022.tif` (0,24 MB), recortadas com `inovacar.fontes.baixar_mapbiomas` (margem 0) nos limites exatos do `mapbiomas.tif` de 2024; conferido: mesma grade (2.034 x 1.603 px, mesmo transform).
 - Derivado: `dados\lagoa_do_mato\ref_ganho_2023_2024.gpkg` (ganho de vegetação nativa; números e ressalvas em `docs\numeros.md` seção 14, experimental). Por ser derivado do espelho, herda CC BY-SA 4.0.
+
+## Bases de referência (acesso em 2026-12-23, sem conta)
+
+| Fonte | URL | Camada / arquivo | Licença ou termos | Tamanho | Conferido |
+|---|---|---|---|---|---|
+| FBDS, uso do solo municipal | `https://geo.fbds.org.br/<UF>/<MUNICIPIO>/USO/` | `dados\fbds\*_USO.shp` (baixados antes desta data) | "Restrições Legais: Irrestrito" (PDF de metadados) | - | classes, áreas, ano da imagem |
+| FBDS, documentação | `https://geo.fbds.org.br/` | `dados\fbds\doc\` (PDF, mapas JPG, tabela) | idem | 23 MB | RapidEye 2013 nos mapas JPG; a tabela XLS não foi lida |
+| IJSN, uso do solo ES 2019-2020 (Geobases) | `https://ide.geobases.es.gov.br/geoserver/ows` | `geonode:ijsn_map_uso_solo_es_2019_20200`, `cod_ibge=3204559`, `dados\ijsn\` | "Public Domain (PD)" no metadado | 25 MB | 21.716 polígonos, 73.524 ha, válidos |
+| PRODES, série completa | WFS do TerraBrasilis (seção 3) | `dados\prodes_historico\` e `dados\<area>\prodes_ponte.gpkg` | CC BY-SA 4.0 | 12 MB | anos presentes; 2026 preliminar |

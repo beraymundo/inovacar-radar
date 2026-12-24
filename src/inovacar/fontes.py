@@ -43,6 +43,10 @@ URL_MAPBIOMAS = (
     "mapbiomas_brazil_{ano}/mapbiomas_brazil_{ano}.tif"
 )
 
+URL_GEOBASES_WFS = "https://ide.geobases.es.gov.br/geoserver/ows"
+CAMADA_IJSN_USO = "geonode:ijsn_map_uso_solo_es_2019_20200"
+COLUNAS_IJSN = ["cod_ibge", "codigo", "classe", "legenda", "area_ha"]
+
 CRS_GEOGRAFICO = "EPSG:4674"  # SIRGAS 2000
 
 # Única lista de colunas mantidas dos imóveis (sem nome, sem CPF).
@@ -483,6 +487,28 @@ def baixar_mapbiomas(
         dst.write(np.asarray(dados), 1)
         dst.update_tags(**{k: v for k, v in tags.items() if k.startswith(("CLASS_", "MAPBIOMAS"))})
     return saida
+
+
+# --------------------------------------------------------------------- uso do solo do ES (IJSN)
+
+
+def baixar_ijsn_uso_solo(
+    codigo_ibge: int | str, saida: Path, sessao=None, tam_pagina: int = 2000
+) -> Path:
+    """Uso e cobertura do solo do ES 2019-2020 (IJSN, WFS do Geobases), um município.
+
+    Geometrias como publicadas, pedidas em SIRGAS 2000. Termos de uso em docs/dados.md.
+    """
+    sessao = sessao or sessao_http()
+    partes = _paginar_wfs(
+        sessao,
+        URL_GEOBASES_WFS,
+        CAMADA_IJSN_USO,
+        f"cod_ibge={int(codigo_ibge)}",
+        tam_pagina,
+        {"sortBy": "fid", "srsName": CRS_GEOGRAFICO},
+    )
+    return _salvar(_concatenar(partes, COLUNAS_IJSN), saida, "uso_solo")
 
 
 # --------------------------------------------------------------------------- orquestração
