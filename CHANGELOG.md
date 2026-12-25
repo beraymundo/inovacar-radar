@@ -9,6 +9,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Corrigido
 
 - `aplicar` podia parar com "Checagem falhou" por arredondamento, sem gravar nada, em contornos muito recortados ou retiradas muito pequenas. A tolerância agora acompanha o perímetro das manchas (equivale a deslocar o contorno em 0,1 mm). Achado com formas inventadas; não apareceu nos dados reais testados.
+- A ponte avisa quando repara feições inválidas do mapa de referência, diz quanto a área mudou quando dá para medir e registra isso no manifesto da versão. Antes, `diferenca_area_ha` contava a área inteira dessas feições como diferença. Nenhum mapa usado no projeto tinha esse caso.
 - Falha da biblioteca geométrica em `inovacar ponte` e `scripts/preparar_ponte.py` vira mensagem de erro, e alerta do DETER sem contorno é ignorado.
 
 ## [1.2.2] - 2026-12-24
