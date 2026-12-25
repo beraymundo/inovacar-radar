@@ -161,6 +161,7 @@ def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None
         crs=pe.CRS_PONTE,
     )
     area = pe.reparar(lim.union_all())
+    gdf = gdf[gdf.geometry.notna()]
     geoms = [pe.multipoligono(pe.reparar(g).intersection(area)) for g in gdf.geometry]
     gdf = gdf.set_geometry(gpd.GeoSeries(geoms, index=gdf.index, crs=pe.CRS_PONTE))
     gdf = gdf[~gdf.geometry.is_empty]
@@ -270,6 +271,10 @@ def main(argv: list[str] | None = None) -> int:
         preparar(a.config, a.sobrescrever)
     except (ValueError, OSError, yaml.YAMLError, fontes.FonteIndisponivel) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
+        return 1
+    except shapely.errors.GEOSException as erro:
+        print(f"Erro: um contorno não pôde ser processado ({erro}).",
+              file=sys.stderr)  # fmt: skip
         return 1
     return 0
 

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pyogrio
+import shapely
 import yaml
 
 from inovacar import execucao as ex
@@ -219,5 +220,9 @@ def main(argv: list[str] | None = None) -> int:
         if "database is locked" in str(erro):
             erro = "Um GeoPackage está travado: feche o arquivo no QGIS ou no programa que o usa."
         print(f"Erro: {erro}", file=sys.stderr)
+        return 1
+    except shapely.errors.GEOSException as erro:
+        print(f"Erro: um contorno não pôde ser processado ({erro}).",
+              file=sys.stderr)  # fmt: skip
         return 1
     return 0

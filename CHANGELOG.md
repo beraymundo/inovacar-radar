@@ -4,6 +4,13 @@ Todas as mudanças relevantes deste projeto ficam registradas aqui.
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números das versões 1.0.0 e 1.1.0 vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
 
+## [Não lançado]
+
+### Corrigido
+
+- `aplicar` podia parar com "Checagem falhou" por arredondamento, sem gravar nada, em contornos muito recortados ou retiradas muito pequenas. A tolerância agora acompanha o perímetro das manchas (equivale a deslocar o contorno em 0,1 mm). Achado com formas inventadas; não apareceu nos dados reais testados.
+- Falha da biblioteca geométrica em `inovacar ponte` e `scripts/preparar_ponte.py` vira mensagem de erro, e alerta do DETER sem contorno é ignorado.
+
 ## [1.2.2] - 2026-12-24
 
 ### Adicionado

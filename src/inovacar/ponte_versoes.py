@@ -31,6 +31,10 @@ from inovacar.execucao import commit_git
 VERSAO_ORIGINAL = "v0000"
 TOL_GRAUS = 1e-9  # conservacao no plano da base (graus2), relativa a area removida
 TOL_HA = 1e-5  # conservacao em hectares, relativa a area removida
+# O recorte encaixa vertices proximos: o contorno anda micrometros e o erro cresce com o perimetro
+# das manchas, nao com a area. Medido com formas inventadas: ate 35 micrometros; aqui, 0,1 mm.
+TOL_CONTORNO_GRAUS = 1e-9
+HA_POR_GRAU2 = 1.24e6  # no equador, onde o grau2 e maior; so converte a tolerancia de contorno
 PARTE_MIN_M2 = 0.01
 VERTICES_GRANDE = 2000  # feicao maior que isto e recortada em volta das manchas antes de operar
 CELULA_GRAUS = 0.02  # lado da celula que agrupa manchas vizinhas (cerca de 2 km)
@@ -405,7 +409,9 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
     descarte = _area(calculo["descarte_veg"])
     erro = abs(_area(g0[tocadas]) - _area(g1[tocadas]) - removido - descarte)
     ref = removido if removido > 0 else 1.0
-    _exigir(erro / ref <= TOL_GRAUS, f"área não conservada na vegetação ({erro / ref:.1e})")
+    folga = TOL_CONTORNO_GRAUS * math.fsum(m.length for m in manchas)
+    tol = max(TOL_GRAUS * ref, folga)
+    _exigir(erro <= tol, f"área não conservada na vegetação ({erro / ref:.1e})")
 
     fora = []
     for i in tocadas:
@@ -413,7 +419,7 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
         fora.append(perdido.area - _area_lascas_em(calculo["descarte_veg"], g0[i]))
         fora.append(shapely.difference(g1[i], g0[i]).area)
     erro_fora = math.fsum(max(v, 0.0) for v in fora)
-    _exigir(erro_fora / ref <= TOL_GRAUS, f"mudança fora das manchas ({erro_fora / ref:.1e})")
+    _exigir(erro_fora <= tol, f"mudança fora das manchas ({erro_fora / ref:.1e})")
 
     removido_ha = _ha([p["removido"] for p in calculo["por_mancha"]], epsg)
     soma_ha = _ha([pe.so_poligonos(shapely.intersection(g0[i], uniao_por_feicao[i]))
@@ -423,7 +429,8 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
         - _ha(calculo["descarte_veg"], epsg)
     )  # fmt: skip
     ref_ha = soma_ha if soma_ha > 0 else 1.0
-    _exigir(erro_ha / ref_ha <= TOL_HA, f"hectares não conservados ({erro_ha / ref_ha:.1e})")
+    tol_ha = max(TOL_HA * ref_ha, folga * HA_POR_GRAU2)
+    _exigir(erro_ha <= tol_ha, f"hectares não conservados ({erro_ha / ref_ha:.1e})")
 
     # area antropizada: antigas identicas; novas dentro das manchas
     n0 = len(antr0)
@@ -435,7 +442,8 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
     com_novo = [j for j, p in enumerate(calculo["por_mancha"]) if not p["novo"].is_empty]
     for pos, j in enumerate(com_novo):
         extra = shapely.difference(a1[n0 + pos], manchas[j]).area
-        _exigir(extra / ref <= TOL_GRAUS, "feição nova fora da mancha aceita")
+        tol_extra = max(TOL_GRAUS * ref, TOL_CONTORNO_GRAUS * manchas[j].length)
+        _exigir(extra <= tol_extra, "feição nova fora da mancha aceita")
     erro_balanco, pos = [], 0
     for p in calculo["por_mancha"]:
         acrescentado = 0.0
@@ -447,7 +455,7 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
     total = math.fsum(p["removido"].area for p in calculo["por_mancha"])
     ref_bal = total if total > 0 else 1.0
     _exigir(
-        erro_bal / ref_bal <= TOL_GRAUS,
+        erro_bal <= max(TOL_GRAUS * ref_bal, folga),
         f"removido diferente de acrescentado mais sobreposição prévia ({erro_bal / ref_bal:.1e})",
     )
     return {
