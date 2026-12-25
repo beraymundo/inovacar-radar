@@ -111,6 +111,72 @@ def _coluna_igual(gdf, nome: str) -> str | None:
     return next((c for c in gdf.columns if str(c).lower() == nome.lower()), None)
 
 
+# --- reparo de feicoes invalidas --------------------------------------------------------
+
+
+def _coberto(geom):
+    """O que os contornos de uma feicao invalida cobriam, ou None se nao der para saber.
+
+    So da para saber quando cada anel, sozinho, e um poligono valido: a area e a uniao das
+    partes (contorno de fora menos os furos), com a sobreposicao contada uma vez. Anel que se
+    cruza ou encosta em si mesmo nao tem area bem definida.
+    """
+    partes = shapely.get_parts(shapely.get_parts(np.array([shapely.force_2d(geom)], dtype=object)))
+    cobertas = []
+    for parte in partes[shapely.get_type_id(partes) == 3]:
+        aneis = []
+        for anel in shapely.get_rings(parte):
+            if anel.convex_hull.area == 0:  # reduzido a ponto ou linha: nao cobre nada
+                aneis.append(shapely.Polygon())
+                continue
+            poligono = shapely.Polygon(anel)
+            if not poligono.is_valid:
+                return None
+            aneis.append(poligono)
+        if aneis:
+            cobertas.append(shapely.difference(aneis[0], shapely.union_all(aneis[1:])))
+    return pe.multipoligono(shapely.union_all(cobertas))
+
+
+def _aviso_reparo(nome: str, reparo: dict) -> str:
+    """Frase simples sobre as feicoes invalidas reparadas numa camada."""
+
+    def ha(valor: float) -> str:
+        return f"{valor:.4f}".replace(".", ",")
+
+    n, sem = reparo["reparadas"], reparo["sem_medida"]
+    medidas = n - sem
+    foram = "feição inválida foi reparada" if n == 1 else "feições inválidas foram reparadas"
+    frases = [f"{nome}: {n} {foram}."]
+    if medidas:
+        antes, depois = reparo["area_antes_ha"], reparo["area_depois_ha"]
+        quais = f"Em {medidas} delas, " if sem else ""
+        diferenca = reparo["diferenca_area_ha"]
+        ganho, perda = reparo["ganho_ha"], reparo["perda_ha"]
+        if max(ganho, perda) < 5e-5:  # menos de meio metro quadrado
+            frase = f"a área não mudou ({ha(depois)} ha)."
+        else:
+            if min(ganho, perda) >= 5e-5:  # um lado nao pode esconder o outro no saldo
+                mudou = f"umas feições ganharam {ha(ganho)} ha e outras perderam {ha(perda)} ha"
+            else:
+                mudou = f"a área mudou {'+' if diferenca > 0 else '-'}{ha(abs(diferenca))} ha"
+            frase = (
+                f"{mudou} (no total, de {ha(antes)} para {ha(depois)} ha; antes é o que os "
+                "contornos cobriam, com sobreposição contada uma vez)."
+            )
+        frases.append(quais + (frase if quais else frase[0].upper() + frase[1:]))
+    if sem:
+        quais = f"Em {sem} delas, " if medidas else ""
+        frase = (
+            "o contorno se cruza ou encosta em si mesmo e a área de antes não é bem definida: "
+            "não dá para dizer quanto mudou. Depois do reparo, "
+            f"{ha(reparo['area_depois_sem_medida_ha'])} ha."
+        )
+        frases.append(quais + (frase if quais else frase[0].upper() + frase[1:]))
+    frases.append("Confira no mapa original.")
+    return " ".join(frases)
+
+
 # --- leitura, normalizacao e gravacao ---------------------------------------------------
 
 
@@ -139,14 +205,22 @@ def _normalizar(gdf: gpd.GeoDataFrame, nome: str, epsg: int):
     if reprojetada:
         gdf = gdf.to_crs(pe.CRS_PONTE)
         avisos.append(f"{nome}: reprojetada para EPSG:4674.")
-    ha_antes = _ha(
-        [pe.multipoligono(g) for g in gdf.geometry if g is not None and shapely.is_valid(g)], epsg
-    )
+    comparaveis = [
+        pe.multipoligono(g) for g in gdf.geometry if g is not None and shapely.is_valid(g)
+    ]
     novas, mudadas = [], int(reprojetada and len(gdf))
+    cobertas, medidas, sem_medida = [], [], []  # so das feicoes invalidas
     for i, g in enumerate(gdf.geometry):
-        if g is not None and not shapely.is_valid(g):
+        coberto, invalida = None, g is not None and not shapely.is_valid(g)
+        if invalida:
+            coberto = _coberto(g)
             g = pe.reparar(g)
         multi = pe.multipoligono(g)
+        if invalida and coberto is None:
+            sem_medida.append(multi)
+        elif invalida:
+            cobertas.append(coberto)
+            medidas.append(multi)
         novas.append(multi)
         if not reprojetada:
             mudadas += wkb_antes[i] != shapely.to_wkb(multi, byte_order=1)
@@ -164,8 +238,26 @@ def _normalizar(gdf: gpd.GeoDataFrame, nome: str, epsg: int):
         "feicoes": int(len(gdf)),
         "feicoes_mudadas": int(mudadas),
         "feicoes_retiradas": int((~validas).sum()),
-        "diferenca_area_ha": _ha(saida.geometry, epsg) - ha_antes,
-    }
+        # sem a area de antes de alguma feicao, a diferenca da camada nao existe
+        "diferenca_area_ha": None if sem_medida
+        else _ha(saida.geometry, epsg) - _ha(comparaveis + cobertas, epsg),
+    }  # fmt: skip
+    if medidas or sem_medida:
+        antes, depois = _ha(cobertas, epsg), _ha(medidas, epsg)
+        por_feicao = [
+            _ha([d], epsg) - _ha([a], epsg) for a, d in zip(cobertas, medidas, strict=True)
+        ]
+        info["invalidas"] = {
+            "reparadas": len(medidas) + len(sem_medida),
+            "sem_medida": len(sem_medida),
+            "area_antes_ha": antes if medidas else None,
+            "area_depois_ha": depois if medidas else None,
+            "diferenca_area_ha": depois - antes if medidas else None,
+            "ganho_ha": math.fsum(max(v, 0.0) for v in por_feicao) if medidas else None,
+            "perda_ha": math.fsum(max(-v, 0.0) for v in por_feicao) if medidas else None,
+            "area_depois_sem_medida_ha": _ha(sem_medida, epsg) if sem_medida else None,
+        }
+        avisos.append(_aviso_reparo(nome, info["invalidas"]))
     return saida, info, avisos
 
 
@@ -729,6 +821,12 @@ def aplicar(pasta: Path, base: Path, epsg: int, simular: bool = False,
     if manifesto0:
         _conferir_versao(pasta, VERSAO_ORIGINAL)
         veg, antr = _ler_camada(origem, nome_veg), _ler_camada(origem, nome_antr)
+        normalizacao = manifesto0.get("normalizacao", {})
+        avisos += [  # as versoes seguintes partem da base reparada: o aviso continua valendo
+            _aviso_reparo(nome, info["invalidas"])
+            for nome, info in normalizacao.items()
+            if "invalidas" in info
+        ]
     else:
         lidas = []
         for nome in (nome_veg, nome_antr):
@@ -822,6 +920,9 @@ def aplicar(pasta: Path, base: Path, epsg: int, simular: bool = False,
             "versao_inovacar": __version__,
             "commit": commit_git(),
         }
+        reparos = {n: i["invalidas"] for n, i in normalizacao.items() if "invalidas" in i}
+        if reparos:
+            manifesto["reparos"] = reparos
         pe.gravar_json_atomico(destino.parent / pe.ARQ_MANIFESTO, manifesto)
 
         eventos = []
