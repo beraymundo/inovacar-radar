@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- `scripts/lote_ponte.py --estado`: roda a ponte em todos os municípios do Maranhão, com cálculo em paralelo, um download por vez, retomada após interrupção, falhas isoladas por município, ano das imagens inferido do metadado do mapa e resumo sem nomes. Guia em `docs/estado_inteiro.md`. O estado inteiro ainda não foi rodado, e o `aplicar` do lote é ensaio.
+
 ### Corrigido
 
 - `aplicar` podia parar com "Checagem falhou" por arredondamento, sem gravar nada, em contornos muito recortados ou retiradas muito pequenas. A tolerância agora acompanha o perímetro das manchas (equivale a deslocar o contorno em 0,1 mm). Achado com formas inventadas; não apareceu nos dados reais testados.

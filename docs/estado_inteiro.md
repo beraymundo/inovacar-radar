@@ -14,7 +14,7 @@ O resultado **não é um mapa revisado**. A etapa `aplicar` aceita todas as manc
 ## 2. Instalar (uma vez)
 
 1. Instale o Python 3.13 ou mais novo, de <https://www.python.org/downloads/>. Na primeira tela do instalador, marque "Add python.exe to PATH".
-2. Traga a pasta do projeto: copie-a do notebook, **sem** as pastas `.venv`, `dados` e `saidas`, ou baixe o ZIP em <https://github.com/beraymundo/inovacar-radar> (só serve depois que a versão com o modo `--estado` for publicada lá: confira se existe o arquivo `scripts\lote_estado.py`). Extraia, por exemplo, em `C:\inovacar`.
+2. Traga a pasta do projeto: copie-a do notebook, **sem** as pastas `.venv`, `dados` e `saidas`, ou baixe o ZIP em <https://github.com/beraymundo/inovacar-radar> (botão "Code", depois "Download ZIP"). Extraia, por exemplo, em `C:\inovacar`.
 3. Abra o PowerShell (menu Iniciar, digite "PowerShell") e rode, uma linha por vez:
 
 ```
