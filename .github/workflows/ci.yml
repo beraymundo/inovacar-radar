@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "teste/**"]
   pull_request:
 
 permissions:
@@ -14,12 +14,16 @@ concurrency:
 
 jobs:
   qualidade:
-    name: Lint e testes (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    name: Lint e testes (${{ matrix.sistema }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.sistema }}
     strategy:
       fail-fast: false
       matrix:
+        sistema: [ubuntu-latest]
         python: ["3.13", "3.14"]
+        include:
+          - {sistema: windows-latest, python: "3.14"}
+          - {sistema: macos-latest, python: "3.14"}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
