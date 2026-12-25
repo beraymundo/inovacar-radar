@@ -5,6 +5,10 @@ Uso, da raiz do projeto (um municipio por vez; retoma de onde parou):
     python scripts/lote_ponte.py --controle             Lagoa do Mato (controle)
     python scripts/lote_ponte.py [--maximo N]           os municipios da amostra
     python scripts/lote_ponte.py --refazer-falhas       tenta de novo so os que falharam
+    python scripts/lote_ponte.py --estado [--processos N]
+                                                        todos os municipios do MA, em
+                                                        dados/estado_ma/ e saidas/estado_ma/
+                                                        (scripts/lote_estado.py)
 
 Downloads e configuracoes em dados/amostra_ma/ (uma raiz de projeto a parte); saidas em
 saidas/amostra_ma/. O arquivo com os nomes dos municipios fica so em saidas/. As decisoes do
@@ -98,7 +102,8 @@ def epsg_utm_sul(lon: float) -> int:
     return 31960 + int((lon + 180) // 6) + 1
 
 
-def texto_yaml(nome: str, codigo: str, epsg: int, bioma: str) -> str:
+def texto_yaml(nome: str, codigo: str, epsg: int, bioma: str,
+               ano_imagem: int = ANO_IMAGEM) -> str:  # fmt: skip
     slug = f"m{codigo}"
     return (
         "# Gerado por scripts/lote_ponte.py; nao editar.\n"
@@ -111,7 +116,7 @@ def texto_yaml(nome: str, codigo: str, epsg: int, bioma: str) -> str:
         "  origem: fbds\n"
         f"  deter_desde: {DETER_DESDE}\n"
         f"  arquivo: dados/base_referencia/{slug}.gpkg\n"
-        f"  ano_imagem: {ANO_IMAGEM}\n"
+        f"  ano_imagem: {ano_imagem}\n"
         f"  prodes: dados/{slug}/prodes_ponte.gpkg\n"
         "  prodes_preliminar_desde: 2026\n"
     )
@@ -418,7 +423,7 @@ def dois_biomas(info: dict, config: Path, pasta: Path, logs: Path) -> dict:
     if not arq_outro.exists():
         fontes.baixar_prodes(
             outro, fontes.bbox_do_limite(dados / "limite.gpkg"), arq_outro,
-            ano_minimo=ANO_IMAGEM + 1,
+            ano_minimo=info.get("ano_imagem", ANO_IMAGEM) + 1,
         )  # fmt: skip
     juntos = dados / "prodes_2biomas.gpkg"
     partes = [gpd.read_file(p) for p in (dados / "prodes_ponte.gpkg", arq_outro)]
@@ -430,15 +435,40 @@ def dois_biomas(info: dict, config: Path, pasta: Path, logs: Path) -> dict:
     return {"perda_2biomas_ha": r["perda_ha"], "perda_2biomas_pct": r["perda_pct"]}
 
 
-def municipio(info: dict, rotulo: str) -> dict:
-    """Todas as etapas de um municipio. Devolve o estado; so Bloqueio interrompe o lote."""
-    codigo = info["codigo"]
-    slug = f"m{codigo}"
+def gravar_config(info: dict) -> Path:
+    slug = f"m{info['codigo']}"
     config = TRABALHO / "config" / f"{slug}.yaml"
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text(
-        texto_yaml(info["nome"], codigo, info["epsg"], info["bioma"]), encoding="utf-8"
-    )
+        texto_yaml(info["nome"], info["codigo"], info["epsg"], info["bioma"],
+                   info.get("ano_imagem", ANO_IMAGEM)),
+        encoding="utf-8",
+    )  # fmt: skip
+    return config
+
+
+def rodar_preparo(config: Path, pasta: Path) -> dict:
+    """Etapa `preparar` num processo filho; reaproveita a que ja deu certo (preparar.json)."""
+    pronto = ler_json(pasta / "preparar.json") or {}
+    if pronto.get("ok"):
+        return {"cod": 0, "texto": "", "medidas": pronto["medidas"]}
+    comando = [sys.executable, str(Path(__file__).resolve()), "--etapa-preparar", str(config)]
+    cod, texto, parede = rodar(comando, pasta / "preparar.log")
+    pico = re.search(r"PICO_MB=([\d.]+)", texto)
+    medidas = {"preparar_s": parede, "preparar_pico_mb": float(pico.group(1)) if pico else None}
+    if not cod:
+        gravar_json(pasta / "preparar.json", {"ok": True, "medidas": medidas})
+    return {"cod": cod, "texto": texto, "medidas": medidas}
+
+
+def municipio(info: dict, rotulo: str, preparo: dict | None = None) -> dict:
+    """Todas as etapas de um municipio. Devolve o estado; so Bloqueio interrompe o lote.
+
+    `preparo`: resultado de `rodar_preparo` ja obtido (modo --estado); None = preparar aqui.
+    """
+    codigo = info["codigo"]
+    slug = f"m{codigo}"
+    config = gravar_config(info)
     pasta = SAIDA / rotulo
     estado = {
         "rotulo": rotulo, "codigo": codigo, "nome": info["nome"], "bioma": info["bioma"],
@@ -454,22 +484,10 @@ def municipio(info: dict, rotulo: str) -> dict:
             tipo = "falha"  # o dado existe; o script e que escreve o nome da pasta errado
         estado.update(status=tipo, etapa_falha=etapa, causa=causa(texto))
 
-    preparar_ja_feito = (ler_json(pasta / "preparar.json") or {}).get("ok")
-    if preparar_ja_feito:
-        estado.update(ler_json(pasta / "preparar.json")["medidas"])
-    else:
-        comando = [sys.executable, str(Path(__file__).resolve()), "--etapa-preparar", str(config)]
-        cod, texto, parede = rodar(comando, pasta / "preparar.log")
-        pico = re.search(r"PICO_MB=([\d.]+)", texto)
-        medidas = {
-            "preparar_s": parede,
-            "preparar_pico_mb": float(pico.group(1)) if pico else None,
-        }
-        estado.update(medidas)
-        if cod:
-            falhou("preparar", texto)
-        else:
-            gravar_json(pasta / "preparar.json", {"ok": True, "medidas": medidas})
+    preparo = preparo or rodar_preparo(config, pasta)
+    estado.update(preparo["medidas"])
+    if preparo["cod"]:
+        falhou("preparar", preparo["texto"])
 
     dados = TRABALHO / "dados" / slug
     base = TRABALHO / "dados" / "base_referencia" / f"{slug}.gpkg"
@@ -591,10 +609,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--controle", action="store_true")
     p.add_argument("--maximo", type=int)
     p.add_argument("--refazer-falhas", action="store_true")
+    p.add_argument("--estado", action="store_true", help="todos os municípios do MA")
+    p.add_argument("--processos", type=int, help="com --estado: municípios calculados juntos")
+    p.add_argument("--somente", help="com --estado: só estes códigos IBGE, separados por vírgula")
+    p.add_argument("--so-estimar", action="store_true", help="com --estado: mostra a conta e sai")
+    p.add_argument("--manter-ensaio", action="store_true", help="com --estado: não apaga o ensaio")
     p.add_argument("--etapa-preparar", type=Path, help=argparse.SUPPRESS)
     a = p.parse_args(argv)
     if a.etapa_preparar:
         return etapa_preparar(a.etapa_preparar)
+    if a.estado:
+        if a.sortear or a.controle:
+            p.error("--estado não combina com --sortear nem --controle")
+        import lote_estado
+
+        return lote_estado.executar(a)
+    if a.processos or a.somente or a.so_estimar or a.manter_ensaio:
+        p.error("--processos, --somente, --so-estimar e --manter-ensaio só valem com --estado")
     with trava():
         dados = sorteio()
         if a.sortear:
