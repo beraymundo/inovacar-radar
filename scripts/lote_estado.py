@@ -778,6 +778,7 @@ def executar(a) -> int:
         informados = ler_anos(TRABALHO / "anos.csv")
         estados = ler_estados()
         lista = pendentes(rodam, estados, informados, a.refazer_falhas)
+        feitos = len(rodam) - len(lista)
         if a.maximo is not None:
             lista = lista[: a.maximo]
 
@@ -791,7 +792,7 @@ def executar(a) -> int:
         memoria = f"{livre_gb:.1f} GB livres" if livre_gb else "livre não medida"
         print(
             f"Maranhão: {len(municipios)} municípios; sem mapa ou bioma: {len(fora)}; "
-            f"a rodar agora: {len(lista)} (já feitos: {len(rodam) - len(lista)}).\n"
+            f"a rodar agora: {len(lista)} (já feitos: {feitos}).\n"
             f"Processos de cálculo: {processos} (memória {memoria}, {nucleos} núcleos), mais um "
             "de download e preparo.\n"
             f"Estimativa: {e['horas_min']} a {e['horas_max']} h; download de cerca de "

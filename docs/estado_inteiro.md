@@ -1,6 +1,6 @@
 # Rodar a ponte no Maranhão inteiro, em outro computador
 
-**O estado inteiro ainda não foi rodado.** O modo foi provado em 3 municípios pequenos já baixados (inclusive interrompendo e retomando). O download dos outros 214, a estimativa de tempo e a de disco ainda não foram conferidos na prática.
+**O estado inteiro ainda não foi rodado.** O modo foi provado no notebook com uma instalação do zero e 6 municípios baixados na hora, inclusive interrompendo e retomando, com um processo de cálculo. Com dois processos, foram 3 municípios já baixados. As estimativas de tempo e de disco para os 217 ainda não foram conferidas na prática.
 
 O resultado **não é um mapa revisado**. A etapa `aplicar` aceita todas as manchas, como ensaio, só para medir se funciona, quanto tempo leva e quantos hectares mudariam.
 
