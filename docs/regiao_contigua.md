@@ -35,6 +35,8 @@
 
 ## Por município
 
+Um dos cinco vizinhos também está entre os 12 sorteados; juntando os dois testes e Lagoa do Mato, são 17 municípios diferentes no Maranhão.
+
 Os seis mapas são de 2013 (legenda da FBDS) e são de Cerrado. "Perda registrada" é a parte da vegetação do mapa com registro no PRODES de 2014 a 2025, em manchas de 1 ha ou mais. Hectares e percentuais são cálculo nosso. R1 é o centro, e o valor dele repete o que já estava publicado no projeto.
 
 | | Vegetação do mapa (ha) | Perda registrada (ha) | % | Manchas propostas (todas as fontes) | Proposta (ha) |

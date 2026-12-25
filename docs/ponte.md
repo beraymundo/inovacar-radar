@@ -127,4 +127,4 @@ Opcionalmente, `aplicar --validador <caminho do validator.py>` passa a versão p
 - Não há DETER para a Mata Atlântica, e o `preparar_ponte.py` só baixa o do Cerrado.
 - **O ano das imagens do mapa vem do YAML, e nada o confere.** Com o ano errado, a ponte propõe perdas anteriores ao mapa. No Maranhão, parte dos mapas da FBDS é de 2013 e parte, de 2020: confira a legenda.
 - **Na Amazônia, o PRODES só registra o primeiro corte.** Uma área já marcada não volta a aparecer; ausência de proposta não quer dizer que não houve perda.
-- Testado em escala de município; as duas camadas são carregadas na memória.
+- Testado por município e numa área unida de seis municípios (1,08 milhão de hectares, pico de 2,9 GB de memória). As duas camadas são carregadas na memória. Um estado inteiro não foi testado.

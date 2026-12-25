@@ -44,9 +44,10 @@ SAIDA_MB = 8
 VERSOES_MB = 60
 FOLGA_DISCO = 1.5
 MINIMO_LIVRE_GB = 3.0  # abaixo disso durante a execucao, para de baixar
-# segundos por municipio: preparar (media da amostra, 47) e propor + ensaio (cerca de 70)
+# segundos por municipio: preparar (media da amostra, 47) e propor + ensaio (media de 17
+# municipios, 88; nos vizinhos, maiores, 185)
 PREPARO_S = 47
-CALCULO_S = 70
+CALCULO_S = 88
 # memoria: pico medido de ate cerca de 2 GB por municipio; o preparo chegou a 2,4 GB
 GB_POR_PROCESSO = 2.0
 GB_PREPARO_E_SISTEMA = 3.5

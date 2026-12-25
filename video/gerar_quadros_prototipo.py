@@ -247,5 +247,3 @@ if __name__ == "__main__":
     pm = Path(a.saida_mapa) if a.saida_mapa else None
     nome = lambda suf: (pm / f"mapa_prototipo{suf}.html") if pm else None  # noqa: E731
     mapa_derivado(pasta=JANELA, etiqueta=et, saida=nome(""))  # cena 4: satélite + limite
-    mapa_derivado("_b", "estado(2); vai(-5.987,-43.4828,14,0);", pasta=JANELA, etiqueta=et,
-                  saida=nome("_b"))  # cena 5b: perda e imóveis

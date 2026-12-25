@@ -6,7 +6,7 @@ Estado: versão 0, escrita em 2026-12-19 a partir de `docs\decisoes.md` e do có
 
 Onde, dentro de um município, a vegetação nativa que o mapa de referência mostra como existente aparece, na imagem de satélite recente, com indício de perda, e quais imóveis do CAR (Cadastro Ambiental Rural, o registro declaratório dos imóveis rurais) contêm essas áreas?
 
-O radar não diz se a perda é legal ou ilegal. Ele aponta onde olhar primeiro. A decisão sobre autorização, infração ou retificação é do analista estadual (ver seção 11).
+O radar não diz se a perda foi autorizada. Ele aponta onde olhar primeiro. A decisão sobre autorização, infração ou retificação é do analista estadual (ver seção 11).
 
 ## 2. Áreas de estudo e por quê
 
@@ -188,7 +188,7 @@ O número reportado é a concordância com o PRODES/INPE, não a "verdade". Nos 
 3. **Dependência da base.** O resultado muda com a base escolhida: com o WorldCover 2021, 80,5% do retângulo de Lagoa do Mato é vegetação nativa; com o MapBiomas 2024, 78,1%; no ES, 67,8% contra 42,8% (`docs\dados.md`). Em Lagoa do Mato, com os mesmos limiares e mosaicos, o WorldCover deu 6.033,6 ha de indício contra 5.964,4 ha com o MapBiomas, e F1 na área toda de 0,78 contra 0,77 (`docs\resultados.md`). Isso vale para este município; a medida é na área toda (inclui a metade de calibração) e os limiares saíram da rodada MapBiomas. Outras bases, como a oficial de um estado, não foram testadas.
 4. **Silvicultura e café.** O MapBiomas separa silvicultura (9) e mosaico de usos (21), que ficam fora da máscara; o WorldCover não separa, e no teste de sensibilidade colheita de eucalipto e café sombreado podem aparecer como indício de perda, sobretudo no ES.
 5. **Cerrado na seca, e a estação no ES.** Em savanas e campos, a vegetação perde folhas na estiagem e o NDVI cai naturalmente. Mesmo comparando a mesma estação, seca excepcional, fogo natural ou manejo de pasto podem ser lidos como perda. Há risco de falso positivo em fisionomias abertas. Para Santa Maria de Jetibá, não foi conferido se junho a agosto é a estação seca.
-6. **Perda não é desmatamento ilegal.** O radar detecta remoção ou queda de vegetação. Não distingue desmatamento autorizado (com autorização de supressão), manejo permitido, queimada, corte de pastagem natural ou supressão irregular. Essa distinção exige cruzar com autorizações: o protótipo tem um cruzamento opcional com o Sinaflor (seção 9A), que só diz se há autorização registrada nas bases consultadas, não se a perda é legal.
+6. **Perda não prova irregularidade.** O radar detecta remoção ou queda de vegetação. Não distingue desmatamento autorizado (com autorização de supressão), manejo permitido, queimada, corte de pastagem natural ou supressão irregular. Essa distinção exige cruzar com autorizações: o protótipo tem um cruzamento opcional com o Sinaflor (seção 9A), que só diz se há autorização registrada nas bases consultadas, não se a perda é legal.
 7. **Nuvens persistentes.** Onde nenhuma cena é válida no período, o pixel fica sem dado e a perda ali não é vista. Nas rodadas feitas, a parte sem dado foi 0,0% (seção 5); em áreas mais nubladas pode não ser.
 8. **Imóveis do CAR são declaratórios.** Limites podem estar errados, sobrepostos ou incompletos. A atribuição do indício a um imóvel herda esses erros.
 9. **Pares de épocas.** Detecta mudança entre imagens-síntese, não a data da perda.

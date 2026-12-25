@@ -172,19 +172,19 @@ def test_modelo_vazio_explica_e_nao_atrapalha(proj, capsys):
 def test_modelo_preenchido_usa_o_nome_do_arquivo(tmp_path):
     texto = (RAIZ / "config" / "modelo_ponte.yaml").read_text(encoding="utf-8")
     assert "dados/" not in "".join(s for s in texto.splitlines() if not s.startswith("#"))
-    campos = {"nome": "Brejo", "uf": "MA", "codigo_ibge": "2102101", "epsg": "31983",
+    campos = {"nome": "Cidade Inventada", "uf": "MA", "codigo_ibge": "2100001", "epsg": "31983",
               "bioma": "cerrado", "  ano_imagem": "2013"}  # fmt: skip
     for campo, valor in campos.items():
         texto = texto.replace(f"\n{campo}:\n", f"\n{campo}: {valor}\n")
-    arq = tmp_path / "config" / "brejo.yaml"
+    arq = tmp_path / "config" / "inventada.yaml"
     arq.parent.mkdir()
     arq.write_text(texto, encoding="utf-8")
     cfg = configuracao.carregar(arq)
     ponte = pe.ler_config_ponte(arq, raiz=cfg.raiz)
     raiz = tmp_path.resolve()
-    assert cfg.limite == raiz / "dados/brejo/limite.gpkg"
-    assert ponte["arquivo"] == raiz / "dados/base_referencia/brejo.gpkg"
-    assert ponte["prodes"] == raiz / "dados/brejo/prodes_ponte.gpkg"
+    assert cfg.limite == raiz / "dados/inventada/limite.gpkg"
+    assert ponte["arquivo"] == raiz / "dados/base_referencia/inventada.gpkg"
+    assert ponte["prodes"] == raiz / "dados/inventada/prodes_ponte.gpkg"
     assert ponte["ano_imagem"] == 2013
 
 

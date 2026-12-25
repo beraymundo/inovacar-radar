@@ -43,7 +43,7 @@ Em 24/12/2026, a ponte rodou também em **12 municípios do Maranhão escolhidos
 
 Depois, a ponte rodou em **seis municípios vizinhos**: Lagoa do Mato e os cinco que fazem divisa com ela, um a um e como uma área só, de 1,08 milhão de hectares. A versão 1.2.1 falhou em um deles e na área unida; a 1.2.2 corrige o defeito, e todos rodam. A soma dos municípios fica 21,6 ha (0,02%) abaixo da área unida, porque o pedaço de um alerta cortado pela divisa é descartado quando tem menos de 1 ha. Detalhes em [docs/regiao_contigua.md](docs/regiao_contigua.md).
 
-Num notebook, `propor` e `aplicar` somados levaram de segundos a 7 minutos por município, e cerca de 18 minutos na área unida, sem contar os downloads e a revisão humana. Na Amazônia, o PRODES só registra o primeiro corte: zero ali não quer dizer que não houve perda.
+Num notebook, `propor` e `aplicar` somados levaram de segundos a 7 minutos por município, e cerca de 18 minutos na área unida, sem contar os downloads e a revisão humana. Há um modo para rodar todos os municípios do Maranhão, ainda não usado no estado inteiro: [docs/estado_inteiro.md](docs/estado_inteiro.md). Na Amazônia, o PRODES só registra o primeiro corte: zero ali não quer dizer que não houve perda.
 
 ## Instalação
 

@@ -2,6 +2,8 @@
 
 Escrito em 19/12/2026 e revisto em 20 e 21/12/2026. As contas por estado das primeiras seções usam o tempo de 20/12 (`docs/custo.md`, seção 4), medido com rodadas em paralelo no notebook do projeto: valem como teto, e a extrapolação é estimativa. A medição mais nova está na seção 9.5.
 
+**Este plano é do radar, que é opcional, e a tabela da seção 1 é de 19/12/2026.** A ponte, parte principal do projeto, já rodou em 18 municípios e em seis vizinhos como uma área só (`docs/regiao_contigua.md`). O modo para todos os municípios do Maranhão existe e ainda não foi rodado no estado inteiro (`docs/estado_inteiro.md`).
+
 Responde ao critério 4 do edital (7.10), "Potencial de escala", e prepara a conversa da Fase 2 (aceleração, que foca modelo de negócio e sustentabilidade).
 
 Convenção: "medido" sai de arquivo de rodada citado; `[ESTIMATIVA]` é conta do projeto; "a conferir" ainda não foi checado na fonte.
