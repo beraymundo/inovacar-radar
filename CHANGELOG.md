@@ -9,6 +9,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Adicionado
 
 - `scripts/lote_ponte.py --estado`: roda a ponte em todos os municípios do Maranhão, com cálculo em paralelo, um download por vez, retomada após interrupção, falhas isoladas por município, ano das imagens inferido do metadado do mapa e resumo sem nomes. Guia em `docs/estado_inteiro.md`. O estado inteiro ainda não foi rodado, e o `aplicar` do lote é ensaio.
+- Os testes automáticos passam a rodar também no Windows e no macOS, e a ponte completa roda dentro do contêiner Docker com um município inventado (`tests/prova_docker.py`).
 
 ### Corrigido
 

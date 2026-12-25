@@ -229,6 +229,8 @@ docker run --rm \
   executar --config /trabalho/config/lagoa_do_mato.yaml --epoca validacao --calibrar
 ```
 
+Para a ponte, com o mapa e os alertas já baixados em `dados/`, os volumes são os mesmos e muda só o fim do comando: `ponte propor --config /trabalho/config/lagoa_do_mato.yaml`. A cada envio ao repositório, o fluxo `propor`, `revisar`, `aplicar` e `desfazer` roda no contêiner com um município inventado, e os testes rodam no Linux, no Windows e no macOS.
+
 O contêiner roda como usuário comum (uid 1000); em Linux, a pasta `saidas/` precisa permitir escrita a esse usuário. Para construir localmente: `docker build -t inovacar .`.
 
 ## Fontes de dados e licenças

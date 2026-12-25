@@ -71,16 +71,20 @@ def _ha(valor: float) -> str:
     return f"{valor:,.2f}".replace(",", " ").replace(".", ",")
 
 
+def _manchas(n: int) -> str:
+    return f"{n} mancha" if n == 1 else f"{n} manchas"
+
+
 def _propor(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
     from inovacar.ponte_proposta import propor
 
     nomes = ("base", "prodes", "deter", "radar", "desde", "area_min_ha", "fontes", "refazer",
              "atualizar")  # fmt: skip
     r = propor(cfg, ponte, pasta, **{n: getattr(args, n) for n in nomes})
-    print(f"Proposta: {r['n_manchas']} manchas, {_ha(r['area_proposta_ha'])} ha dentro da "
+    print(f"Proposta: {_manchas(r['n_manchas'])}, {_ha(r['area_proposta_ha'])} ha dentro da "
           "vegetação do mapa.")  # fmt: skip
     for fonte, v in r["por_fonte_principal"].items():
-        print(f"  {fonte}: {v['n']} manchas, {_ha(v['area_ha'])} ha")
+        print(f"  {fonte}: {_manchas(v['n'])}, {_ha(v['area_ha'])} ha")
     c = r.get("prodes_consolidado")
     if c:
         pct = "" if c["pct"] is None else f", {_ha(c['pct'])}% da vegetação do mapa"
@@ -142,7 +146,7 @@ def _aplicar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
         if aviso not in sem_efeito[3:]:
             print(f"Aviso: {aviso}")
     if len(sem_efeito) > 3:
-        print(f"Aviso: mais {len(sem_efeito) - 3} manchas na mesma situação.")
+        print(f"Aviso: mais {_manchas(len(sem_efeito) - 3)} na mesma situação.")
     prefixo = "Simulação (nada gravado)" if r["simulado"] else f"Versão {r['versao']} criada"
     n = r["n_manchas"]
     print(f"{prefixo}: {n} {'mancha aceita' if n == 1 else 'manchas aceitas'}.")
