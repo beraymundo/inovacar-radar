@@ -1,12 +1,13 @@
-"""A ponte em todos os municipios do Maranhao (modo --estado de lote_ponte.py).
+"""A ponte em todos os municipios de um estado (modo --estado de lote_ponte.py).
 
 Uso, da raiz do projeto (guia em docs/estado_inteiro.md):
-    python scripts/lote_ponte.py --estado [--processos N] [--so-estimar] [--refazer-falhas]
+    python scripts/lote_ponte.py --estado [--uf TO] [--processos N] [--so-estimar]
+                                  [--refazer-falhas]
 
 Um municipio por vez baixa e prepara (servidores publicos, com pausa); N calculam ao mesmo
-tempo, cada etapa num processo proprio. Retoma de onde parou. Downloads em dados/estado_ma/,
-saidas em saidas/estado_ma/ (nada se mistura com a amostra). As decisoes do `aplicar` sao de
-ENSAIO (aceita tudo): nunca sao um mapa revisado.
+tempo, cada etapa num processo proprio. Retoma de onde parou. Downloads em dados/estado_<uf>/,
+saidas em saidas/estado_<uf>/, padrao MA (nada se mistura com a amostra). As decisoes do
+`aplicar` sao de ENSAIO (aceita tudo): nunca sao um mapa revisado.
 """
 
 from __future__ import annotations
@@ -30,8 +31,12 @@ from pathlib import Path
 import lote_ponte as lote
 
 RAIZ = lote.RAIZ
-TRABALHO = RAIZ / "dados" / "estado_ma"
+TRABALHO = RAIZ / "dados" / "estado_ma"  # trocadas por `executar` conforme a UF
 SAIDA = RAIZ / "saidas" / "estado_ma"
+
+# UF -> mapas em que a regra do ano (ano_do_metadado) foi conferida com a legenda. Em estado
+# fora daqui o ano do metadado sai marcado como assumido.
+REGRA_CONFERIDA = {"MA": 17}
 
 PRODES_DESDE_PADRAO = 2013  # ano assumido quando o metadado nao diz (sai marcado)
 
@@ -67,6 +72,10 @@ class Interrompido(BaseException):
     """Ctrl+C: o municipio em andamento nao e gravado e sera refeito na retomada."""
 
 
+BIOMA_FORA = (
+    "bioma predominante não tratado: a maior parte da área está fora do Cerrado e da Amazônia"
+)
+
 # --- funcoes puras (testadas sem rede) --------------------------------------------------
 
 
@@ -100,6 +109,17 @@ def ler_anos(caminho: Path) -> dict[str, int]:
     return anos
 
 
+def pastas(uf: str) -> tuple[Path, Path]:
+    """(downloads, saidas) do estado."""
+    nome = f"estado_{uf.lower()}"
+    return RAIZ / "dados" / nome, RAIZ / "saidas" / nome
+
+
+def uf_de(municipios: dict[str, dict]) -> str:
+    """UF da lista de municipios; a do Maranhao gravada antes nao tem o campo."""
+    return next((m.get("uf", "MA") for m in municipios.values()), "MA")
+
+
 def separar(municipios: dict[str, dict]) -> tuple[list[str], dict[str, str]]:
     """(codigos que rodam, em ordem; {codigo: motivo} dos que ficam de fora)."""
     rodam, fora = [], {}
@@ -108,7 +128,7 @@ def separar(municipios: dict[str, dict]) -> tuple[list[str], dict[str, str]]:
         if not m.get("na_fbds"):
             fora[codigo] = "sem pasta na FBDS"
         elif not m.get("bioma"):
-            fora[codigo] = "bioma predominante não tratado"
+            fora[codigo] = BIOMA_FORA
         else:
             rodam.append(codigo)
     return rodam, fora
@@ -180,15 +200,21 @@ def _distribuicao(estados: list[dict]) -> dict | None:
     }  # fmt: skip
 
 
-def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: float) -> str:
-    """Resumo sem nome nem codigo de municipio."""
+def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: float,
+                     uf: str = "MA", parciais: int = 0) -> str:  # fmt: skip
+    """Resumo sem nome nem codigo de municipio.
+
+    `parciais`: municipios rodados com parte da area fora do Cerrado e da Amazonia.
+    """
+    _, de, nome_uf = lote.UFS[uf]
+    sem_bioma = sum(m == BIOMA_FORA for m in fora.values())
     ok = [e for e in estados if e["status"] == "ok"]
     falhas = [e for e in estados if e["status"] == "falha"]
     sem_dado = [e for e in estados if e["status"] == "sem_dado"]
     rede = [e for e in estados if e["status"] == "rede"]
     pend = n_estado - len(fora) - len(ok) - len(falhas) - len(sem_dado)
     linhas = [
-        "# A ponte nos municípios do Maranhão: resumo da execução",
+        f"# A ponte nos municípios {de} {nome_uf}: resumo da execução",
         "",
         "O `aplicar` deste lote é **ENSAIO** (aceita todas as manchas). Nenhum mapa aqui foi "
         'revisado. "Perda registrada" é a parte da vegetação do mapa com registro no PRODES '
@@ -201,22 +227,33 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
         f"| No estado | {n_estado} |",
         f"| Rodaram sem falha | {len(ok)} |",
         f"| Com falha | {len(falhas)} |",
-        f"| Sem mapa disponível | {len(sem_dado) + len(fora)} |",
+        f"| Sem mapa disponível | {len(sem_dado) + len(fora) - sem_bioma} |",
         f"| Ainda por rodar (inclui {len(rede)} parados por rede) | {pend} |",
     ]
+    if sem_bioma:
+        linhas.insert(-1, f"| Fora do Cerrado e da Amazônia (não rodam) | {sem_bioma} |")
     if falhas:
         linhas += ["", "## Falhas por causa", "", "| Etapa: causa | Quantos |", "|---|---|"]
         causas = [categoria(e) for e in falhas]
         linhas += [f"| {c} | {causas.count(c)} |" for c in sorted(set(causas))]
     fontes = [e.get("ano_fonte") for e in ok]
     anos = [e.get("ano_imagem") for e in ok if e.get("ano_fonte") != "assumido"]
+    conferidos = REGRA_CONFERIDA.get(uf)
+    if conferidos:
+        regra = f"conferida com a legenda em {conferidos} mapas"
+        if uf != "MA":
+            regra += f" {de} {nome_uf}"
+        assumido = f"**Ano NÃO lido, assumido {PRODES_DESDE_PADRAO}: {fontes.count('assumido')}**"
+    else:
+        regra = "regra NÃO conferida com a legenda neste estado"
+        assumido = f"**Ano NÃO conferido, assumido: {fontes.count('assumido')}**"
     linhas += ["", "## Ano das imagens dos mapas (rodados sem falha)", ""]
     linhas += [f"- Imagens de {a}: {anos.count(a)}" for a in sorted(set(anos))]
     linhas += [
         f"- Lido do metadado: {fontes.count('metadado')} (inferência pela data de criação do "
-        "arquivo, conferida com a legenda em 17 mapas)",
+        f"arquivo, {regra})",
         f"- Informado à mão (anos.csv): {fontes.count('informado')}",
-        f"- **Ano NÃO lido, assumido {PRODES_DESDE_PADRAO}: {fontes.count('assumido')}** "
+        f"- {assumido} "
         "(conferir a legenda do mapa antes de usar)",
     ]
     linhas += [
@@ -246,6 +283,13 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
             )
     if poucos:  # com poucos municipios, minimo e maximo seriam os valores de cada um
         linhas += ["", f"Recorte com menos de {MINIMO_PUBLICAVEL} municípios não é mostrado."]
+    if parciais:
+        linhas += [
+            "",
+            f"Em {parciais} municípios rodados, mais de 1% da área está fora do Cerrado e da "
+            "Amazônia: a perda nessa parte não é medida, e a vegetação dela entra no "
+            "denominador.",
+        ]
     linhas += [
         "",
         "No bioma Amazônia o PRODES registra só o primeiro corte de floresta: zero não quer "
@@ -305,8 +349,15 @@ def gravar_resumos(estados: dict, municipios: dict, fora: dict, horas: float) ->
         for e in lista if e["status"] == "sem_dado"
     ]  # fmt: skip
     _csv(SAIDA / "sem_mapa.csv", ("codigo", "nome", "motivo"), sem)
+    uf = uf_de(municipios)
+    parciais = 0
+    if uf != "MA":  # o resumo do Maranhao fica como foi publicado
+        parciais = sum(
+            m.get("fracao_cerrado", 0) + m.get("fracao_amazonia", 0) < 1 - lote.FRACAO_SEGUNDO_BIOMA
+            for c, m in municipios.items() if c not in fora
+        )  # fmt: skip
     (SAIDA / "resumo_publicavel.md").write_text(
-        texto_publicavel(lista, len(municipios), fora, horas), encoding="utf-8"
+        texto_publicavel(lista, len(municipios), fora, horas, uf, parciais), encoding="utf-8"
     )
 
 
@@ -466,18 +517,22 @@ class Filhos:
 
 
 def ano_do_mapa(info: dict, informados: dict, sessao) -> tuple[int, str, bool]:
-    """(ano, fonte, usou_rede). Fonte: informado, metadado ou assumido."""
+    """(ano, fonte, usou_rede). Fonte: informado, metadado ou assumido.
+
+    Em estado sem a regra conferida, o ano sugerido pelo metadado sai como assumido.
+    """
     import preparar_ponte as prep
 
     codigo = info["codigo"]
     if codigo in informados:
         return informados[codigo], "informado", False
-    arquivo = f"MA_{codigo}_USO.shp.xml"
+    uf = info.get("uf", "MA")
+    arquivo = f"{uf}_{codigo}_USO.shp.xml"
     destino = TRABALHO / "dados" / "fbds" / arquivo
     usou_rede = False
     if not destino.exists():
         pasta = lote.PASTAS_OUTRO_NOME.get(codigo) or prep.pasta_fbds(info["nome"])
-        url = prep.URL_FBDS.format(uf="MA", municipio=pasta, arquivo=arquivo)
+        url = prep.URL_FBDS.format(uf=uf, municipio=pasta, arquivo=arquivo)
         r = sessao.get(url, timeout=60)
         usou_rede = True
         if r.status_code != 404:
@@ -491,7 +546,7 @@ def ano_do_mapa(info: dict, informados: dict, sessao) -> tuple[int, str, bool]:
         if destino.exists() else None  # fmt: skip
     if ano is None:
         return PRODES_DESDE_PADRAO, "assumido", usou_rede
-    return ano, "metadado", usou_rede
+    return ano, "metadado" if uf in REGRA_CONFERIDA else "assumido", usou_rede
 
 
 def refazer_se_mudou_o_ano(codigo: str, ano: int) -> None:
@@ -748,14 +803,14 @@ class Execucao:
         return self.codigo_saida
 
 
-def universo() -> dict:
+def universo(uf: str = "MA") -> dict:
     """Municipios do estado (IBGE, FBDS e biomas do INPE), gravados na primeira execucao."""
     caminho = SAIDA / "universo.json"
     pronto = lote.ler_json(caminho)
     if pronto:
         return pronto
     print("Montando a lista de municípios (IBGE, FBDS, biomas do INPE)...", flush=True)
-    dados = {m["codigo"]: m for m in lote.montar_universo()}
+    dados = {m["codigo"]: m for m in lote.montar_universo(uf)}
     lote.gravar_json(caminho, dados)
     return dados
 
@@ -764,12 +819,15 @@ def executar(a) -> int:
     """Chamado pelo lote_ponte.py com os argumentos de linha de comando."""
     from inovacar import fontes
 
+    global TRABALHO, SAIDA
+    uf = a.uf or "MA"
+    TRABALHO, SAIDA = pastas(uf)
     lote.TRABALHO, lote.SAIDA = TRABALHO, SAIDA
     filhos = Filhos()
     lote.rodar = filhos.rodar
     with trava():
         try:
-            municipios = universo()
+            municipios = universo(uf)
         except fontes.FonteIndisponivel as erro:
             print(f"Não consegui montar a lista de municípios: {erro}", file=sys.stderr)
             return 3 if lote.classificar_erro(str(erro)) == "bloqueio" else 1
@@ -797,7 +855,7 @@ def executar(a) -> int:
         disco = shutil.disk_usage(SAIDA).free / 1024**3
         memoria = f"{livre_gb:.1f} GB livres" if livre_gb else "livre não medida"
         print(
-            f"Maranhão: {len(municipios)} municípios; sem mapa ou bioma: {len(fora)}; "
+            f"{lote.UFS[uf][2]}: {len(municipios)} municípios; sem mapa ou bioma: {len(fora)}; "
             f"a rodar agora: {len(lista)} (já feitos: {feitos}).\n"
             f"Processos de cálculo: {processos} (memória {memoria}, {nucleos} núcleos), mais um "
             "de download e preparo.\n"
@@ -806,6 +864,12 @@ def executar(a) -> int:
             f"{e['disco_gb']} GB (exige {e['disco_exigido_gb']} GB livres; há {disco:.1f} GB).",
             flush=True,
         )
+        for codigo, motivo in fora.items():
+            print(f"  m{codigo} não roda: {motivo}.")
+        if uf not in REGRA_CONFERIDA:
+            print(f"Aviso: a regra do ano das imagens não foi conferida em {uf}; os anos saem "
+                  "como ASSUMIDO. Confira as legendas e informe-os em anos.csv.",
+                  file=sys.stderr)  # fmt: skip
         if lista and disco < e["disco_exigido_gb"]:
             print("Não cabe no disco: libere espaço ou use outra unidade.", file=sys.stderr)
             return 2

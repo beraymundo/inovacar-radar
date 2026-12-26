@@ -1,0 +1,169 @@
+"""scripts/lote_ponte.py e lote_estado.py com outra UF (--uf), sem rede."""
+
+import json
+import sys
+from argparse import Namespace
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "scripts"))
+
+import lote_estado as est  # noqa: E402
+
+XML_2013 = '<CreaDate>20180523</CreaDate><Process Date="20150715"/>'
+XML_2020 = '<CreaDate>20221031</CreaDate><Process Date="20220630"/>'
+
+
+@pytest.fixture
+def raiz(tmp_path, monkeypatch):
+    """Tudo o que o modo --estado grava vai para tmp_path; os globais voltam no fim."""
+    for modulo, nomes in (
+        (est, ("RAIZ", "TRABALHO", "SAIDA")),
+        (est.lote, ("TRABALHO", "SAIDA", "TRAVA", "rodar")),
+    ):
+        for nome in nomes:
+            monkeypatch.setattr(modulo, nome, getattr(modulo, nome))
+    monkeypatch.setattr(est, "RAIZ", tmp_path)
+    monkeypatch.setattr(est.lote, "TRAVA", tmp_path / "saidas" / ".trava_pesado")
+    return tmp_path
+
+
+def municipio(codigo, uf="TO", bioma="cerrado", cerrado=1.0):
+    return {
+        "codigo": codigo, "uf": uf, "nome": f"Cidade Inventada {codigo[-1]}", "bioma": bioma,
+        "na_fbds": True, "fracao_cerrado": cerrado, "fracao_amazonia": 0.0, "epsg": 31982,
+    }  # fmt: skip
+
+
+def argumentos(**extra):
+    base = {
+        "uf": None, "somente": None, "refazer_falhas": False, "maximo": None, "processos": 1,
+        "so_estimar": True, "manter_ensaio": False,
+    }  # fmt: skip
+    return Namespace(**{**base, **extra})
+
+
+def test_pastas_por_uf_e_maranhao_como_antes():
+    assert est.pastas("MA") == (RAIZ / "dados" / "estado_ma", RAIZ / "saidas" / "estado_ma")
+    assert est.pastas("TO") == (RAIZ / "dados" / "estado_to", RAIZ / "saidas" / "estado_to")
+
+
+def test_listagem_da_fbds_e_da_uf():
+    html = '<a href="/TO/ABC_D/">x</a><a href="/MA/OUTRO/">y</a><a href="/TO/Everything.db">z</a>'
+    assert est.lote.pastas_fbds_na_listagem(html, "TO") == {"ABC_D"}
+
+
+def test_yaml_leva_a_uf_e_o_padrao_e_ma(raiz, monkeypatch):
+    monkeypatch.setattr(est.lote, "TRABALHO", raiz / "t")
+    assert "uf: TO\n" in est.lote.gravar_config(municipio("1700001")).read_text(encoding="utf-8")
+    antigo = municipio("2100001")
+    del antigo["uf"]  # universo.json do Maranhão gravado antes
+    assert "uf: MA\n" in est.lote.gravar_config(antigo).read_text(encoding="utf-8")
+
+
+def test_montar_universo_de_outra_uf(raiz, monkeypatch):
+    """Endereços, arquivos e regex da UF, com respostas sintéticas no lugar da rede."""
+    from inovacar import fontes
+
+    def quadrado(x0, y0, x1, y1, props):
+        anel = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]
+        return {"type": "Feature", "properties": props,
+                "geometry": {"type": "Polygon", "coordinates": [anel]}}  # fmt: skip
+
+    def colecao(*f):
+        return json.dumps({"type": "FeatureCollection", "features": list(f)})
+
+    pedidos = []
+
+    def get(sessao, url, params=None, timeout=None):
+        pedidos.append(url)
+        if "localidades" in url:
+            texto = json.dumps([{"id": 1708254, "nome": "Novo"}, {"id": 1700002, "nome": "Sem"}])
+        elif "malhas" in url:
+            texto = colecao(quadrado(-49, -10, -48.9, -9.9, {"codarea": "1708254"}),
+                            quadrado(-47, -10, -46.9, -9.9, {"codarea": "1700002"}))  # fmt: skip
+        elif "geo.fbds" in url:
+            texto = '<a href="/TO/FORTALEZA_DO_TABOCAO/">a</a>'
+        elif "cerrado" in url:
+            texto = colecao(quadrado(-49.5, -10.5, -48.5, -9.5, {}))
+        else:
+            texto = colecao(quadrado(-60, -5, -59, -4, {}))
+        return Namespace(content=texto.encode())
+
+    monkeypatch.setattr(fontes, "_get", get)
+    monkeypatch.setattr(est.lote.time, "sleep", lambda s: None)
+    monkeypatch.setattr(est.lote, "TRABALHO", raiz / "t")
+    com, sem = sorted(est.lote.montar_universo("TO"), key=lambda m: m["codigo"], reverse=True)
+    assert com["uf"] == "TO" and com["na_fbds"] and com["bioma"] == "cerrado"
+    assert com["epsg"] == 31982
+    assert not sem["na_fbds"] and sem["bioma"] is None
+    assert any(u.endswith("/estados/17/municipios") for u in pedidos)
+    assert any(u.endswith("/malhas/estados/17") for u in pedidos)
+    assert "https://geo.fbds.org.br/TO/" in pedidos
+    assert (raiz / "t" / "fontes" / "fbds_to.html").exists()
+    assert (raiz / "t" / "fontes" / "malha_to.geojson").exists()
+
+
+class Sessao:
+    def __init__(self, texto):
+        self.texto, self.urls = texto, []
+
+    def get(self, url, timeout):
+        self.urls.append(url)
+        return Namespace(
+            status_code=200, content=self.texto.encode(), headers={},
+            raise_for_status=lambda: None,
+        )  # fmt: skip
+
+
+@pytest.mark.parametrize("xml, ano", [(XML_2013, 2013), (XML_2020, 2020), ("<x/>", 2013)])
+def test_uf_sem_regra_conferida_sai_assumido(raiz, monkeypatch, xml, ano):
+    monkeypatch.setattr(est, "TRABALHO", raiz / "t")
+    monkeypatch.setattr(est, "REGRA_CONFERIDA", {"MA": 17})
+    s = Sessao(xml)
+    assert est.ano_do_mapa(municipio("1700001"), {}, s) == (ano, "assumido", True)
+    assert s.urls == [
+        "https://geo.fbds.org.br/TO/CIDADE_INVENTADA_1/USO/TO_1700001_USO.shp.xml"
+    ]
+    assert est.ano_do_mapa(municipio("1700001"), {"1700001": 2020}, s)[1] == "informado"
+
+
+def test_uf_conferida_usa_o_metadado(raiz, monkeypatch):
+    monkeypatch.setattr(est, "TRABALHO", raiz / "t")
+    monkeypatch.setattr(est, "REGRA_CONFERIDA", {"MA": 17, "TO": 5})
+    assert est.ano_do_mapa(municipio("1700001"), {}, Sessao(XML_2020))[:2] == (2020, "metadado")
+
+
+def test_texto_do_resumo_por_uf(monkeypatch):
+    monkeypatch.setattr(est, "REGRA_CONFERIDA", {"MA": 17, "TO": 5})
+    ma = est.texto_publicavel([], 1, {}, 0.0)
+    assert "municípios do Maranhão" in ma and "conferida com a legenda em 17 mapas)" in ma
+    assert "Fora do Cerrado" not in ma and "denominador" not in ma
+    to = est.texto_publicavel([], 3, {"1": est.BIOMA_FORA, "2": "sem pasta na FBDS"}, 0.0, "TO", 2)
+    assert "municípios do Tocantins" in to and "em 5 mapas do Tocantins" in to
+    assert "| Sem mapa disponível | 1 |" in to
+    assert "| Fora do Cerrado e da Amazônia (não rodam) | 1 |" in to
+    assert "Em 2 municípios rodados" in to
+    pi = est.texto_publicavel([], 1, {}, 0.0, "PI")
+    assert "do Piauí" in pi and "NÃO conferida" in pi
+
+
+def test_executar_outra_uf_grava_na_pasta_dela_e_avisa_o_bioma(raiz, capsys):
+    _, saida = est.pastas("PI")
+    muns = [municipio("2200001", "PI"), municipio("2200002", "PI", bioma=None, cerrado=0.2)]
+    est.lote.gravar_json(saida / "universo.json", {m["codigo"]: m for m in muns})
+    assert est.executar(argumentos(uf="PI")) == 0
+    tela = capsys.readouterr().out
+    assert "Piauí: 2 municípios" in tela
+    assert "m2200002 não roda: bioma predominante não tratado" in tela
+    assert est.SAIDA == saida and est.TRABALHO == raiz / "dados" / "estado_pi"
+    assert not (raiz / "saidas" / "estado_ma").exists()
+
+
+def test_uf_so_com_estado_e_sigla_valida(capsys):
+    for argv in (["--uf", "TO"], ["--estado", "--uf", "XX"]):
+        with pytest.raises(SystemExit) as erro:
+            est.lote.main(argv)
+        assert erro.value.code == 2

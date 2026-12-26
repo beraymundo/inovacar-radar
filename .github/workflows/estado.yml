@@ -1,4 +1,4 @@
-# A ponte em todos os municípios do Maranhão (docs/estado_inteiro.md), nos servidores do GitHub.
+# A ponte em todos os municípios de um estado, por padrão o Maranhão (docs/estado_inteiro.md).
 # Só roda à mão. O registro na tela sai sem código de município; o detalhe vai criptografado.
 name: Estado inteiro
 
@@ -8,6 +8,9 @@ on:
       maximo:
         description: Quantos municípios rodar (vazio = todos)
         default: "6"
+      uf:
+        description: Sigla do estado (mapa na FBDS)
+        default: MA
   push:
     branches: ["estado/**"]
 
@@ -20,11 +23,12 @@ concurrency:
 
 jobs:
   rodar:
-    name: Ponte no Maranhão
+    name: Ponte no estado (${{ inputs.uf || 'MA' }})
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
       MAXIMO: ${{ inputs.maximo }}
+      UF: ${{ inputs.uf || 'MA' }}
       # retomada: só estes códigos (segredo do repositório, para não aparecer na tela)
       SOMENTE: ${{ secrets.ESTADO_SOMENTE }}
       PYTHONUNBUFFERED: "1"
@@ -43,7 +47,7 @@ jobs:
           set +e
           mkdir -p saidas
           timeout --signal=INT --kill-after=120 335m \
-            python scripts/lote_ponte.py --estado ${MAXIMO:+--maximo "$MAXIMO"} ${SOMENTE:+--somente "$SOMENTE"} \
+            python scripts/lote_ponte.py --estado --uf "$UF" ${MAXIMO:+--maximo "$MAXIMO"} ${SOMENTE:+--somente "$SOMENTE"} \
             > saidas/tela.txt 2>&1 &
           rodada=$!
           while kill -0 "$rodada" 2>/dev/null; do
@@ -55,11 +59,11 @@ jobs:
           df -h .
       - name: Resumo sem nomes
         if: always()
-        run: cat saidas/estado_ma/resumo_publicavel.md | tee -a "$GITHUB_STEP_SUMMARY"
+        run: cat "saidas/estado_${UF,,}/resumo_publicavel.md" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Criptografar o detalhe
         if: always()
         run: |
-          find saidas/tela.txt saidas/estado_ma -type f \
+          find saidas/tela.txt "saidas/estado_${UF,,}" -type f \
             \( -name '*.txt' -o -name '*.csv' -o -name '*.json' -o -name '*.md' -o -name '*.log' \) \
             -print0 | tar czf detalhe.tgz --null -T -
           openssl cms -encrypt -binary -aes256 -outform DER \

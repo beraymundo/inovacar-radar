@@ -9,6 +9,8 @@ Uso, da raiz do projeto (um municipio por vez; retoma de onde parou):
                                                         todos os municipios do MA, em
                                                         dados/estado_ma/ e saidas/estado_ma/
                                                         (scripts/lote_estado.py)
+    python scripts/lote_ponte.py --estado --uf TO       outra UF com mapa na FBDS, em
+                                                        dados/estado_to/ e saidas/estado_to/
 
 Downloads e configuracoes em dados/amostra_ma/ (uma raiz de projeto a parte); saidas em
 saidas/amostra_ma/. O arquivo com os nomes dos municipios fica so em saidas/. As decisoes do
@@ -48,11 +50,26 @@ FRACAO_SEGUNDO_BIOMA = 0.01
 LIMITE_DOWNLOAD_BYTES = 2 * 1024**3
 PAUSA_S = 15
 # pasta da FBDS com o nome anterior do municipio (conferida pelo codigo IBGE no arquivo)
-PASTAS_OUTRO_NOME = {"2104552": "GOVERNADOR_EDISON_LOBAO"}
+PASTAS_OUTRO_NOME = {"1708254": "FORTALEZA_DO_TABOCAO", "2104552": "GOVERNADOR_EDISON_LOBAO"}
 
-URL_MUNICIPIOS = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/21/municipios"
-URL_MALHA_UF = "https://servicodados.ibge.gov.br/api/v3/malhas/estados/21"
-URL_FBDS_UF = "https://geo.fbds.org.br/MA/"
+# UF -> (codigo do IBGE, preposicao, nome); todas tem pasta em https://geo.fbds.org.br/
+UFS = {
+    "AC": (12, "do", "Acre"), "AL": (27, "de", "Alagoas"), "AM": (13, "do", "Amazonas"),
+    "AP": (16, "do", "Amapá"), "BA": (29, "da", "Bahia"), "CE": (23, "do", "Ceará"),
+    "DF": (53, "do", "Distrito Federal"), "ES": (32, "do", "Espírito Santo"),
+    "GO": (52, "de", "Goiás"), "MA": (21, "do", "Maranhão"), "MG": (31, "de", "Minas Gerais"),
+    "MS": (50, "de", "Mato Grosso do Sul"), "MT": (51, "de", "Mato Grosso"),
+    "PA": (15, "do", "Pará"), "PB": (25, "da", "Paraíba"), "PE": (26, "de", "Pernambuco"),
+    "PI": (22, "do", "Piauí"), "PR": (41, "do", "Paraná"), "RJ": (33, "do", "Rio de Janeiro"),
+    "RN": (24, "do", "Rio Grande do Norte"), "RO": (11, "de", "Rondônia"),
+    "RR": (14, "de", "Roraima"), "RS": (43, "do", "Rio Grande do Sul"),
+    "SC": (42, "de", "Santa Catarina"), "SE": (28, "de", "Sergipe"),
+    "SP": (35, "de", "São Paulo"), "TO": (17, "do", "Tocantins"),
+}  # fmt: skip
+
+URL_MUNICIPIOS = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/{}/municipios"
+URL_MALHA_UF = "https://servicodados.ibge.gov.br/api/v3/malhas/estados/{}"
+URL_FBDS_UF = "https://geo.fbds.org.br/{}/"
 CAMADA_BIOMA = {
     "cerrado": ("prodes-cerrado-nb", "prodes-cerrado-nb:biome_border"),
     "amazonia": ("prodes-amazon-nb", "prodes-amazon-nb:amazon_biome_border"),
@@ -82,6 +99,12 @@ def tem_pasta(codigo: str, pasta_calculada: str, pastas: set[str]) -> bool:
     return simples(alternativa) in {simples(p) for p in pastas}
 
 
+def pastas_fbds_na_listagem(listagem: str, uf: str) -> set[str]:
+    """Nomes das pastas de municipio na pagina do estado no site da FBDS."""
+    achadas = re.findall(rf'href="/{uf}/([^"/]+)/"', listagem)
+    return {urllib.parse.unquote(p) for p in achadas}
+
+
 def bioma_predominante(fracoes: dict[str, float]) -> str | None:
     """Bioma tratado com a maior parte da area; None se o resto ("outro") for maior."""
     outro = max(0.0, 1.0 - sum(fracoes.values()))
@@ -103,13 +126,13 @@ def epsg_utm_sul(lon: float) -> int:
 
 
 def texto_yaml(nome: str, codigo: str, epsg: int, bioma: str,
-               ano_imagem: int = ANO_IMAGEM) -> str:  # fmt: skip
+               ano_imagem: int = ANO_IMAGEM, uf: str = "MA") -> str:  # fmt: skip
     slug = f"m{codigo}"
     pasta = PASTAS_OUTRO_NOME.get(codigo)
     return (
         "# Gerado por scripts/lote_ponte.py; nao editar.\n"
         f"nome: {json.dumps(nome, ensure_ascii=False)}\n"
-        "uf: MA\n"
+        f"uf: {uf}\n"
         f"codigo_ibge: {codigo}\n"
         f"epsg: {epsg}\n"
         f"bioma: {bioma}\n"
@@ -208,7 +231,7 @@ def trava():
 # --- universo (rede) --------------------------------------------------------------------
 
 
-def montar_universo() -> list[dict]:
+def montar_universo(uf: str = "MA") -> list[dict]:
     import geopandas as gpd
     import preparar_ponte as prep
     import shapely
@@ -227,15 +250,18 @@ def montar_universo() -> list[dict]:
             time.sleep(3)
         return destino.read_text(encoding="utf-8")
 
+    codigo_uf = UFS[uf][0]
+    url_municipios = URL_MUNICIPIOS.format(codigo_uf)
+    url_malha = URL_MALHA_UF.format(codigo_uf)
     nomes = {str(m["id"]): m["nome"] for m in json.loads(baixar("municipios.json",
-                                                                URL_MUNICIPIOS))}  # fmt: skip
-    malha = json.loads(baixar("malha_ma.geojson", URL_MALHA_UF, {
+                                                                url_municipios))}  # fmt: skip
+    malha = json.loads(baixar(f"malha_{uf.lower()}.geojson", url_malha, {
         "intrarregiao": "municipio", "formato": "application/vnd.geo+json",
         "qualidade": "intermediaria",
     }))  # fmt: skip
     mun = gpd.GeoDataFrame.from_features(malha["features"], crs=fontes.CRS_GEOGRAFICO)
-    listagem = baixar("fbds_ma.html", URL_FBDS_UF)
-    pastas = {urllib.parse.unquote(p) for p in re.findall(r'href="/MA/([^"/]+)/"', listagem)}
+    listagem = baixar(f"fbds_{uf.lower()}.html", URL_FBDS_UF.format(uf))
+    pastas = pastas_fbds_na_listagem(listagem, uf)
 
     areas = mun.to_crs(5880).geometry.make_valid()
     fracoes = {}
@@ -258,7 +284,8 @@ def montar_universo() -> list[dict]:
     for i, codigo in enumerate(mun["codarea"].astype(str)):
         f = {b: round(float(min(1.0, fracoes[b].iloc[i])), 4) for b in BIOMAS}
         saida.append({
-            "codigo": codigo, "nome": nomes[codigo], "epsg": epsg_utm_sul(centros.iloc[i].x),
+            "codigo": codigo, "uf": uf, "nome": nomes[codigo],
+            "epsg": epsg_utm_sul(centros.iloc[i].x),
             "bioma": bioma_predominante(f), "fracao_cerrado": f["cerrado"],
             "fracao_amazonia": f["amazonia"],
             "na_fbds": tem_pasta(codigo, prep.pasta_fbds(nomes[codigo]), pastas),
@@ -442,7 +469,7 @@ def gravar_config(info: dict) -> Path:
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text(
         texto_yaml(info["nome"], info["codigo"], info["epsg"], info["bioma"],
-                   info.get("ano_imagem", ANO_IMAGEM)),
+                   info.get("ano_imagem", ANO_IMAGEM), info.get("uf", "MA")),
         encoding="utf-8",
     )  # fmt: skip
     return config
@@ -610,7 +637,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--controle", action="store_true")
     p.add_argument("--maximo", type=int)
     p.add_argument("--refazer-falhas", action="store_true")
-    p.add_argument("--estado", action="store_true", help="todos os municípios do MA")
+    p.add_argument("--estado", action="store_true", help="todos os municípios de um estado")
+    p.add_argument("--uf", type=str.upper, choices=sorted(UFS),
+                   help="com --estado: sigla do estado (padrão MA)")  # fmt: skip
     p.add_argument("--processos", type=int, help="com --estado: municípios calculados juntos")
     p.add_argument("--somente", help="com --estado: só estes códigos IBGE, separados por vírgula")
     p.add_argument("--so-estimar", action="store_true", help="com --estado: mostra a conta e sai")
@@ -625,8 +654,9 @@ def main(argv: list[str] | None = None) -> int:
         import lote_estado
 
         return lote_estado.executar(a)
-    if a.processos or a.somente or a.so_estimar or a.manter_ensaio:
-        p.error("--processos, --somente, --so-estimar e --manter-ensaio só valem com --estado")
+    if a.uf or a.processos or a.somente or a.so_estimar or a.manter_ensaio:
+        p.error("--uf, --processos, --somente, --so-estimar e --manter-ensaio só valem com "
+                "--estado")  # fmt: skip
     with trava():
         dados = sorteio()
         if a.sortear:
