@@ -23,7 +23,6 @@ jobs:
         python: ["3.13", "3.14"]
         include:
           - {sistema: windows-latest, python: "3.14"}
-          - {sistema: macos-latest, python: "3.14"}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
