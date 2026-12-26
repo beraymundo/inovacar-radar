@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
-      MAXIMO: ${{ github.event_name == 'push' && '6' || inputs.maximo }}
+      MAXIMO: ${{ inputs.maximo }}
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v7
