@@ -143,6 +143,21 @@ def test_deter_recorta_ao_municipio(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    "bioma, area", [("cerrado", "deter-cerrado-nb"), ("amazonia", "deter-amz")]
+)
+def test_deter_consulta_o_servico_do_bioma(tmp_path, monkeypatch, bioma, area):
+    pedidos = []
+    monkeypatch.setattr(
+        fontes, "_paginar_wfs", lambda s, url, camada, cql, *a: pedidos.append((url, camada, cql))
+    )
+    destino = tmp_path / "deter.gpkg"
+    assert prep.baixar_deter(limite(tmp_path), "2024-08-01", destino, pdd.EPSG, None, bioma) == 0
+    url, camada, cql = pedidos[0]
+    assert f"/{area}/" in url and camada.startswith(f"{area}:")
+    assert f"BBOX({prep.DETER[bioma][2]}," in cql
+
+
+@pytest.mark.parametrize(
     "area, origem", [("lagoa_do_mato", "fbds"), ("santa_maria_de_jetiba", "ijsn")]
 )
 def test_yaml_das_areas_tem_origem(area, origem):

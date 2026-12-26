@@ -31,8 +31,12 @@ from inovacar.ponte_area import conferir_area
 
 URL_FBDS = "https://geo.fbds.org.br/{uf}/{municipio}/USO/{arquivo}"
 EXT_FBDS = ("shp", "shx", "dbf", "prj", "cpg")
-URL_DETER = "https://terrabrasilis.dpi.inpe.br/geoserver/deter-cerrado-nb/ows"
-CAMADA_DETER = "deter-cerrado-nb:deter_cerrado"
+URL_DETER = "https://terrabrasilis.dpi.inpe.br/geoserver/{area}/ows"
+# bioma -> (area do servidor, camada, coluna de geometria). So estes dois biomas entram aqui.
+DETER = {
+    "cerrado": ("deter-cerrado-nb", "deter-cerrado-nb:deter_cerrado", "st_multi"),
+    "amazonia": ("deter-amz", "deter-amz:deter_amz", "geom"),
+}
 
 # Classe do mapa (sem acento, minuscula) -> camada. Silvicultura nao e vegetacao nativa.
 CLASSES = {
@@ -138,17 +142,20 @@ def gerar_base(mapa: Path, origem: str, limite: Path, destino: Path) -> dict:
     return {nome: len(gdf) for nome, gdf in camadas.items()}
 
 
-def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None) -> int:
-    """Alertas DETER Cerrado desde `desde` (AAAA-MM-DD), recortados ao municipio.
+def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None,
+                 bioma: str = "cerrado") -> int:  # fmt: skip
+    """Alertas DETER do bioma desde `desde` (AAAA-MM-DD), recortados ao municipio.
 
     Devolve quantos gravou; sem nenhum alerta, devolve 0 e nao cria o arquivo.
     """
     sessao = sessao or fontes.sessao_http()
     lim = gpd.read_file(limite).to_crs(pe.CRS_PONTE)
     x0, y0, x1, y1 = lim.total_bounds
-    filtro = f"BBOX(st_multi,{x0},{y0},{x1},{y1},'EPSG:4326') AND view_date>='{desde}'"
+    area_wfs, camada, coluna = DETER[bioma]
+    filtro = f"BBOX({coluna},{x0},{y0},{x1},{y1},'EPSG:4326') AND view_date>='{desde}'"
     partes = fontes._paginar_wfs(
-        sessao, URL_DETER, CAMADA_DETER, filtro, 5000, {"srsName": pe.CRS_PONTE}
+        sessao, URL_DETER.format(area=area_wfs), camada, filtro, 5000,
+        {"srsName": pe.CRS_PONTE},
     )
     if not partes:
         return 0
@@ -238,11 +245,11 @@ def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
 
     saida = {"base": base, "prodes": prodes, "limite": cfg.limite}
     desde_deter = secao.get("deter_desde")
-    if desde_deter and bioma == "cerrado":
+    if desde_deter and bioma in DETER:
         deter = dados / cfg.slug / "deter.gpkg"
         if precisa(deter):
             avisar(f"Baixando o DETER desde {desde_deter} (INPE)...")
-            n = baixar_deter(cfg.limite, str(desde_deter), deter, cfg.epsg, sessao)
+            n = baixar_deter(cfg.limite, str(desde_deter), deter, cfg.epsg, sessao, bioma)
             avisar(
                 f"DETER: {n} alertas no município."
                 if n
@@ -250,6 +257,8 @@ def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
             )
         if deter.exists():
             saida["deter"] = deter
+    elif desde_deter:
+        avisar("Sem DETER para esta área: o programa só o baixa no Cerrado e na Amazônia.")
     else:
         avisar("Sem DETER para esta área (o YAML não pede deter_desde).")
     return saida
