@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 355
     env:
       MAXIMO: ${{ inputs.maximo }}
+      # retomada: só estes códigos (segredo do repositório, para não aparecer na tela)
+      SOMENTE: ${{ secrets.ESTADO_SOMENTE }}
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v7
@@ -41,7 +43,7 @@ jobs:
           set +e
           mkdir -p saidas
           timeout --signal=INT --kill-after=120 335m \
-            python scripts/lote_ponte.py --estado ${MAXIMO:+--maximo "$MAXIMO"} \
+            python scripts/lote_ponte.py --estado ${MAXIMO:+--maximo "$MAXIMO"} ${SOMENTE:+--somente "$SOMENTE"} \
             > saidas/tela.txt 2>&1 &
           rodada=$!
           while kill -0 "$rodada" 2>/dev/null; do
