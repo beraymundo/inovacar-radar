@@ -118,26 +118,52 @@ class Sessao:
         )  # fmt: skip
 
 
-@pytest.mark.parametrize("xml, ano", [(XML_2013, 2013), (XML_2020, 2020), ("<x/>", 2013)])
-def test_uf_sem_regra_conferida_sai_assumido(raiz, monkeypatch, xml, ano):
+@pytest.mark.parametrize("xml", [XML_2013, XML_2020, "<x/>"])
+def test_uf_sem_regra_conferida_nao_adivinha(raiz, monkeypatch, xml):
     monkeypatch.setattr(est, "TRABALHO", raiz / "t")
-    monkeypatch.setattr(est, "REGRA_CONFERIDA", {"MA": 17})
+    monkeypatch.setattr(est, "REGRA_CONFERIDA", {"MA": {2013: 14, 2020: 13}})
     s = Sessao(xml)
-    assert est.ano_do_mapa(municipio("1700001"), {}, s) == (ano, "assumido", True)
+    assert est.ano_do_mapa(municipio("1700001"), {}, s) == (None, "sem_ano", True)
     assert s.urls == [
         "https://geo.fbds.org.br/TO/CIDADE_INVENTADA_1/USO/TO_1700001_USO.shp.xml"
     ]
     assert est.ano_do_mapa(municipio("1700001"), {"1700001": 2020}, s)[1] == "informado"
 
 
-def test_uf_conferida_usa_o_metadado(raiz, monkeypatch):
+def test_uf_conferida_so_aceita_o_ano_conferido(raiz, monkeypatch):
     monkeypatch.setattr(est, "TRABALHO", raiz / "t")
-    monkeypatch.setattr(est, "REGRA_CONFERIDA", {"MA": 17, "TO": 5})
-    assert est.ano_do_mapa(municipio("1700001"), {}, Sessao(XML_2020))[:2] == (2020, "metadado")
+    monkeypatch.setattr(est, "REGRA_CONFERIDA", {"TO": {2013: 5}})
+    assert est.ano_do_mapa(municipio("1700001"), {}, Sessao(XML_2013))[:2] == (2013, "metadado")
+    assert est.ano_do_mapa(municipio("1700002"), {}, Sessao(XML_2020))[:2] == (None, "sem_ano")
+
+
+def test_maranhao_continua_assumindo_2013(raiz, monkeypatch):
+    monkeypatch.setattr(est, "TRABALHO", raiz / "t")
+    assert est.ano_do_mapa(municipio("2100001", "MA"), {}, Sessao("<x/>"))[:2] == (2013, "assumido")
+
+
+def test_sem_ano_nao_prepara_nao_para_o_lote_e_volta_com_anos_csv(raiz, monkeypatch):
+    monkeypatch.setattr(est, "TRABALHO", raiz / "t")
+    monkeypatch.setattr(est, "SAIDA", raiz / "s")
+    est.SAIDA.mkdir()
+    monkeypatch.setattr(est.lote, "rodar_preparo", lambda *a: pytest.fail("não devia preparar"))
+    muns = {c: municipio(c, "PI") for c in (f"220000{i}" for i in range(1, 8))}
+    ex = est.Execucao(
+        muns, {}, sorted(muns), 1, {}, False, est.Filhos(), 10**12, pausa_s=0,
+        preparar=lambda info, inf, s: est.preparar_um(info, inf, Sessao(XML_2020)),
+        calcular=lambda *a: pytest.fail("não devia calcular"),
+    )  # fmt: skip
+    assert ex.executar() == 0
+    estados = est.ler_estados()
+    assert [e["status"] for e in estados.values()] == ["sem_ano"] * 7
+    assert est.pendentes(sorted(muns), estados, {}, False) == sorted(muns)
+    texto = (raiz / "s" / "resumo_publicavel.md").read_text(encoding="utf-8")
+    assert "| Sem ano das imagens conferido (não rodam) | 7 |" in texto
+    assert "| Ainda por rodar (inclui 0 parados por rede) | 0 |" in texto
 
 
 def test_texto_do_resumo_por_uf(monkeypatch):
-    monkeypatch.setattr(est, "REGRA_CONFERIDA", {"MA": 17, "TO": 5})
+    monkeypatch.setattr(est, "REGRA_CONFERIDA", {"MA": {2013: 17}, "TO": {2013: 5}})
     ma = est.texto_publicavel([], 1, {}, 0.0)
     assert "municípios do Maranhão" in ma and "conferida com a legenda em 17 mapas)" in ma
     assert "Fora do Cerrado" not in ma and "denominador" not in ma

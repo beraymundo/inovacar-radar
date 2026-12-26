@@ -34,9 +34,10 @@ RAIZ = lote.RAIZ
 TRABALHO = RAIZ / "dados" / "estado_ma"  # trocadas por `executar` conforme a UF
 SAIDA = RAIZ / "saidas" / "estado_ma"
 
-# UF -> mapas em que a regra do ano (ano_do_metadado) foi conferida com a legenda. Em estado
-# fora daqui o ano do metadado sai marcado como assumido.
-REGRA_CONFERIDA = {"MA": 17}
+# UF -> {ano que a regra (ano_do_metadado) deu: legendas conferidas}. A regra nao vale em todo
+# estado: no PI o mesmo padrao de metadado de 2020 aparece em mapa de 2021, e ha mapas de 2019.
+# Fora do MA, o que nao estiver aqui nem em anos.csv nao roda ("sem_ano"): nada e assumido.
+REGRA_CONFERIDA = {"MA": {2013: 14, 2020: 13}}
 
 PRODES_DESDE_PADRAO = 2013  # ano assumido quando o metadado nao diz (sai marcado)
 
@@ -72,6 +73,7 @@ class Interrompido(BaseException):
     """Ctrl+C: o municipio em andamento nao e gravado e sera refeito na retomada."""
 
 
+SEM_ANO = "ano das imagens não conferido: leia a legenda do mapa e informe-o em anos.csv"
 BIOMA_FORA = (
     "bioma predominante não tratado: a maior parte da área está fora do Cerrado e da Amazônia"
 )
@@ -212,7 +214,8 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
     falhas = [e for e in estados if e["status"] == "falha"]
     sem_dado = [e for e in estados if e["status"] == "sem_dado"]
     rede = [e for e in estados if e["status"] == "rede"]
-    pend = n_estado - len(fora) - len(ok) - len(falhas) - len(sem_dado)
+    sem_ano = sum(e["status"] == "sem_ano" for e in estados)
+    pend = n_estado - len(fora) - len(ok) - len(falhas) - len(sem_dado) - sem_ano
     linhas = [
         f"# A ponte nos municípios {de} {nome_uf}: resumo da execução",
         "",
@@ -232,6 +235,8 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
     ]
     if sem_bioma:
         linhas.insert(-1, f"| Fora do Cerrado e da Amazônia (não rodam) | {sem_bioma} |")
+    if sem_ano:
+        linhas.insert(-1, f"| Sem ano das imagens conferido (não rodam) | {sem_ano} |")
     if falhas:
         linhas += ["", "## Falhas por causa", "", "| Etapa: causa | Quantos |", "|---|---|"]
         causas = [categoria(e) for e in falhas]
@@ -240,20 +245,18 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
     anos = [e.get("ano_imagem") for e in ok if e.get("ano_fonte") != "assumido"]
     conferidos = REGRA_CONFERIDA.get(uf)
     if conferidos:
-        regra = f"conferida com a legenda em {conferidos} mapas"
+        regra = f"conferida com a legenda em {sum(conferidos.values())} mapas"
         if uf != "MA":
             regra += f" {de} {nome_uf}"
-        assumido = f"**Ano NÃO lido, assumido {PRODES_DESDE_PADRAO}: {fontes.count('assumido')}**"
     else:
-        regra = "regra NÃO conferida com a legenda neste estado"
-        assumido = f"**Ano NÃO conferido, assumido: {fontes.count('assumido')}**"
+        regra = "regra NÃO conferida neste estado: nada é lido do metadado"
     linhas += ["", "## Ano das imagens dos mapas (rodados sem falha)", ""]
     linhas += [f"- Imagens de {a}: {anos.count(a)}" for a in sorted(set(anos))]
     linhas += [
         f"- Lido do metadado: {fontes.count('metadado')} (inferência pela data de criação do "
         f"arquivo, {regra})",
         f"- Informado à mão (anos.csv): {fontes.count('informado')}",
-        f"- {assumido} "
+        f"- **Ano NÃO lido, assumido {PRODES_DESDE_PADRAO}: {fontes.count('assumido')}** "
         "(conferir a legenda do mapa antes de usar)",
     ]
     linhas += [
@@ -517,10 +520,7 @@ class Filhos:
 
 
 def ano_do_mapa(info: dict, informados: dict, sessao) -> tuple[int, str, bool]:
-    """(ano, fonte, usou_rede). Fonte: informado, metadado ou assumido.
-
-    Em estado sem a regra conferida, o ano sugerido pelo metadado sai como assumido.
-    """
+    """(ano, fonte, usou_rede). Fonte: informado, metadado, assumido (so no MA) ou sem_ano."""
     import preparar_ponte as prep
 
     codigo = info["codigo"]
@@ -545,8 +545,13 @@ def ano_do_mapa(info: dict, informados: dict, sessao) -> tuple[int, str, bool]:
     ano = ano_do_metadado(destino.read_text(encoding="utf-8", errors="replace")) \
         if destino.exists() else None  # fmt: skip
     if ano is None:
-        return PRODES_DESDE_PADRAO, "assumido", usou_rede
-    return ano, "metadado" if uf in REGRA_CONFERIDA else "assumido", usou_rede
+        ano_certo = False
+    else:
+        ano_certo = ano in REGRA_CONFERIDA.get(uf, {})
+    if uf == "MA":
+        return (ano, "metadado", usou_rede) if ano_certo else (
+            PRODES_DESDE_PADRAO, "assumido", usou_rede)  # fmt: skip
+    return (ano, "metadado", usou_rede) if ano_certo else (None, "sem_ano", usou_rede)
 
 
 def refazer_se_mudou_o_ano(codigo: str, ano: int) -> None:
@@ -588,6 +593,8 @@ def preparar_um(info: dict, informados: dict, sessao) -> tuple[dict, dict | None
     pasta = SAIDA / f"m{codigo}"
     pasta.mkdir(parents=True, exist_ok=True)
     ano, fonte, usou_rede = ano_do_mapa(info, informados, sessao)
+    if ano is None:  # nem baixa o mapa: ano errado gera perda falsa
+        return info, {"cod": 0, "texto": "", "medidas": {}, "sem_ano": True}, usou_rede
     refazer_se_mudou_o_ano(codigo, ano)
     lote.gravar_json(pasta / "ano.json", {"ano": ano, "fonte": fonte})
     info = {**info, "ano_imagem": ano, "ano_fonte": fonte}
@@ -670,6 +677,8 @@ class Execucao:
             falhas = sum(e["status"] == "falha" for e in self.estados.values())
             ano = f" imagens {estado.get('ano_imagem')}" + (
                 " (ASSUMIDO)" if estado.get("ano_fonte") == "assumido" else "")  # fmt: skip
+            if estado["status"] == "sem_ano":
+                ano = f" ({SEM_ANO})"
             print(f"[{feitos}/{total}] m{codigo} {estado['status']}{ano}"
                   f" {segundos:.0f}s | falhas {falhas} | restam cerca de {resta:.1f} h",
                   flush=True)  # fmt: skip
@@ -707,7 +716,10 @@ class Execucao:
                         f"o servidor recusou o pedido ({lote.causa(texto)})", 3)  # fmt: skip
                 rede = bool(texto) and tipo == "falha" and bool(REDE.search(texto))
                 seguidas = seguidas + 1 if texto and tipo != "sem_dado" else 0
-                if rede or preparo is None:
+                if preparo and preparo.get("sem_ano"):
+                    self.registrar(info, self.estado_de_falha(
+                        info, "ano do mapa", SEM_ANO, "sem_ano"), time.monotonic() - t0)
+                elif rede or preparo is None:
                     etapa = "preparar" if preparo else "ano do mapa"
                     self.registrar(info, self.estado_de_falha(
                         info, etapa, lote.causa(texto), "rede" if rede else "falha"),
@@ -867,9 +879,9 @@ def executar(a) -> int:
         for codigo, motivo in fora.items():
             print(f"  m{codigo} não roda: {motivo}.")
         if uf not in REGRA_CONFERIDA:
-            print(f"Aviso: a regra do ano das imagens não foi conferida em {uf}; os anos saem "
-                  "como ASSUMIDO. Confira as legendas e informe-os em anos.csv.",
-                  file=sys.stderr)  # fmt: skip
+            print(f"Aviso: a regra do ano das imagens não foi conferida em {uf}. Só rodam os "
+                  f"municípios com o ano em {TRABALHO / 'anos.csv'}; os outros ficam como "
+                  "sem_ano.", file=sys.stderr)  # fmt: skip
         if lista and disco < e["disco_exigido_gb"]:
             print("Não cabe no disco: libere espaço ou use outra unidade.", file=sys.stderr)
             return 2
