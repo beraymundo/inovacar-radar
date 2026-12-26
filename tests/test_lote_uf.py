@@ -137,6 +137,18 @@ def test_uf_conferida_so_aceita_o_ano_conferido(raiz, monkeypatch):
     assert est.ano_do_mapa(municipio("1700002"), {}, Sessao(XML_2020))[:2] == (None, "sem_ano")
 
 
+XML_MARCO_2023 = XML_2013 + '<Process Date="20230307"/>'
+
+
+def test_mapa_refeito_em_marco_de_2023_e_de_2020(raiz, monkeypatch):
+    assert est.ano_do_metadado(XML_MARCO_2023) == 2020
+    assert est.ano_do_metadado(XML_2013 + '<Process Date="20230623"/>') == 2013
+    monkeypatch.setattr(est, "TRABALHO", raiz / "t")
+    monkeypatch.setattr(est, "REGRA_CONFERIDA", {"TO": {2013: 1, 2020: 1}})
+    s = Sessao(XML_MARCO_2023)
+    assert est.ano_do_mapa(municipio("1700001"), {}, s)[:2] == (2020, "metadado")
+
+
 def test_maranhao_continua_assumindo_2013(raiz, monkeypatch):
     monkeypatch.setattr(est, "TRABALHO", raiz / "t")
     assert est.ano_do_mapa(municipio("2100001", "MA"), {}, Sessao("<x/>"))[:2] == (2013, "assumido")
