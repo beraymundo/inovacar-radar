@@ -6,9 +6,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.3.0] - 2026-12-26
+
 ### Adicionado
 
-- `scripts/lote_ponte.py --estado`: roda a ponte em todos os municípios do Maranhão, com cálculo em paralelo, um download por vez, retomada após interrupção, falhas isoladas por município, ano das imagens inferido do metadado do mapa e resumo sem nomes. Guia em `docs/estado_inteiro.md`. O estado inteiro ainda não foi rodado, e o `aplicar` do lote é ensaio.
+- `scripts/lote_ponte.py --estado`: roda a ponte em todos os municípios do Maranhão, com cálculo em paralelo, um download por vez, retomada após interrupção, falhas isoladas por município, ano das imagens inferido do metadado do mapa e resumo sem nomes. Guia em `docs/estado_inteiro.md`. O `aplicar` do lote é ensaio.
+- **A ponte rodou nos 217 municípios do Maranhão**, em 2 h 39 min nos servidores gratuitos do GitHub (`.github/workflows/estado.yml`): 215 na primeira passada e os 2 restantes depois das correções abaixo. Resultado em `docs/estado_inteiro.md`.
 - Os testes automáticos passam a rodar também no Windows (a cada envio) e no macOS (a cada versão), e a ponte completa roda dentro do contêiner Docker com um município inventado (`tests/prova_docker.py`).
 - `scripts/preparar_ponte.py` baixa também os alertas do DETER da Amazônia; antes, só os do Cerrado.
 

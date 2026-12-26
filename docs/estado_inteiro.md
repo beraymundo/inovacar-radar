@@ -1,8 +1,57 @@
-# Rodar a ponte no Maranhão inteiro, em outro computador
+# A ponte no Maranhão inteiro
 
-**O estado inteiro ainda não foi rodado.** O modo foi provado no notebook com uma instalação do zero e 6 municípios baixados na hora, inclusive interrompendo e retomando, com um processo de cálculo. Com dois processos, foram 3 municípios já baixados. As estimativas de tempo e de disco para os 217 ainda não foram conferidas na prática.
+Em 26/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. Este documento traz o resultado, os limites e como repetir.
 
-O resultado **não é um mapa revisado**. A etapa `aplicar` aceita todas as manchas, como ensaio, só para medir se funciona, quanto tempo leva e quantos hectares mudariam.
+**Não é um mapa revisado.** A etapa `aplicar` aceitou todas as manchas, como ensaio, só para medir se funciona, quanto tempo leva e quantos hectares mudariam.
+
+## Resultado
+
+| | |
+|---|---|
+| Municípios | 217 de 217 (215 na primeira passada; 2 depois de corrigir o programa) |
+| Tempo de relógio | 2 h 39 min no total (2 h 37 min + 2 min), com downloads e pausas |
+| Computador | servidor gratuito do GitHub: 4 núcleos, 16 GB, 3 cálculos ao mesmo tempo |
+| Maior pico de memória de um processo | 3,1 GB |
+| `propor` + `aplicar`, por município | mediana de 12 s; máximo de 9 min 32 s |
+| Manchas propostas (PRODES, inclusive o preliminar de 2026, e DETER do Cerrado) | 205.719, somando 1,97 milhão de ha |
+| Mapas com imagens de 2013 / de 2020 | 119 / 98 |
+
+**Perda registrada:** a parte da vegetação do mapa que tem registro no PRODES consolidado, do ano seguinte ao do mapa até 2025, em manchas de 1 ha ou mais. É cálculo nosso sobre dados da FBDS e do INPE.
+
+| Recorte | Municípios | 1º quartil | Mediana | 3º quartil | Máximo | Perda (ha) | Vegetação do mapa (ha) |
+|---|---|---|---|---|---|---|---|
+| Todos | 217 | 0,14% | 3,12% | 12,40% | 29,27% | 1.791.593 | 19.420.861 |
+| Cerrado | 124 | 4,73% | 10,47% | 16,66% | 29,27% | 1.738.043 | 13.939.349 |
+| Amazônia | 93 | 0,00% | 0,12% | 0,60% | 4,64% | 53.550 | 5.481.512 |
+
+Em 39 municípios não houve nenhuma mancha a propor. O bioma é o que ocupa a maior parte de cada município.
+
+### O que falhou e foi corrigido
+
+- **Um município mudou de nome**, e o site da FBDS guarda o mapa com o nome antigo. O YAML agora aceita `pasta_fbds`.
+- **Um município foi barrado pela checagem de área do `aplicar`.** A biblioteca geométrica devolvia inteira uma feição de 0,4 ha que as manchas cobriam por completo. Nada errado foi gravado. A conta agora é refeita por outro caminho quando não fecha.
+
+### Conferência com o que já tinha rodado no notebook
+
+Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda registrada é a mesma, e apareceu um alerta novo entre as propostas. No outro, a primeira medida tinha usado o ano de 2013 para um mapa de 2020; o valor corrigido, publicado em `docs/amostra_municipios.md`, é igual ao desta rodada.
+
+### Limites
+
+- São 217 resultados separados, não um mapa único do estado. Alerta cortado por divisa perde os pedaços menores que 1 ha (`docs/regiao_contigua.md`).
+- Nenhuma mancha foi conferida em imagem, e o tempo de revisão humana não foi medido.
+- O ano das imagens foi inferido do metadado de cada mapa, por uma regra conferida com a legenda em 17 deles.
+- Na Amazônia o PRODES só registra o primeiro corte de floresta: zero não quer dizer que não houve perda. E 98 mapas são de 2020, com menos anos de perda acumulada. Por isso Cerrado e Amazônia não se comparam.
+- Os 93 municípios da Amazônia rodaram sem o DETER, que só depois passou a ser baixado nesse bioma. Isso não muda a perda registrada, que usa só o PRODES consolidado.
+- O PRODES não informa se houve autorização nem se a vegetação voltou.
+- O validador da Dataprev não foi rodado nos 217.
+
+## Como repetir de graça, no GitHub
+
+Faça uma cópia (fork) do repositório, abra a aba **Actions**, escolha **Estado inteiro** e clique em **Run workflow**. O campo diz quantos municípios rodar; vazio, roda todos. O resumo, sem nomes, aparece na página da execução. O detalhe por município sai num arquivo criptografado: para abrir o seu, troque antes `.github/estado_publica.pem` por um certificado seu.
+
+# Como rodar no seu computador
+
+As contas abaixo foram feitas antes da rodada, para um computador com Windows.
 
 ## 1. O que o computador precisa
 
@@ -14,7 +63,7 @@ O resultado **não é um mapa revisado**. A etapa `aplicar` aceita todas as manc
 ## 2. Instalar (uma vez)
 
 1. Instale o Python **3.14** (o projeto não foi testado no 3.15). Em <https://www.python.org/downloads/windows/>, procure a versão 3.14 mais nova e clique em "Windows installer (64-bit)". Se aparecer a opção "Add python.exe to PATH", marque.
-2. Baixe o projeto em <https://github.com/beraymundo/inovacar-radar>: botão "Code", depois "Download ZIP" (não o ZIP da Release 1.2.2, que ainda não tem este modo). Abra o ZIP, entre na pasta `inovacar-radar-main` e copie **o conteúdo dela** para uma pasta nova, `C:\inovacar`. Confira: o arquivo `pyproject.toml` tem de estar direto em `C:\inovacar`.
+2. Baixe o projeto em <https://github.com/beraymundo/inovacar-radar>: botão "Code", depois "Download ZIP". Abra o ZIP, entre na pasta `inovacar-radar-main` e copie **o conteúdo dela** para uma pasta nova, `C:\inovacar`. Confira: o arquivo `pyproject.toml` tem de estar direto em `C:\inovacar`.
 3. Abra o PowerShell (menu Iniciar, digite "PowerShell") e rode, uma linha por vez:
 
 ```
@@ -53,15 +102,13 @@ Cada município terminado mostra uma linha, com a contagem, as falhas e o tempo 
 
 ## 5. Quanto esperar
 
-Estimativas, a partir de 17 municípios medidos no notebook. O estado inteiro não foi medido.
+Estimativas de antes da rodada, a partir de 17 municípios medidos no notebook. No servidor do GitHub foram 2 h 39 min; num computador comum, o tempo depende da internet e do número de núcleos.
 
 | | Estimativa | Conta |
 |---|---|---|
 | Tempo | 4 a 10 horas | Com 2 ou mais processos, manda o download: 217 x (47 s de preparo + 15 s de pausa) = 3,7 h. Com 1 processo, manda o cálculo: 217 x 88 s = 5,3 h. Se o resto do estado se parecer com os municípios maiores que medimos, perto de 10 h. O programa mostra o dobro da conta como folga, não como limite |
 | Download | cerca de 7 GB (para em 15 GB) | 217 x 35 MB (médias medidas em dois grupos de municípios: 30 e 47 MB) |
 | Disco | cerca de 16 GB (exige 26 GB livres) | 217 x 73 MB (35 baixados, 30 do mapa preparado, 8 de saída), com folga de 1,5 vez, mais 3 GB |
-
-Outros textos do projeto falam em 3 a 12 horas. É a mesma tarefa, contada de outro jeito: um município por vez, no notebook, sem as pausas, com a margem de erro da amostra.
 
 Os arquivos grandes do ensaio são apagados quando o município termina sem falha. Com `--manter-ensaio` eles ficam, e o disco quase dobra.
 
@@ -86,7 +133,7 @@ A maior parte dos mapas da FBDS é de imagens de 2013, mas há mapas de 2020. Co
 
 Para corrigir um município: leia o ano na legenda, em `https://geo.fbds.org.br/MA/`, na pasta do município, subpasta `MAPAS`, arquivo `USO_DO_SOLO.jpg` ou `USO.jpg`. Crie o arquivo `dados\estado_ma\anos.csv` com uma linha `código do IBGE,ano` por município e rode o comando de novo. Só esses são refeitos. No Bloco de Notas, em Salvar como, escolha "Todos os arquivos" e digite `anos.csv`. Exemplo de linha: `2105922,2013`. O código e a marca `assumido` estão em `resumo.csv`, colunas `codigo` e `ano_fonte`.
 
-## 8. O que trazer de volta
+## 8. O que sai
 
 Da pasta `saidas\estado_ma`:
 
@@ -97,4 +144,4 @@ Da pasta `saidas\estado_ma`:
 | `falhas.csv` | as falhas, com a mensagem | não |
 | `sem_mapa.csv` | municípios sem mapa disponível | não |
 
-Se couber, traga a pasta `saidas\estado_ma` inteira (tem a proposta de cada município e os registros de erro). Não precisa trazer `dados`, mas não a apague enquanto houver algo por refazer.
+Não apague `dados` enquanto houver algo por refazer.

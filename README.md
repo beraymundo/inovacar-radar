@@ -35,7 +35,7 @@ Município escolhido por ter muita mudança, portanto não é uma amostra típic
 
 As imagens da demonstração são de 2024 e 2026: nas perdas mais antigas, as duas mostram apenas o estado recente. Com `scripts/imagens_ponte.py`, a imagem "antes" passa a ser do ano anterior à perda, a partir de 2018.
 
-As duas camadas geradas passam no validador de bases publicado pela Dataprev. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração. Um estado inteiro não foi testado.
+As duas camadas geradas passam no validador de bases publicado pela Dataprev. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração.
 
 ## Fora do exemplo: 12 municípios sorteados
 
@@ -43,7 +43,16 @@ Em 24/12/2026, a ponte rodou também em **12 municípios do Maranhão escolhidos
 
 Depois, a ponte rodou em **seis municípios vizinhos**: Lagoa do Mato e os cinco que fazem divisa com ela, um a um e como uma área só, de 1,08 milhão de hectares. A versão 1.2.1 falhou em um deles e na área unida; a 1.2.2 corrige o defeito, e todos rodam. A soma dos municípios fica 21,6 ha (0,02%) abaixo da área unida, porque o pedaço de um alerta cortado pela divisa é descartado quando tem menos de 1 ha. Detalhes em [docs/regiao_contigua.md](docs/regiao_contigua.md).
 
-Num notebook, `propor` e `aplicar` somados levaram de segundos a 7 minutos por município, e cerca de 18 minutos na área unida, sem contar os downloads e a revisão humana. Há um modo para rodar todos os municípios do Maranhão, ainda não usado no estado inteiro: [docs/estado_inteiro.md](docs/estado_inteiro.md). Na Amazônia, o PRODES só registra o primeiro corte: zero ali não quer dizer que não houve perda.
+Num notebook, `propor` e `aplicar` somados levaram de segundos a 7 minutos por município, e cerca de 18 minutos na área unida, sem contar os downloads e a revisão humana. Na Amazônia, o PRODES só registra o primeiro corte: zero ali não quer dizer que não houve perda.
+
+## O Maranhão inteiro: 217 municípios
+
+Em 26/12/2026, a ponte rodou nos **217 municípios do Maranhão**, um a um, em 2 h 39 min num servidor gratuito do GitHub (4 núcleos), com os downloads. Na primeira passada, 215 rodaram e 2 falharam; as causas foram corrigidas e os 2 rodaram depois.
+
+- A perda registrada no PRODES depois da data de cada mapa soma cerca de **1,8 milhão de hectares, em 19,4 milhões de hectares de vegetação dos mapas**. Por município, vai de 0% a 29,3%, com mediana de 3,1% (10,5% no Cerrado e 0,1% na Amazônia, onde o PRODES só registra o primeiro corte).
+- Foi um **ensaio**: o programa aceitou todas as propostas, sem revisão humana, só para medir. Nenhum mapa do estado foi revisado, e são 217 resultados separados, não um mapa único.
+
+Resultado, limites e como repetir de graça: [docs/estado_inteiro.md](docs/estado_inteiro.md).
 
 ## Instalação
 

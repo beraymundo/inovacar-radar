@@ -101,6 +101,8 @@ Validador de bases do Sicar da Dataprev, chamado como programa à parte sobre a 
 
 ## Os 217 municípios do Maranhão
 
+**Atualização de 26/12/2026:** o estado já rodou, em 2 h 39 min num servidor de 4 núcleos (`docs/estado_inteiro.md`). A estimativa abaixo, feita antes, era para o notebook, um município por vez.
+
 **Medido:** os 12 municípios da amostra sorteada (`docs\amostra_municipios.md`), somando preparar, propor e aplicar. Média 105 s, mediana 61 s, de 12 a 394 s. Preparar e propor são da versão 1.1.0; aplicar, da 1.1.1.
 
 **Estimado** (um município por vez, neste notebook, sem revisão humana):
