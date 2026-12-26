@@ -1,0 +1,71 @@
+# A ponte em todos os municípios do Maranhão (docs/estado_inteiro.md), nos servidores do GitHub.
+# Só roda à mão. O registro na tela sai sem código de município; o detalhe vai criptografado.
+name: Estado inteiro
+
+on:
+  workflow_dispatch:
+    inputs:
+      maximo:
+        description: Quantos municípios rodar (vazio = todos)
+        default: "6"
+  push:
+    branches: ["estado/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: estado
+  cancel-in-progress: false
+
+jobs:
+  rodar:
+    name: Ponte no Maranhão
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      MAXIMO: ${{ github.event_name == 'push' && '6' || inputs.maximo }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Instalar
+        run: |
+          pip install -e .
+          df -h . ; free -g ; nproc
+      - name: Rodar (para sozinho antes do limite do servidor)
+        run: |
+          set +e
+          mkdir -p saidas
+          timeout --signal=INT --kill-after=120 335m \
+            python scripts/lote_ponte.py --estado ${MAXIMO:+--maximo "$MAXIMO"} \
+            > saidas/tela.txt 2>&1 &
+          rodada=$!
+          while kill -0 "$rodada" 2>/dev/null; do
+            sleep 60
+            grep -oE '^\[[0-9]+/[0-9]+\]|falhas [0-9]+ \| restam.*' saidas/tela.txt | tail -n 2 | paste -sd ' '
+          done
+          wait "$rodada"
+          echo "código de saída: $?" | tee -a saidas/tela.txt
+          df -h .
+      - name: Resumo sem nomes
+        if: always()
+        run: cat saidas/estado_ma/resumo_publicavel.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Criptografar o detalhe
+        if: always()
+        run: |
+          find saidas/tela.txt saidas/estado_ma -type f \
+            \( -name '*.txt' -o -name '*.csv' -o -name '*.json' -o -name '*.md' -o -name '*.log' \) \
+            -print0 | tar czf detalhe.tgz --null -T -
+          openssl cms -encrypt -binary -aes256 -outform DER \
+            -in detalhe.tgz -out detalhe.tgz.cms .github/estado_publica.pem
+          ls -l detalhe.tgz.cms
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: estado-detalhe
+          path: detalhe.tgz.cms
+          retention-days: 14
