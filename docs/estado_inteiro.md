@@ -1,6 +1,6 @@
 # A ponte no Maranhão inteiro
 
-Em 26/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. Este documento traz o resultado, os limites e como repetir.
+Em 26/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. Os números abaixo são da segunda rodada, com o programa da versão 1.3.1. Este documento traz o resultado, os limites e como repetir.
 
 **Não é um mapa revisado.** A etapa `aplicar` aceitou todas as manchas, como ensaio, só para medir se funciona, quanto tempo leva e quantos hectares mudariam.
 
@@ -8,12 +8,13 @@ Em 26/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. Este 
 
 | | |
 |---|---|
-| Municípios | 217 de 217 (215 na primeira passada; 2 depois de corrigir o programa) |
-| Tempo de relógio | 2 h 39 min no total (2 h 37 min + 2 min), com downloads e pausas |
+| Municípios | 217 de 217, sem falha |
+| Tempo de relógio | 2 h 20 min, com downloads e pausas (a primeira rodada, da 1.3.0, levou 2 h 39 min) |
 | Computador | servidor gratuito do GitHub: 4 núcleos, 16 GB, 3 cálculos ao mesmo tempo |
 | Maior pico de memória de um processo | 3,1 GB |
-| `propor` + `aplicar`, por município | mediana de 12 s; máximo de 9 min 32 s |
-| Manchas propostas (PRODES, inclusive o preliminar de 2026, e DETER do Cerrado) | 205.719, somando 1,97 milhão de ha |
+| `propor` + `aplicar`, por município | mediana de 10 s (14,5 s entre os 179 com alguma mancha); máximo de 7 min 43 s |
+| Manchas propostas (PRODES, inclusive o preliminar de 2026, e DETER) | 206.464, somando 1,98 milhão de ha |
+| Área aceita x área retirada do mapa | diferença de no máximo 0,006% em cada município |
 | Mapas com imagens de 2013 / de 2020 | 119 / 98 |
 
 **Perda registrada:** a parte da vegetação do mapa que tem registro no PRODES consolidado, do ano seguinte ao do mapa até 2025, em manchas de 1 ha ou mais. É cálculo nosso sobre dados da FBDS e do INPE.
@@ -24,12 +25,16 @@ Em 26/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. Este 
 | Cerrado | 124 | 4,73% | 10,47% | 16,66% | 29,27% | 1.738.043 | 13.939.349 |
 | Amazônia | 93 | 0,00% | 0,12% | 0,60% | 4,64% | 53.550 | 5.481.512 |
 
-Em 39 municípios não houve nenhuma mancha a propor. O bioma é o que ocupa a maior parte de cada município.
+Em 38 municípios não houve nenhuma mancha a propor. O bioma é o que ocupa a maior parte de cada município.
 
-### O que falhou e foi corrigido
+### O que falhou na primeira rodada e foi corrigido
+
+Na primeira rodada, 215 municípios terminaram e 2 falharam:
 
 - **Um município mudou de nome**, e o site da FBDS guarda o mapa com o nome antigo. O YAML agora aceita `pasta_fbds`.
 - **Um município foi barrado pela checagem de área do `aplicar`.** A biblioteca geométrica devolvia inteira uma feição de 0,4 ha que as manchas cobriam por completo. Nada errado foi gravado. A conta agora é refeita por outro caminho quando não fecha.
+
+Depois das correções, os 217 foram refeitos do zero, e nenhum falhou. A perda registrada saiu igual nos 217. As propostas mudaram em 44 municípios da Amazônia (745 manchas e 7,9 mil ha a mais), porque a segunda rodada já inclui o DETER desse bioma.
 
 ### Conferência com o que já tinha rodado no notebook
 
@@ -41,7 +46,7 @@ Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda 
 - Nenhuma mancha foi conferida em imagem, e o tempo de revisão humana não foi medido.
 - O ano das imagens foi inferido do metadado de cada mapa, por uma regra conferida com a legenda em 17 deles.
 - Na Amazônia o PRODES só registra o primeiro corte de floresta: zero não quer dizer que não houve perda. E 98 mapas são de 2020, com menos anos de perda acumulada. Por isso Cerrado e Amazônia não se comparam.
-- Os 93 municípios da Amazônia rodaram sem o DETER, que só depois passou a ser baixado nesse bioma. Isso não muda a perda registrada, que usa só o PRODES consolidado.
+- Em 51 municípios (11 de Cerrado e 40 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados. Isso não muda a perda registrada, que usa só o PRODES consolidado.
 - O PRODES não informa se houve autorização nem se a vegetação voltou.
 - O validador da Dataprev não foi rodado nos 217.
 
@@ -59,7 +64,7 @@ Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda 
 
 # Como rodar no seu computador
 
-As contas abaixo foram feitas antes da rodada, para um computador com Windows.
+Este guia é para um computador com Windows.
 
 ## 1. O que o computador precisa
 
@@ -110,13 +115,10 @@ Cada município terminado mostra uma linha, com a contagem, as falhas e o tempo 
 
 ## 5. Quanto esperar
 
-Estimativas de antes da rodada, a partir de 17 municípios medidos no notebook. No servidor do GitHub foram 2 h 39 min; num computador comum, o tempo depende da internet e do número de núcleos.
+Medido no servidor do GitHub (4 núcleos, 3 cálculos ao mesmo tempo): 2 h 20 min e 2 h 39 min, em duas rodadas. Num computador comum, depende da internet e do número de núcleos; reserve o dia.
 
-| | Estimativa | Conta |
-|---|---|---|
-| Tempo | 4 a 10 horas | Com 2 ou mais processos, manda o download: 217 x (47 s de preparo + 15 s de pausa) = 3,7 h. Com 1 processo, manda o cálculo: 217 x 88 s = 5,3 h. Se o resto do estado se parecer com os municípios maiores que medimos, perto de 10 h. O programa mostra o dobro da conta como folga, não como limite |
-| Download | cerca de 7 GB (para em 15 GB) | 217 x 35 MB (médias medidas em dois grupos de municípios: 30 e 47 MB) |
-| Disco | cerca de 16 GB (exige 26 GB livres) | 217 x 73 MB (35 baixados, 30 do mapa preparado, 8 de saída), com folga de 1,5 vez, mais 3 GB |
+- **Download:** cerca de 7 GB, pela estimativa. O programa para em 15 GB.
+- **Disco:** cerca de 16 GB, pela estimativa. O programa exige 26 GB livres para começar.
 
 Os arquivos grandes do ensaio são apagados quando o município termina sem falha. Com `--manter-ensaio` eles ficam, e o disco quase dobra.
 

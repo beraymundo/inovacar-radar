@@ -4,7 +4,11 @@ Todas as mudanças relevantes deste projeto ficam registradas aqui.
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números das versões 1.0.0 e 1.1.0 vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
 
-## [Não lançado]
+## [1.3.1] - 2026-12-26
+
+### Alterado
+
+- **Os 217 municípios do Maranhão foram refeitos do zero com esta versão**, sem nenhuma falha, em 2 h 20 min. A perda registrada é a mesma da 1.3.0. As propostas somam 206.464 manchas (1,98 milhão de ha), com o DETER da Amazônia incluído. Continua sendo ensaio, sem revisão humana. Resultado em `docs/estado_inteiro.md`.
 
 ### Corrigido
 
