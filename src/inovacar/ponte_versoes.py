@@ -510,6 +510,12 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
             perdido = pe.diferenca(pe.diferenca(g0[i], g1[i]), uniao_por_feicao[i])
         fora.append(perdido.area - _area_lascas_em(calculo["descarte_veg"], g0[i]))
         fora.append(shapely.difference(g1[i], g0[i]).area)
+        # as contas acima dependem da intersecao feita no calculo; estas duas, nao
+        sobra = max(
+            g1[i].area - shapely.difference(g1[i], uniao_por_feicao[i]).area,
+            shapely.intersection(g1[i], uniao_por_feicao[i]).area,
+        )
+        _exigir(sobra <= tol, "sobrou vegetação dentro de mancha aceita")
     erro_fora = math.fsum(max(v, 0.0) for v in fora)
     _exigir(erro_fora <= tol, f"mudança fora das manchas ({erro_fora / ref:.1e})")
 

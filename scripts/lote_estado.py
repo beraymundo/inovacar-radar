@@ -52,6 +52,7 @@ CALCULO_S = 88
 GB_POR_PROCESSO = 2.0
 GB_PREPARO_E_SISTEMA = 3.5
 MAXIMO_PROCESSOS = 6
+MINIMO_PUBLICAVEL = 10  # recorte menor que isto nao mostra a distribuicao
 FALHAS_SEGUIDAS = 5  # no preparo: provavel problema de rede ou do servidor
 
 FINAIS = ("ok", "falha", "sem_dado")
@@ -233,14 +234,18 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
         ("Cerrado, ano lido", [e for e in lidos if e.get("bioma") == "cerrado"]),
         ("Amazônia, ano lido", [e for e in lidos if e.get("bioma") == "amazonia"]),
     ]
+    poucos = False
     for nome, grupo in recortes:
         d = _distribuicao(grupo)
-        if d:
+        poucos = poucos or bool(d and d["n"] < MINIMO_PUBLICAVEL)
+        if d and d["n"] >= MINIMO_PUBLICAVEL:
             linhas.append(
                 f"| {nome} | {d['n']} | {d['min']:.2f} | {d['q1']:.2f} | {d['mediana']:.2f} | "
                 f"{d['q3']:.2f} | {d['max']:.2f} | {d['perda_ha']:.0f} | "
                 f"{d['vegetacao_ha']:.0f} |"
             )
+    if poucos:  # com poucos municipios, minimo e maximo seriam os valores de cada um
+        linhas += ["", f"Recorte com menos de {MINIMO_PUBLICAVEL} municípios não é mostrado."]
     linhas += [
         "",
         "No bioma Amazônia o PRODES registra só o primeiro corte de floresta: zero não quer "

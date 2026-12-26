@@ -47,7 +47,15 @@ Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda 
 
 ## Como repetir de graça, no GitHub
 
-Faça uma cópia (fork) do repositório, abra a aba **Actions**, escolha **Estado inteiro** e clique em **Run workflow**. O campo diz quantos municípios rodar; vazio, roda todos. O resumo, sem nomes, aparece na página da execução. O detalhe por município sai num arquivo criptografado: para abrir o seu, troque antes `.github/estado_publica.pem` por um certificado seu.
+1. Faça uma cópia (fork) do repositório, abra a aba **Actions** e habilite os fluxos, se o GitHub pedir.
+2. Para abrir depois o detalhe por município, crie um certificado seu, fora da pasta do projeto, e ponha o conteúdo de `publica.pem` em `.github/estado_publica.pem`. Nunca envie `chave.pem` ao GitHub.
+
+    `openssl req -x509 -newkey rsa:3072 -nodes -days 365 -subj "/CN=estado" -keyout chave.pem -out publica.pem`
+
+3. Em **Estado inteiro**, clique em **Run workflow** e troque o 6 por **217**.
+4. O resumo, sem nomes, aparece na página da execução. Baixe o arquivo `estado-detalhe`, descompacte e abra com:
+
+    `openssl cms -decrypt -binary -inform DER -in detalhe.tgz.cms -inkey chave.pem -out detalhe.tgz`
 
 # Como rodar no seu computador
 

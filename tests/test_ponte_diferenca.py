@@ -82,3 +82,17 @@ def test_feicao_sumida_sem_dever_ainda_para():
         pv._conferir(v, a, sem.iloc[:0], a1, calculo, m, dados.EPSG)
     with pytest.raises(ValueError, match="Checagem falhou"):
         pv._conferir(v, a, v1, a1, calculo, m, dados.EPSG)
+
+
+def test_intersecao_errada_ainda_para(monkeypatch):
+    """Se a intersecao do calculo vier pela metade, a vegetacao aceita ficaria no mapa."""
+    _, parcial, mancha, antr = _formas(pe.CRS_PONTE)
+    v, a, m = _camada(parcial), _camada(antr), [mancha]
+    certo = shapely.intersection
+    x0, y0, x1, y1 = certo(parcial, mancha).bounds
+    metade = shapely.box(x0, y0, (x0 + x1) / 2, y1)
+    with monkeypatch.context() as troca:
+        troca.setattr(shapely, "intersection", lambda p, q, **k: certo(certo(p, q, **k), metade))
+        v1, a1, calculo = pv._calcular(v, a, [{"id_mancha": "x"}], m, dados.EPSG)
+    with pytest.raises(ValueError, match="sobrou vegetação"):
+        pv._conferir(v, a, v1, a1, calculo, m, dados.EPSG)

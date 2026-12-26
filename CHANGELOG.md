@@ -6,6 +6,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+
+- `aplicar` confere também, por duas contas à parte, que não sobrou vegetação dentro das manchas aceitas. Na 1.3.0, a conta refeita podia esconder um erro da própria interseção; o caso foi simulado, não visto em dado real.
+- O resumo do modo `--estado` não mostra a distribuição de recortes com menos de 10 municípios.
+
 ## [1.3.0] - 2026-12-26
 
 ### Adicionado
