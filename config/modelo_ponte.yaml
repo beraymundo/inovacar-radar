@@ -26,7 +26,7 @@ base_referencia:
   # Ano das imagens do mapa. Confira na legenda ou nos metadados do mapa do município: o
   # programa não confere, e um ano errado propõe perdas que o mapa já mostra.
   ano_imagem:
-  # Só no Cerrado: alertas DETER a partir desta data (apague o # para usar).
+  # Só no Cerrado e na Amazônia: alertas DETER a partir desta data (apague o # para usar).
   # deter_desde: 2024-08-01
   # Primeiro ano do PRODES ainda preliminar.
   prodes_preliminar_desde: 2026

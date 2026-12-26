@@ -98,7 +98,7 @@ Números (cálculo meu, no retângulo do município): **Lagoa do Mato** 78,1% na
 - URL: `https://terrabrasilis.dpi.inpe.br/geoserver/deter-cerrado-nb/ows`, camada `deter-cerrado-nb:deter_cerrado` (WFS 2.0.0). A coluna de geometria se chama `st_multi` (no filtro: `BBOX(st_multi,x0,y0,x1,y1,'EPSG:4326') AND view_date>='2024-08-01'`). Colunas: classname, view_date, sensor, satellite, areatotalkm, uc, municipality, uf, publish_month etc.
 - Salvo em `dados\lagoa_do_mato\deter.gpkg` (feições recortadas pelo limite, com `classname`, `view_date`, `ha`). 410 feições no retângulo desde 2024-08-01, 296 dentro do município; todas da classe `DESMATAMENTO_CR` (corte raso).
 - Licença: a mesma da plataforma TerraBrasilis, CC BY-SA 4.0 (ver seção 3). O DETER é um sistema de alerta, não oficial para a taxa de desmatamento (a taxa oficial é do PRODES).
-- A função de download do DETER ainda não está em `fontes.py` (feita só como análise pontual); incluir se o desenvolvedor quiser usá-lo no pipeline.
+- O download fica em `scripts/preparar_ponte.py`. Para a Amazônia, o serviço é `https://terrabrasilis.dpi.inpe.br/geoserver/deter-amz/ows`, camada `deter-amz:deter_amz`, coluna de geometria `geom` (conferido em 26/12/2026, com dois municípios: um com alertas e um sem).
 
 ### 6. Sentinel-2 L2A via Earth Search (AWS / Element 84)
 
