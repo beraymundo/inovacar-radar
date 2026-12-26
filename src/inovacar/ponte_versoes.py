@@ -366,7 +366,7 @@ def _calcular(veg: gpd.GeoDataFrame, antr: gpd.GeoDataFrame, registro: list, man
         removido = pe.so_poligonos(shapely.intersection(feicao, uniao))
         if removido.area * _m2_por_grau2(feicao) < PARTE_MIN_M2:
             continue  # so encosta: a feicao fica identica
-        resto, lascas = _sem_lascas(shapely.difference(feicao, uniao))
+        resto, lascas = _sem_lascas(pe.diferenca(feicao, uniao, removido))
         finais[i] = resto
         uniao_por_feicao[i] = uniao
         soma_removida.append(removido.area)
@@ -394,7 +394,7 @@ def _calcular(veg: gpd.GeoDataFrame, antr: gpd.GeoDataFrame, registro: list, man
             if vizinhas[j]:
                 existente = shapely.union_all(vizinhas[j])
                 previa = pe.so_poligonos(shapely.intersection(removido, existente))
-                novo = shapely.difference(removido, existente)
+                novo = pe.diferenca(removido, existente, previa)
         novo, lascas = _sem_lascas(novo)
         descarte_novo.extend(lascas)
         por_mancha.append(
@@ -450,6 +450,7 @@ def _calcular(veg: gpd.GeoDataFrame, antr: gpd.GeoDataFrame, registro: list, man
 
     calculo = {
         "uniao_por_feicao": uniao_por_feicao,
+        "sumiram": {i for i in uniao_por_feicao if finais[i].is_empty},
         "soma_removida": math.fsum(soma_removida),
         "descarte_veg": descarte_veg,
         "descarte_novo": descarte_novo,
@@ -479,12 +480,9 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
 
     g0 = np.array(veg0.geometry.values, dtype=object)
     uniao_por_feicao = calculo["uniao_por_feicao"]
-    # posicao em veg1 de cada feicao de veg0 (as que sumiram nao estao la)
-    sumiram = set()
-    for i, uniao in uniao_por_feicao.items():
-        resto, _ = _sem_lascas(shapely.difference(g0[i], uniao))
-        if resto.is_empty:
-            sumiram.add(i)
+    # posicao em veg1 de cada feicao de veg0 (as que sumiram nao estao la); se alguma tivesse
+    # sumido sem dever, a conta de area logo abaixo nao fecharia
+    sumiram = calculo["sumiram"]
     presentes = [i for i in range(len(g0)) if i not in sumiram]
     _exigir(len(presentes) == len(veg1), "número de feições de vegetação inesperado")
     g1 = np.full(len(g0), shapely.MultiPolygon(), dtype=object)
@@ -508,6 +506,8 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
     fora = []
     for i in tocadas:
         perdido = shapely.difference(shapely.difference(g0[i], g1[i]), uniao_por_feicao[i])
+        if perdido.area > tol:  # pode ser o defeito do GEOS tratado em pe.diferenca
+            perdido = pe.diferenca(pe.diferenca(g0[i], g1[i]), uniao_por_feicao[i])
         fora.append(perdido.area - _area_lascas_em(calculo["descarte_veg"], g0[i]))
         fora.append(shapely.difference(g1[i], g0[i]).area)
     erro_fora = math.fsum(max(v, 0.0) for v in fora)

@@ -60,6 +60,12 @@ def test_yaml_e_lido_pelo_projeto(tmp_path):
     assert ponte["prodes"] == tmp_path.resolve() / "dados/m2100000/prodes_ponte.gpkg"
 
 
+def test_yaml_leva_a_pasta_de_nome_antigo():
+    for codigo, pasta in lote.PASTAS_OUTRO_NOME.items():
+        assert f"  pasta_fbds: {pasta}\n" in lote.texto_yaml("Novo", codigo, 31983, "cerrado")
+    assert "pasta_fbds" not in lote.texto_yaml("Outro", "2100000", 31983, "cerrado")
+
+
 def test_medir_perda_so_prodes_ate_2025():
     linhas = [("PRODES", 2014, 10.0), ("PRODES", 2025, 5.0), ("PRODES", 2026, 100.0),
               ("DETER", 2025, 50.0)]  # fmt: skip

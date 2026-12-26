@@ -23,6 +23,8 @@ bioma:
 base_referencia:
   # Mapa baixado pelo preparar_ponte.py: fbds (FBDS) ou ijsn (somente Espírito Santo).
   origem: fbds
+  # Só se o município mudou de nome e a pasta em https://geo.fbds.org.br/ usa o nome antigo.
+  # pasta_fbds: NOME_ANTIGO
   # Ano das imagens do mapa. Confira na legenda ou nos metadados do mapa do município: o
   # programa não confere, e um ano errado propõe perdas que o mapa já mostra.
   ano_imagem:

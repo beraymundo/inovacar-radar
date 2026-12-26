@@ -105,6 +105,7 @@ def epsg_utm_sul(lon: float) -> int:
 def texto_yaml(nome: str, codigo: str, epsg: int, bioma: str,
                ano_imagem: int = ANO_IMAGEM) -> str:  # fmt: skip
     slug = f"m{codigo}"
+    pasta = PASTAS_OUTRO_NOME.get(codigo)
     return (
         "# Gerado por scripts/lote_ponte.py; nao editar.\n"
         f"nome: {json.dumps(nome, ensure_ascii=False)}\n"
@@ -113,7 +114,7 @@ def texto_yaml(nome: str, codigo: str, epsg: int, bioma: str,
         f"epsg: {epsg}\n"
         f"bioma: {bioma}\n"
         "base_referencia:\n"
-        "  origem: fbds\n"
+        "  origem: fbds\n" + (f"  pasta_fbds: {pasta}\n" if pasta else "") +
         f"  deter_desde: {DETER_DESDE}\n"
         f"  arquivo: dados/base_referencia/{slug}.gpkg\n"
         f"  ano_imagem: {ano_imagem}\n"

@@ -98,6 +98,14 @@ def test_fbds_recusa_pede_download_manual(tmp_path, resposta):
     assert len(sessao.urls) == 1 and not list(tmp_path.iterdir())  # sem insistir
 
 
+def test_fbds_com_a_pasta_de_nome_antigo(tmp_path):
+    sessao = Sessao(Resposta("404"))
+    with pytest.raises(fontes.FonteIndisponivel):
+        prep.baixar_fbds("MA", "Nome Novo", "2100001", tmp_path, sessao=sessao,
+                         pasta_site="NOME_ANTIGO")  # fmt: skip
+    assert "/MA/NOME_ANTIGO/USO/" in sessao.urls[0]
+
+
 def test_preparar_faz_so_o_que_falta(tmp_path, monkeypatch):
     proj = pdd.criar_projeto(tmp_path)
     texto = proj["config"].read_text(encoding="utf-8")

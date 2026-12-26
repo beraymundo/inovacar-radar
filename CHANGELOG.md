@@ -10,12 +10,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - `scripts/lote_ponte.py --estado`: roda a ponte em todos os municípios do Maranhão, com cálculo em paralelo, um download por vez, retomada após interrupção, falhas isoladas por município, ano das imagens inferido do metadado do mapa e resumo sem nomes. Guia em `docs/estado_inteiro.md`. O estado inteiro ainda não foi rodado, e o `aplicar` do lote é ensaio.
 - Os testes automáticos passam a rodar também no Windows (a cada envio) e no macOS (a cada versão), e a ponte completa roda dentro do contêiner Docker com um município inventado (`tests/prova_docker.py`).
-
 - `scripts/preparar_ponte.py` baixa também os alertas do DETER da Amazônia; antes, só os do Cerrado.
 
 ### Corrigido
 
 - `aplicar` podia parar com "Checagem falhou" por arredondamento, sem gravar nada, em contornos muito recortados ou retiradas muito pequenas. A tolerância agora acompanha o perímetro das manchas (equivale a deslocar o contorno em 0,1 mm). Achado com formas inventadas; não apareceu nos dados reais testados.
+- **`aplicar` parava num município real** com "área não conservada na vegetação": a biblioteca geométrica (GEOS 3.14.1) devolvia inteira uma feição que as manchas cobriam por completo. A conta agora é conferida feição por feição e refeita por outro caminho quando não fecha; onde já funcionava, o cálculo é o mesmo. Achado na rodada do estado inteiro; nada errado foi gravado, porque a checagem barrou.
+- `scripts/preparar_ponte.py` aceita `pasta_fbds` no YAML, para município que mudou de nome e ainda está com o nome antigo no site da FBDS.
 - A ponte avisa quando repara feições inválidas do mapa de referência, diz quanto a área mudou quando dá para medir e registra isso no manifesto da versão. Antes, `diferenca_area_ha` contava a área inteira dessas feições como diferença. Nenhum mapa usado no projeto tinha esse caso.
 - Falha da biblioteca geométrica em `inovacar ponte` e `scripts/preparar_ponte.py` vira mensagem de erro, e alerta do DETER sem contorno é ignorado.
 

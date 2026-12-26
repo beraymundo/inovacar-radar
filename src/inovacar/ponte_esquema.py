@@ -228,6 +228,42 @@ def multipoligono(geom) -> MultiPolygon:
     return g if isinstance(g, MultiPolygon) else MultiPolygon([g])
 
 
+def diferenca(a, b, comum=None):
+    """`a` menos `b`, conferindo que area(a) = area(comum) + area(resto).
+
+    Em casos raros o GEOS devolve `a` quase inteira quando `b` a cobre toda (visto num mapa real,
+    GEOS 3.14.1). Se a conta nao fecha, refaz por outros caminhos e fica com o primeiro que fecha.
+    Se nenhum fechar, devolve o resultado original: quem chama tem a propria checagem.
+    `comum` e a intersecao de `a` e `b`, se ja calculada.
+    """
+    resto = shapely.difference(a, b)
+    if a.is_empty or b.is_empty:
+        return resto
+    if comum is None:
+        comum = shapely.intersection(a, b)
+    # 0,1 mm ao longo dos contornos, em metros ou em graus
+    em_metros = max(abs(v) for v in a.bounds) > 360
+    tol = (1e-4 if em_metros else 1e-9) * (a.length + b.length)
+
+    def fecha(r) -> bool:
+        return abs(a.area - comum.area - r.area) <= tol
+
+    if fecha(resto):
+        return resto
+    grade = 1e-7 if em_metros else 1e-12
+    for tentativa in (
+        lambda: shapely.difference(a, comum),
+        lambda: shapely.difference(a, b, grid_size=grade),
+    ):
+        try:
+            outro = tentativa()
+        except shapely.errors.GEOSException:
+            continue
+        if fecha(outro):
+            return outro
+    return resto
+
+
 # --- identificador, disjuncao e ordem ---------------------------------------------------
 
 
@@ -274,7 +310,7 @@ def separar_disjuntas(geoms: np.ndarray) -> np.ndarray:
         idx = arvore.query(g, predicate="intersects")
         anteriores = np.sort(idx[idx < i])
         if len(anteriores):
-            resto = shapely.difference(g, shapely.union_all(entrada[anteriores]))
+            resto = diferenca(g, shapely.union_all(entrada[anteriores]))
             saida[i] = so_poligonos(resto)
     return saida
 

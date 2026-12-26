@@ -80,8 +80,12 @@ def pasta_fbds(nome: str) -> str:
 
 
 def baixar_fbds(uf: str, nome: str, codigo: str, pasta: Path, sobrescrever=False,
-                sessao=None) -> Path:  # fmt: skip
-    """Shapefile de uso do solo da FBDS. Se o site recusar, pede o download manual."""
+                sessao=None, pasta_site: str | None = None) -> Path:  # fmt: skip
+    """Shapefile de uso do solo da FBDS. Se o site recusar, pede o download manual.
+
+    `pasta_site`: nome da pasta no site, quando nao e o nome atual do municipio.
+    """
+    pasta_site = pasta_site or pasta_fbds(nome)
     sessao = sessao or fontes.sessao_http()
     base = f"{uf.upper()}_{codigo}_USO"
     shp = pasta / f"{base}.shp"
@@ -89,7 +93,7 @@ def baixar_fbds(uf: str, nome: str, codigo: str, pasta: Path, sobrescrever=False
         destino = pasta / f"{base}.{ext}"
         if destino.exists() and not sobrescrever:
             continue
-        url = URL_FBDS.format(uf=uf.upper(), municipio=pasta_fbds(nome), arquivo=destino.name)
+        url = URL_FBDS.format(uf=uf.upper(), municipio=pasta_site, arquivo=destino.name)
         try:
             r = sessao.get(url, timeout=120)
             r.raise_for_status()
@@ -223,7 +227,7 @@ def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
         avisar(f"Obtendo o mapa de uso do solo ({origem.upper()})...")
         if origem == "fbds":
             mapa = baixar_fbds(cfg.uf, cfg.nome, cfg.codigo_ibge, dados / "fbds", sobrescrever,
-                               sessao)  # fmt: skip
+                               sessao, secao.get("pasta_fbds"))  # fmt: skip
         else:
             mapa = dados / "ijsn" / f"uso_solo_2019_2020_{cfg.codigo_ibge}.gpkg"
             if sobrescrever or not mapa.exists():
