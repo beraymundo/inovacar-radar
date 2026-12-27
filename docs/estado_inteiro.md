@@ -14,7 +14,7 @@ Em 26 e 27/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. 
 | Maior pico de memória de um processo | 3,1 GB |
 | `propor` + `aplicar`, por município | mediana de 13 s (18 s entre os 179 com alguma mancha); máximo de 9 min 45 s |
 | Manchas propostas (PRODES, inclusive o preliminar de 2026, e DETER) | 197.413, somando 1,93 milhão de ha |
-| Área aceita x área retirada do mapa | diferença de no máximo 0,006% em cada município |
+| Área aceita x área retirada do mapa | diferença de no máximo 0,006% em cada município (0,0005% com a 1.4.1; ver abaixo) |
 | Mapas com imagens de 2013 / de 2020 | 105 / 112 |
 
 **Perda registrada:** a parte da vegetação do mapa que tem registro no PRODES consolidado, do ano seguinte ao do mapa até 2025, em manchas de 1 ha ou mais. É cálculo nosso sobre dados da FBDS e do INPE.
@@ -43,6 +43,8 @@ Na segunda rodada, os 217 terminaram sem falha, já com o DETER da Amazônia.
 - Agora a legenda dos **217 mapas** foi lida, uma a uma, e todas batem com o ano usado.
 - Os outros 203 municípios deram a mesma perda registrada nas duas rodadas.
 
+**Área retirada diferente da aceita, corrigida na 1.4.1.** Num município, o `aplicar` retirou 0,61 ha a mais que os 10.081,84 ha aceitos: ao consertar o contorno de uma mancha, o programa preenchia um furo dela. Os dois casos maiores e o município barrado no Tocantins foram refeitos com a correção, sem essa sobra; os 217 não foram refeitos de novo. A perda registrada não usa essa etapa e não muda.
+
 ### Conferência com o que já tinha rodado no notebook
 
 Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda registrada é a mesma, e apareceu um alerta novo entre as propostas. No outro, a primeira medida tinha usado o ano de 2013 para um mapa de 2020; o valor corrigido, publicado em `docs/amostra_municipios.md`, é igual ao desta rodada.
@@ -55,6 +57,34 @@ Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda 
 - Em 51 municípios (11 de Cerrado e 40 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados. Isso não muda a perda registrada, que usa só o PRODES consolidado.
 - O PRODES não informa se houve autorização nem se a vegetação voltou.
 - O validador da Dataprev não foi rodado nos 217.
+
+## Tocantins: 139 municípios
+
+Em 27/12/2026 a ponte rodou nos **139 municípios do Tocantins**, também como **ensaio**, sem revisão humana. São 139 resultados separados.
+
+| | |
+|---|---|
+| Municípios | 139 de 139 |
+| Tempo de relógio | 1 h 35 min no servidor do GitHub, para 136 deles; os outros 3 rodaram depois, num notebook |
+| `propor` + `aplicar`, por município | mediana de 20 s; máximo de 12 min 13 s |
+| Maior pico de memória de um processo | 3,3 GB |
+| Manchas propostas | 98.023, somando 1,61 milhão de ha |
+| Área aceita x área retirada do mapa | diferença de no máximo 0,0007% em cada município |
+| Mapas com imagens de 2013 / de 2020 | 98 / 41 (legenda lida nos 139) |
+
+| Recorte | Municípios | 1º quartil | Mediana | 3º quartil | Máximo | Perda (ha) | Vegetação do mapa (ha) |
+|---|---|---|---|---|---|---|---|
+| Todos | 139 | 2,43% | 8,91% | 13,09% | 23,95% | 1.454.711 | 16.915.406 |
+| Cerrado | 116 | 5,82% | 10,58% | 13,93% | 23,95% | 1.452.082 | 16.163.048 |
+| Amazônia | 23 | 0,10% | 0,23% | 0,51% | 1,41% | 2.629 | 752.359 |
+
+Os três que não rodaram de primeira:
+
+- **Um foi barrado pela checagem do `aplicar`.** Em um recorte, a biblioteca geométrica (GEOS 3.14.1) devolvia um pedaço de 0,49 ha fora da mancha aceita. Nada foi gravado. A 1.4.1 refaz a conta por outro caminho.
+- **Um tinha um arquivo do mapa com a extensão em maiúsculas** no site da FBDS. A 1.4.1 aceita.
+- **Um não tinha o ano legível no metadado.** A legenda diz 2013, e o ano foi informado à mão.
+
+Os limites são os mesmos do Maranhão. Em 8 municípios (2 de Cerrado e 6 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados.
 
 ## Outro estado
 

@@ -4,6 +4,21 @@ Todas as mudanças relevantes deste projeto ficam registradas aqui.
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números das versões 1.0.0 e 1.1.0 vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
 
+## [1.4.1] - 2026-12-27
+
+### Adicionado
+
+- **A ponte rodou nos 139 municípios do Tocantins**, como ensaio, sem revisão humana. Resultado em `docs/estado_inteiro.md`.
+
+### Corrigido
+
+- **`aplicar` podia retirar mais que a área aceita.** O reparo de um contorno inválido às vezes preenchia um furo da mancha; num município do Maranhão, foram 0,61 ha a mais em 10.081,84 ha. O reparo agora tem de manter a área, ou o programa para.
+- `aplicar` parava num município real com "feição nova fora da mancha aceita": em casos raros, a interseção do GEOS 3.14.1 devolve um pedaço fora da mancha. Quando a conta não fecha, ela é refeita por outro caminho e só vale o que dois caminhos confirmam.
+- Checagem nova: o que é atribuído às manchas não pode passar do que saiu da vegetação.
+- `scripts/preparar_ponte.py` baixa o mapa da FBDS mesmo com o arquivo `.cpg` ausente ou com a extensão em maiúsculas.
+
+A perda registrada e as propostas já publicadas não mudam. Em Lagoa do Mato, nenhum contorno tem esse problema.
+
 ## [1.4.0] - 2026-12-27
 
 ### Corrigido

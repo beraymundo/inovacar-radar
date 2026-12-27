@@ -50,7 +50,8 @@ Num notebook, `propor` e `aplicar` somados levaram de segundos a 7 minutos por m
 Em 26 e 27/12/2026, a ponte rodou nos **217 municípios do Maranhão**, um a um, em menos de 3 horas num servidor gratuito do GitHub (4 núcleos), com os downloads. Na primeira rodada, 2 falharam, e as causas foram corrigidas. A terceira corrigiu o ano de 14 mapas, que as versões 1.3.0 e 1.3.1 tratavam como de 2013 e são de 2020.
 
 - A perda registrada no PRODES depois da data de cada mapa soma cerca de **1,7 milhão de hectares, em 19,4 milhões de hectares de vegetação dos mapas**. Por município, vai de 0% a 29,3%, com mediana de 2,2% (10,3% no Cerrado e 0,1% na Amazônia, onde o PRODES só registra o primeiro corte). Os mapas são de 2013 ou de 2020, então os períodos somados não são iguais, e o PRODES não retira a área onde a vegetação voltou.
-- Foi um **ensaio**: o programa aceitou todas as propostas, sem revisão humana, só para medir. Nenhum mapa do estado foi revisado, e são 217 resultados separados, não um mapa único.
+- **No Tocantins, os 139 municípios também rodaram** (27/12/2026): cerca de 1,5 milhão de hectares com perda registrada, em 16,9 milhões de hectares de vegetação dos mapas, com mediana de 8,9% por município.
+- Foi um **ensaio**: o programa aceitou todas as propostas, sem revisão humana, só para medir. Nenhum mapa dos dois estados foi revisado, e são resultados separados por município, não um mapa único.
 
 Resultado, limites e como repetir de graça: [docs/estado_inteiro.md](docs/estado_inteiro.md).
 
