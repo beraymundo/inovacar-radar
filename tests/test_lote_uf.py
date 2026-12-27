@@ -149,6 +149,12 @@ def test_mapa_refeito_em_marco_de_2023_e_de_2020(raiz, monkeypatch):
     assert est.ano_do_mapa(municipio("1700001"), {}, s)[:2] == (2020, "metadado")
 
 
+def test_mapa_refeito_em_marco_de_2023_vale_no_maranhao(raiz, monkeypatch):
+    monkeypatch.setattr(est, "TRABALHO", raiz / "t")
+    s = Sessao(XML_MARCO_2023)
+    assert est.ano_do_mapa(municipio("2100001", "MA"), {}, s)[:2] == (2020, "metadado")
+
+
 def test_maranhao_continua_assumindo_2013(raiz, monkeypatch):
     monkeypatch.setattr(est, "TRABALHO", raiz / "t")
     assert est.ano_do_mapa(municipio("2100001", "MA"), {}, Sessao("<x/>"))[:2] == (2013, "assumido")

@@ -37,7 +37,7 @@ SAIDA = RAIZ / "saidas" / "estado_ma"
 # UF -> {ano que a regra (ano_do_metadado) deu: legendas conferidas}. A regra nao vale em todo
 # estado: no PI o mesmo padrao de metadado de 2020 aparece em mapa de 2021, e ha mapas de 2019.
 # Fora do MA, o que nao estiver aqui nem em anos.csv nao roda ("sem_ano"): nada e assumido.
-REGRA_CONFERIDA = {"MA": {2013: 14, 2020: 3}, "TO": {2013: 97, 2020: 41}}
+REGRA_CONFERIDA = {"MA": {2013: 14, 2020: 17}, "TO": {2013: 97, 2020: 41}}
 
 PRODES_DESDE_PADRAO = 2013  # ano assumido quando o metadado nao diz (sai marcado)
 
@@ -81,13 +81,13 @@ BIOMA_FORA = (
 # --- funcoes puras (testadas sem rede) --------------------------------------------------
 
 
-def ano_do_metadado(texto: str, marco_2023: bool = True) -> int | None:
+def ano_do_metadado(texto: str) -> int | None:
     """Ano das imagens inferido do .shp.xml do mapa da FBDS; None se o metadado nao permite.
 
     Regra conferida com a legenda em 17 mapas: criado de 2015 a 2018, sem processamento entre
     2019 e 2022 -> imagens de 2013 (14); criado em 2022 -> imagens de 2020 (3).
 
-    Excecao (`marco_2023`): parte dos mapas criados de 2015 a 2018 foi refeita em marco de
+    Excecao: parte dos mapas criados de 2015 a 2018 foi refeita em marco de
     2023 e a legenda diz 2020 (conferido em 18 mapas do TO e 14 do MA, todos).
     """
     criado = re.search(r"<CreaDate>(\d{4})", texto)
@@ -96,7 +96,7 @@ def ano_do_metadado(texto: str, marco_2023: bool = True) -> int | None:
     ano = int(criado.group(1))
     processos = {int(a) for a in re.findall(r'Date="(\d{4})\d{4}"', texto)}
     if 2015 <= ano <= 2018 and not processos & {2019, 2020, 2021, 2022}:
-        refeito = marco_2023 and re.search(r'Date="202303\d\d"', texto)
+        refeito = re.search(r'Date="202303\d\d"', texto)
         return 2020 if refeito else 2013
     if ano == 2022 and 2022 in processos:
         return 2020
@@ -546,9 +546,9 @@ def ano_do_mapa(info: dict, informados: dict, sessao) -> tuple[int, str, bool]:
             tmp = destino.with_suffix(".tmp")
             tmp.write_bytes(r.content)
             os.replace(tmp, destino)
-    # no MA a excecao de marco de 2023 nao entra: o lote publicado fica como foi
-    ano = ano_do_metadado(destino.read_text(encoding="utf-8", errors="replace"), uf != "MA") \
-        if destino.exists() else None  # fmt: skip
+    ano = None
+    if destino.exists():
+        ano = ano_do_metadado(destino.read_text(encoding="utf-8", errors="replace"))
     if ano is None:
         ano_certo = False
     else:

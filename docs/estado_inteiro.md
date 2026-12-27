@@ -1,5 +1,7 @@
 # A ponte no Maranhão inteiro
 
+> **Correção em andamento (26/12/2026):** 14 dos 217 mapas foram tratados como de 2013, mas a legenda diz 2020. Neles, a perda registrada inclui anos anteriores ao mapa. Eles somam 105 mil dos 1,79 milhão de hectares publicados; o total certo é menor. A regra foi corrigida, e o estado está sendo refeito.
+
 Em 26/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. Os números abaixo são da segunda rodada, com o programa da versão 1.3.1. Este documento traz o resultado, os limites e como repetir.
 
 **Não é um mapa revisado.** A etapa `aplicar` aceitou todas as manchas, como ensaio, só para medir se funciona, quanto tempo leva e quantos hectares mudariam.

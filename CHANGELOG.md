@@ -4,6 +4,16 @@ Todas as mudanças relevantes deste projeto ficam registradas aqui.
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números das versões 1.0.0 e 1.1.0 vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
 
+## [Não lançado]
+
+### Corrigido
+
+- **O modo `--estado` tratava como de 2013 mapas que são de 2020**: os refeitos em março de 2023, 14 dos 217 do Maranhão. Neles, a perda registrada publicada na 1.3.0 e na 1.3.1 inclui anos anteriores ao mapa. A regra que infere o ano foi corrigida, e o estado está sendo refeito.
+
+### Adicionado
+
+- `--uf` no modo `--estado` e entrada `uf` no fluxo "Estado inteiro": roda outro estado com mapa na FBDS. Fora do Maranhão, só roda o município com o ano das imagens conferido na própria UF ou informado em `anos.csv`.
+
 ## [1.3.1] - 2026-12-26
 
 ### Alterado

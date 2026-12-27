@@ -47,6 +47,8 @@ Num notebook, `propor` e `aplicar` somados levaram de segundos a 7 minutos por m
 
 ## O Maranhão inteiro: 217 municípios
 
+> **Correção em andamento (26/12/2026):** 14 dos 217 mapas foram tratados como de 2013, mas a legenda diz 2020. Neles, a perda registrada inclui anos anteriores ao mapa. Eles somam 105 mil dos 1,79 milhão de hectares publicados; o total certo é menor. A regra foi corrigida, e o estado está sendo refeito.
+
 Em 26/12/2026, a ponte rodou nos **217 municípios do Maranhão**, um a um, em menos de 2 h 40 min num servidor gratuito do GitHub (4 núcleos), com os downloads. Na primeira rodada, 2 falharam; as causas foram corrigidas, e na segunda os 217 rodaram sem falha.
 
 - A perda registrada no PRODES depois da data de cada mapa soma cerca de **1,8 milhão de hectares, em 19,4 milhões de hectares de vegetação dos mapas**. Por município, vai de 0% a 29,3%, com mediana de 3,1% (10,5% no Cerrado e 0,1% na Amazônia, onde o PRODES só registra o primeiro corte). Os mapas são de 2013 ou de 2020, então os períodos somados não são iguais, e o PRODES não retira a área onde a vegetação voltou.
