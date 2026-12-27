@@ -228,6 +228,39 @@ def multipoligono(geom) -> MultiPolygon:
     return g if isinstance(g, MultiPolygon) else MultiPolygon([g])
 
 
+def _folga_contorno(a, b) -> tuple[float, float]:
+    """(tolerancia de area, grade): 0,1 mm ao longo dos contornos, em metros ou em graus."""
+    em_metros = max(abs(v) for v in a.bounds) > 360
+    return (1e-4 if em_metros else 1e-9) * (a.length + b.length), 1e-7 if em_metros else 1e-12
+
+
+def intersecao_conferida(a, b):
+    """Intersecao por mais de um caminho; devolve a primeira cuja area outro caminho confirma.
+
+    Em casos raros o GEOS 3.14.1 devolve em `a` com `b` um pedaco que esta fora de `b` (visto num
+    mapa real; com a ordem trocada sai certo). E mais lenta: usar quando uma conta nao fecha.
+    """
+    if a.is_empty or b.is_empty:
+        return shapely.intersection(a, b)
+    tol, grade = _folga_contorno(a, b)
+    feitas = []
+    for tentativa in (
+        lambda: shapely.intersection(a, b),
+        lambda: shapely.intersection(b, a),
+        lambda: shapely.intersection(a, b, grid_size=grade),
+        lambda: shapely.difference(a, shapely.difference(a, b)),
+    ):
+        try:
+            nova = tentativa()
+        except shapely.errors.GEOSException:
+            continue
+        for anterior in feitas:
+            if abs(anterior.area - nova.area) <= tol:
+                return anterior
+        feitas.append(nova)
+    return feitas[0] if feitas else shapely.intersection(a, b)
+
+
 def diferenca(a, b, comum=None):
     """`a` menos `b`, conferindo que area(a) = area(comum) + area(resto).
 
@@ -241,16 +274,13 @@ def diferenca(a, b, comum=None):
         return resto
     if comum is None:
         comum = shapely.intersection(a, b)
-    # 0,1 mm ao longo dos contornos, em metros ou em graus
-    em_metros = max(abs(v) for v in a.bounds) > 360
-    tol = (1e-4 if em_metros else 1e-9) * (a.length + b.length)
+    tol, grade = _folga_contorno(a, b)
 
     def fecha(r) -> bool:
         return abs(a.area - comum.area - r.area) <= tol
 
     if fecha(resto):
         return resto
-    grade = 1e-7 if em_metros else 1e-12
     for tentativa in (
         lambda: shapely.difference(a, comum),
         lambda: shapely.difference(a, b, grid_size=grade),

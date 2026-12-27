@@ -96,10 +96,15 @@ def baixar_fbds(uf: str, nome: str, codigo: str, pasta: Path, sobrescrever=False
         url = URL_FBDS.format(uf=uf.upper(), municipio=pasta_site, arquivo=destino.name)
         try:
             r = sessao.get(url, timeout=120)
+            if r.status_code == 404:  # ha mapa com a extensao em maiusculas no site
+                r = sessao.get(url[: -len(ext)] + ext.upper(), timeout=120)
             r.raise_for_status()
             if "text/html" in r.headers.get("content-type", ""):
                 raise requests.RequestException("o site devolveu uma página, não o arquivo")
         except requests.RequestException as erro:
+            if ext == "cpg" and getattr(erro.response, "status_code", None) == 404:
+                # so diz a codificacao do texto; falta em alguns mapas
+                continue
             arquivos = ", ".join(f"{base}.{e}" for e in EXT_FBDS)
             raise fontes.FonteIndisponivel(
                 f"Não consegui baixar {url} ({erro}).\nBaixe à mão, no navegador, os arquivos "

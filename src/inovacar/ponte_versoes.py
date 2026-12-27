@@ -285,11 +285,35 @@ def _hashes_camadas(caminho: Path) -> dict[str, str]:
 # --- aplicacao --------------------------------------------------------------------------
 
 
+def _mancha_reparada(geom, ident: str):
+    """Mancha aceita como MultiPolygon valido, com a mesma area que a pessoa aceitou.
+
+    A mudanca de projecao pode fazer dois furos vizinhos se cruzarem por micrometros. O metodo
+    padrao de reparo as vezes preenche um furo inteiro (visto num mapa real); `structure`, nao.
+    """
+    if geom.is_valid:
+        return pe.multipoligono(geom)
+    folga = TOL_CONTORNO_GRAUS * geom.length
+    for reparo in (
+        lambda: pe.reparar(geom),
+        lambda: shapely.make_valid(geom, method="structure", keep_collapsed=False),
+    ):
+        nova = pe.multipoligono(reparo())
+        if nova.is_valid and abs(nova.area - geom.area) <= folga:
+            return nova
+    raise ValueError(
+        f"O contorno da mancha {ident} é inválido e o reparo mudaria a área aceita. "
+        "Nenhuma versão foi criada."
+    )
+
+
 def _manchas_aceitas(pasta: Path):
     """Manchas aceitas em EPSG:4674, na ordem da fusao, sem sobreposicao de arredondamento."""
     proposta = pe.ler_proposta(pasta)
     aceitas = pe.ordem_precedencia(proposta[proposta["situacao"] == pe.ACEITA])
-    geoms = [pe.multipoligono(pe.reparar(g)) for g in aceitas.geometry]
+    geoms = [
+        _mancha_reparada(g, i) for g, i in zip(aceitas.geometry, aceitas["id_mancha"], strict=True)
+    ]
     registro = [
         {
             "id_mancha": linha.id_mancha,
@@ -345,6 +369,12 @@ def _vizinhas_recortadas(antigas: np.ndarray, removidos: list) -> list[list]:
     ]
 
 
+def _fecha(a, b, comum, resto) -> bool:
+    """area(a) = area(comum) + area(resto), com folga de 0,1 mm no contorno."""
+    folga = TOL_CONTORNO_GRAUS * (a.length + b.length)
+    return abs(a.area - comum.area - resto.area) <= folga
+
+
 def _calcular(veg: gpd.GeoDataFrame, antr: gpd.GeoDataFrame, registro: list, manchas: list,
               epsg: int):  # fmt: skip
     """Tira as manchas da vegetacao e acrescenta o trecho retirado na area antropizada."""
@@ -366,15 +396,28 @@ def _calcular(veg: gpd.GeoDataFrame, antr: gpd.GeoDataFrame, registro: list, man
         removido = pe.so_poligonos(shapely.intersection(feicao, uniao))
         if removido.area * _m2_por_grau2(feicao) < PARTE_MIN_M2:
             continue  # so encosta: a feicao fica identica
-        resto, lascas = _sem_lascas(pe.diferenca(feicao, uniao, removido))
+        resto = shapely.difference(feicao, uniao)
+        if not _fecha(feicao, uniao, removido, resto):  # defeito do GEOS em uma das duas contas
+            removido = pe.so_poligonos(pe.intersecao_conferida(feicao, uniao))
+            resto = pe.diferenca(feicao, uniao, removido)
+        resto, lascas = _sem_lascas(resto)
         finais[i] = resto
         uniao_por_feicao[i] = uniao
         soma_removida.append(removido.area)
         descarte_veg.extend(lascas)
-        for j in tocadas[i]:
-            parte = removido
-            if len(tocadas[i]) > 1:
-                parte = pe.so_poligonos(shapely.intersection(removido, manchas[j]))
+        partes = [removido]
+        if len(tocadas[i]) > 1:
+            partes = [
+                pe.so_poligonos(shapely.intersection(removido, manchas[j])) for j in tocadas[i]
+            ]
+            contorno = removido.length + math.fsum(manchas[j].length for j in tocadas[i])
+            # as manchas nao se sobrepoem: a soma dos pedacos tem de dar o trecho retirado
+            if abs(_area(partes) - removido.area) > TOL_CONTORNO_GRAUS * contorno:
+                partes = [
+                    pe.so_poligonos(pe.intersecao_conferida(removido, manchas[j]))
+                    for j in tocadas[i]
+                ]
+        for j, parte in zip(tocadas[i], partes, strict=True):
             if not parte.is_empty:
                 pedacos[j].append(parte)
 
@@ -394,7 +437,10 @@ def _calcular(veg: gpd.GeoDataFrame, antr: gpd.GeoDataFrame, registro: list, man
             if vizinhas[j]:
                 existente = shapely.union_all(vizinhas[j])
                 previa = pe.so_poligonos(shapely.intersection(removido, existente))
-                novo = pe.diferenca(removido, existente, previa)
+                novo = shapely.difference(removido, existente)
+                if not _fecha(removido, existente, previa, novo):
+                    previa = pe.so_poligonos(pe.intersecao_conferida(removido, existente))
+                    novo = pe.diferenca(removido, existente, previa)
         novo, lascas = _sem_lascas(novo)
         descarte_novo.extend(lascas)
         por_mancha.append(
@@ -509,24 +555,40 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
         if perdido.area > tol:  # pode ser o defeito do GEOS tratado em pe.diferenca
             perdido = pe.diferenca(pe.diferenca(g0[i], g1[i]), uniao_por_feicao[i])
         fora.append(perdido.area - _area_lascas_em(calculo["descarte_veg"], g0[i]))
-        fora.append(shapely.difference(g1[i], g0[i]).area)
+        a_mais = shapely.difference(g1[i], g0[i])
+        if a_mais.area > tol:
+            a_mais = pe.diferenca(g1[i], g0[i])
+        fora.append(a_mais.area)
         # as contas acima dependem da intersecao feita no calculo; estas duas, nao
         sobra = max(
             g1[i].area - shapely.difference(g1[i], uniao_por_feicao[i]).area,
             shapely.intersection(g1[i], uniao_por_feicao[i]).area,
         )
+        if sobra > tol:  # so vale o que dois caminhos confirmam: uma das contas pode ter falhado
+            sobra = pe.intersecao_conferida(g1[i], uniao_por_feicao[i]).area
         _exigir(sobra <= tol, "sobrou vegetação dentro de mancha aceita")
     erro_fora = math.fsum(max(v, 0.0) for v in fora)
     _exigir(erro_fora <= tol, f"mudança fora das manchas ({erro_fora / ref:.1e})")
 
     removido_ha = _ha([p["removido"] for p in calculo["por_mancha"]], epsg)
-    soma_ha = _ha([pe.so_poligonos(shapely.intersection(g0[i], uniao_por_feicao[i]))
-                   for i in tocadas], epsg)  # fmt: skip
+    retirados = []
+    for i in tocadas:
+        r = shapely.intersection(g0[i], uniao_por_feicao[i])
+        if not _fecha(g0[i], uniao_por_feicao[i], r, g1[i]):
+            r = pe.intersecao_conferida(g0[i], uniao_por_feicao[i])
+        retirados.append(pe.so_poligonos(r))
+    soma_ha = _ha(retirados, epsg)
     erro_ha = abs(
         _ha(g0[tocadas], epsg) - _ha(g1[tocadas], epsg) - soma_ha
         - _ha(calculo["descarte_veg"], epsg)
     )  # fmt: skip
     ref_ha = soma_ha if soma_ha > 0 else 1.0
+    # o que foi atribuido as manchas nao pode passar do que saiu da vegetacao
+    a_mais_ha = removido_ha - soma_ha
+    _exigir(a_mais_ha <= max(TOL_CONTORNO_GRAUS * HA_POR_GRAU2 * math.fsum(
+        m.length + p["removido"].length
+        for m, p in zip(manchas, calculo["por_mancha"], strict=True)), TOL_HA),
+        f"retirado das manchas maior que o retirado da vegetação ({a_mais_ha:.1e} ha)")  # fmt: skip
     tol_ha = max(TOL_HA * ref_ha, folga * HA_POR_GRAU2)
     _exigir(erro_ha <= tol_ha, f"hectares não conservados ({erro_ha / ref_ha:.1e})")
 
@@ -541,6 +603,8 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
     for pos, j in enumerate(com_novo):
         extra = shapely.difference(a1[n0 + pos], manchas[j]).area
         tol_extra = max(TOL_GRAUS * ref, TOL_CONTORNO_GRAUS * manchas[j].length)
+        if extra > tol_extra:  # a propria conferencia pode cair no defeito do GEOS
+            extra = pe.diferenca(a1[n0 + pos], manchas[j]).area
         _exigir(extra <= tol_extra, "feição nova fora da mancha aceita")
     erro_balanco, pos = [], 0
     for p in calculo["por_mancha"]:

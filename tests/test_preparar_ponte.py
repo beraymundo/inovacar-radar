@@ -67,10 +67,11 @@ def test_classe_desconhecida_para(tmp_path):
 class Resposta:
     def __init__(self, erro=None, tipo="application/octet-stream"):
         self.erro, self.headers, self.content = erro, {"content-type": tipo}, b"x"
+        self.status_code = int(erro or 200)
 
     def raise_for_status(self):
         if self.erro:
-            raise requests.HTTPError(self.erro)
+            raise requests.HTTPError(self.erro, response=self)
 
 
 class Sessao:
@@ -96,6 +97,27 @@ def test_fbds_recusa_pede_download_manual(tmp_path, resposta):
     with pytest.raises(fontes.FonteIndisponivel, match="Baixe à mão"):
         prep.baixar_fbds("MA", "Lagoa do Mato", "2105922", tmp_path, sessao=sessao)
     assert len(sessao.urls) == 1 and not list(tmp_path.iterdir())  # sem insistir
+
+
+@pytest.mark.parametrize("existe_maiuscula", [True, False])
+def test_fbds_cpg_em_maiusculas_ou_ausente(tmp_path, existe_maiuscula):
+    class SessaoCpg(Sessao):
+        def get(self, url, **_):
+            self.urls.append(url)
+            falta = url.endswith(".cpg") or (url.endswith(".CPG") and not existe_maiuscula)
+            return Resposta("404" if falta else None)
+
+    shp = prep.baixar_fbds("TO", "Cidade", "1700001", tmp_path, sessao=SessaoCpg(None))
+    assert shp.exists() and shp.with_suffix(".cpg").exists() == existe_maiuscula
+
+
+def test_fbds_cpg_com_o_site_fora_do_ar_para(tmp_path):
+    class SessaoCpg(Sessao):
+        def get(self, url, **_):
+            return Resposta("503" if url.endswith(".cpg") else None)
+
+    with pytest.raises(fontes.FonteIndisponivel):
+        prep.baixar_fbds("TO", "Cidade", "1700001", tmp_path, sessao=SessaoCpg(None))
 
 
 def test_fbds_com_a_pasta_de_nome_antigo(tmp_path):

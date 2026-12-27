@@ -96,3 +96,114 @@ def test_intersecao_errada_ainda_para(monkeypatch):
         v1, a1, calculo = pv._calcular(v, a, [{"id_mancha": "x"}], m, dados.EPSG)
     with pytest.raises(ValueError, match="sobrou vegetação"):
         pv._conferir(v, a, v1, a1, calculo, m, dados.EPSG)
+
+
+# --- defeito da intersecao: um pedaco a mais, fora do segundo poligono -------------------
+
+
+@pytest.fixture
+def intersecao_com_sobra(monkeypatch):
+    """`intersection(a, b)` devolve `a` inteira quando `b` cobre so parte de um retangulo.
+
+    So nessa ordem e sem grade, como no caso real (GEOS 3.14.1); `b` e a mancha pequena.
+    """
+    certo = shapely.intersection
+    ligado = {"alvo": None}
+
+    def errado(a, b, grid_size=None, **k):
+        alvo = ligado["alvo"]
+        if (
+            alvo is not None and grid_size is None and isinstance(a, shapely.Geometry)
+            and isinstance(b, shapely.Geometry) and b.equals(alvo)
+        ):  # fmt: skip
+            return a
+        return certo(a, b, grid_size=grid_size, **k)
+
+    monkeypatch.setattr(shapely, "intersection", errado)
+    return ligado
+
+
+def _duas_manchas():
+    f = dados.gpd.GeoSeries(
+        [
+            shapely.box(600000, 9300000, 601000, 9301000),  # vegetacao
+            shapely.box(600100, 9300100, 600300, 9300300),  # mancha 1
+            shapely.box(600600, 9300600, 600900, 9300900),  # mancha 2
+            shapely.box(605000, 9300000, 606000, 9301000),  # antropizada
+        ],
+        crs=dados.CRS,
+    ).to_crs(pe.CRS_PONTE)
+    return [pe.multipoligono(g) for g in f]
+
+
+def test_intersecao_conferida_descarta_a_errada(intersecao_com_sobra):
+    veg, m1, _, _ = _duas_manchas()
+    intersecao_com_sobra["alvo"] = m1
+    assert shapely.intersection(veg, m1).equals(veg)  # o defeito simulado
+    assert pe.intersecao_conferida(veg, m1).area == pytest.approx(m1.area)
+
+
+@pytest.mark.parametrize("qual", [1, 2])
+def test_pedaco_fora_da_mancha_e_refeito(intersecao_com_sobra, qual):
+    formas = _duas_manchas()
+    veg, m1, m2, antr = formas
+    v, a, ms = _camada(veg), _camada(antr), [m1, m2]
+    reg = [{"id_mancha": "x"}, {"id_mancha": "y"}]
+    intersecao_com_sobra["alvo"] = formas[qual]
+    v1, a1, calculo = pv._calcular(v, a, reg, ms, dados.EPSG)
+    for mancha, p in zip(ms, calculo["por_mancha"], strict=True):
+        assert p["removido"].area == pytest.approx(mancha.area)
+    pv._conferir(v, a, v1, a1, calculo, ms, dados.EPSG)
+
+
+def test_mancha_unica_com_intersecao_errada(intersecao_com_sobra):
+    veg, m1, _, antr = _duas_manchas()
+    v, a = _camada(veg), _camada(antr)
+    intersecao_com_sobra["alvo"] = m1
+    v1, a1, calculo = pv._calcular(v, a, [{"id_mancha": "x"}], [m1], dados.EPSG)
+    assert calculo["por_mancha"][0]["removido"].area == pytest.approx(m1.area)
+    assert v1.geometry.area.sum() == pytest.approx(veg.area - m1.area)
+    pv._conferir(v, a, v1, a1, calculo, [m1], dados.EPSG)
+
+
+def test_retirado_a_mais_na_conta_da_mancha_para():
+    """Um pedaco a mais so na conta da mancha tem de barrar, mesmo se ja era antropizado."""
+    veg, m1, _, antr = _duas_manchas()
+    v, a = _camada(veg), _camada(antr)
+    v1, a1, calculo = pv._calcular(v, a, [{"id_mancha": "x"}], [m1], dados.EPSG)
+    p = calculo["por_mancha"][0]
+    p["removido"] = pe.multipoligono(shapely.union(p["removido"], antr))
+    p["previa"] = antr
+    with pytest.raises(ValueError, match="maior que o retirado da vegetação"):
+        pv._conferir(v, a, v1, a1, calculo, [m1], dados.EPSG)
+
+
+# --- reparo da mancha aceita: nao pode mudar a area --------------------------------------
+
+
+def _mancha_com_furos_cruzados():
+    """Dois furos que se cruzam por um triz, como sobra da mudanca de projecao."""
+    e = 1e-10
+    g = shapely.Polygon(
+        [(0, 0), (0.01, 0), (0.01, 0.01), (0, 0.01)],
+        [
+            [(0.001, 0.001), (0.001, 0.003), (0.003, 0.003), (0.003, 0.001)],
+            [(0.003 - e, 0.001), (0.003 - e, 0.003), (0.005, 0.003), (0.005, 0.001)],
+        ],
+    )
+    assert not g.is_valid
+    return g
+
+
+def test_reparo_que_preenche_furo_e_trocado(monkeypatch):
+    g = _mancha_com_furos_cruzados()
+    monkeypatch.setattr(pe, "reparar", lambda x: shapely.Polygon(x.exterior))  # preenche
+    nova = pv._mancha_reparada(g, "x")
+    assert nova.is_valid and nova.area == pytest.approx(g.area, rel=1e-6)
+
+
+def test_reparo_que_muda_a_area_para(monkeypatch):
+    g = _mancha_com_furos_cruzados()
+    monkeypatch.setattr(shapely, "make_valid", lambda x, **k: shapely.Polygon(x.exterior))
+    with pytest.raises(ValueError, match="mudaria a área aceita"):
+        pv._mancha_reparada(g, "x")
