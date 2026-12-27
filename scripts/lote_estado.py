@@ -37,7 +37,7 @@ SAIDA = RAIZ / "saidas" / "estado_ma"
 # UF -> {ano que a regra (ano_do_metadado) deu: legendas conferidas}. A regra nao vale em todo
 # estado: no PI o mesmo padrao de metadado de 2020 aparece em mapa de 2021, e ha mapas de 2019.
 # Fora do MA, o que nao estiver aqui nem em anos.csv nao roda ("sem_ano"): nada e assumido.
-REGRA_CONFERIDA = {"MA": {2013: 14, 2020: 3}}
+REGRA_CONFERIDA = {"MA": {2013: 14, 2020: 3}, "TO": {2013: 97, 2020: 41}}
 
 PRODES_DESDE_PADRAO = 2013  # ano assumido quando o metadado nao diz (sai marcado)
 

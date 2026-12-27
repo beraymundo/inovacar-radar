@@ -45,10 +45,21 @@ Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda 
 - São 217 resultados separados, não um mapa único do estado. Alerta cortado por divisa perde os pedaços menores que 1 ha (`docs/regiao_contigua.md`).
 - Nenhuma mancha foi conferida em imagem, e o tempo de revisão humana não foi medido.
 - O ano das imagens foi inferido do metadado de cada mapa, por uma regra conferida com a legenda em 17 deles.
+- **A regra errou em 14 mapas deste lote.** Dos 119 lidos como 2013, 14 foram refeitos em março de 2023 e a legenda diz 2020 (conferidos os 14 depois da rodada; os outros 105 não têm esse sinal). Neles, todos de Cerrado, a perda registrada e as propostas incluem anos anteriores ao mapa: somam 104.925 ha de perda registrada (5,9% do total) e 21.200 manchas propostas. Os números acima ainda não foram refeitos.
 - Na Amazônia o PRODES só registra o primeiro corte de floresta: zero não quer dizer que não houve perda. E 98 mapas são de 2020, com menos anos de perda acumulada. Por isso Cerrado e Amazônia não se comparam.
 - Em 51 municípios (11 de Cerrado e 40 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados. Isso não muda a perda registrada, que usa só o PRODES consolidado.
 - O PRODES não informa se houve autorização nem se a vegetação voltou.
 - O validador da Dataprev não foi rodado nos 217.
+
+## Outro estado
+
+A opção `--uf` roda o mesmo lote em outro estado com mapa na FBDS (`--uf TO`, por exemplo); o padrão é `MA`. As pastas passam a ser `dados/estado_<uf>` e `saidas/estado_<uf>`. No GitHub, preencha o campo `uf` do fluxo **Estado inteiro**.
+
+- **O ano das imagens não vale de um estado para outro.** No Piauí, o padrão de metadado que no Maranhão indica 2020 aparece em um mapa que a legenda data de 2021, e há mapas de 2019. Fora do Maranhão, o programa só usa o ano conferido com a legenda no próprio estado ou informado em `dados/estado_<uf>/anos.csv`. O município sem isso não roda: aparece como `sem_ano` na tela e no resumo, sem parar o lote.
+- **Tocantins:** as legendas dos 139 mapas foram lidas em 26/12/2026. A regra, com a exceção dos mapas refeitos em março de 2023 (são de 2020), deu o ano da legenda nos 138 em que o metadado permite ler: 97 de 2013 e 41 de 2020. O que sobra é de 2013 pela legenda e precisa de `anos.csv`.
+- Só o Cerrado e a Amazônia rodam. Município com a maior parte em outro bioma é listado como não rodado, com o motivo.
+- No GitHub não há `anos.csv`: os `sem_ano` ficam de fora.
+- Se o segredo `ESTADO_SOMENTE` estiver preenchido com códigos de outro estado, apague-o antes.
 
 ## Como repetir de graça, no GitHub
 
