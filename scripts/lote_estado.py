@@ -37,7 +37,7 @@ SAIDA = RAIZ / "saidas" / "estado_ma"
 # UF -> {ano que a regra (ano_do_metadado) deu: legendas conferidas}. A regra nao vale em todo
 # estado: no PI o mesmo padrao de metadado de 2020 aparece em mapa de 2021, e ha mapas de 2019.
 # Fora do MA, o que nao estiver aqui nem em anos.csv nao roda ("sem_ano"): nada e assumido.
-REGRA_CONFERIDA = {"MA": {2013: 14, 2020: 17}, "TO": {2013: 97, 2020: 41}}
+REGRA_CONFERIDA = {"MA": {2013: 105, 2020: 112}, "TO": {2013: 97, 2020: 41}}
 
 PRODES_DESDE_PADRAO = 2013  # ano assumido quando o metadado nao diz (sai marcado)
 
@@ -84,8 +84,8 @@ BIOMA_FORA = (
 def ano_do_metadado(texto: str) -> int | None:
     """Ano das imagens inferido do .shp.xml do mapa da FBDS; None se o metadado nao permite.
 
-    Regra conferida com a legenda em 17 mapas: criado de 2015 a 2018, sem processamento entre
-    2019 e 2022 -> imagens de 2013 (14); criado em 2022 -> imagens de 2020 (3).
+    Regra conferida com a legenda nos 217 mapas do MA: criado de 2015 a 2018, sem processamento
+    entre 2019 e 2022 -> imagens de 2013; criado em 2022 -> imagens de 2020.
 
     Excecao: parte dos mapas criados de 2015 a 2018 foi refeita em marco de
     2023 e a legenda diz 2020 (conferido em 18 mapas do TO e 14 do MA, todos).

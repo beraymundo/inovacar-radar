@@ -152,7 +152,7 @@ cd C:\inovacar
 
 ## 7. O ano das imagens de cada mapa
 
-A maior parte dos mapas da FBDS é de imagens de 2013, mas há mapas de 2020. Com o ano errado, a ponte proporia perda anterior ao mapa. O programa infere o ano pelo arquivo de metadado que acompanha cada mapa (regra conferida com a legenda em 17 mapas). Quando não consegue, usa 2013 e marca **ASSUMIDO** na tela e no resumo.
+A maior parte dos mapas da FBDS é de imagens de 2013, mas há mapas de 2020. Com o ano errado, a ponte proporia perda anterior ao mapa. O programa infere o ano pelo arquivo de metadado que acompanha cada mapa (regra conferida com a legenda nos 217 mapas do Maranhão). Quando não consegue, usa 2013 e marca **ASSUMIDO** na tela e no resumo.
 
 Para corrigir um município: leia o ano na legenda, em `https://geo.fbds.org.br/MA/`, na pasta do município, subpasta `MAPAS`, arquivo `USO_DO_SOLO.jpg` ou `USO.jpg`. Crie o arquivo `dados\estado_ma\anos.csv` com uma linha `código do IBGE,ano` por município e rode o comando de novo. Só esses são refeitos. No Bloco de Notas, em Salvar como, escolha "Todos os arquivos" e digite `anos.csv`. Exemplo de linha: `2105922,2013`. O código e a marca `assumido` estão em `resumo.csv`, colunas `codigo` e `ano_fonte`.
 
