@@ -1,8 +1,6 @@
 # A ponte no Maranhão inteiro
 
-> **Correção em andamento (26/12/2026):** 14 dos 217 mapas foram tratados como de 2013, mas a legenda diz 2020. Neles, a perda registrada inclui anos anteriores ao mapa. Eles somam 105 mil dos 1,79 milhão de hectares publicados; o total certo é menor. A regra foi corrigida, e o estado está sendo refeito.
-
-Em 26/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. Os números abaixo são da segunda rodada, com o programa da versão 1.3.1. Este documento traz o resultado, os limites e como repetir.
+Em 26 e 27/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. Os números abaixo são da terceira rodada, que corrige os da 1.3.0 e da 1.3.1 (ver "O que falhou e foi corrigido"). Este documento traz o resultado, os limites e como repetir.
 
 **Não é um mapa revisado.** A etapa `aplicar` aceitou todas as manchas, como ensaio, só para medir se funciona, quanto tempo leva e quantos hectares mudariam.
 
@@ -10,33 +8,40 @@ Em 26/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. Os n�
 
 | | |
 |---|---|
-| Municípios | 217 de 217, sem falha |
-| Tempo de relógio | 2 h 20 min, com downloads e pausas (a primeira rodada, da 1.3.0, levou 2 h 39 min) |
+| Municípios | 217 de 217 (1 parou porque o servidor do INPE não respondeu e foi refeito em seguida) |
+| Tempo de relógio | 2 h 44 min, com downloads e pausas (as anteriores levaram 2 h 39 min e 2 h 20 min) |
 | Computador | servidor gratuito do GitHub: 4 núcleos, 16 GB, 3 cálculos ao mesmo tempo |
 | Maior pico de memória de um processo | 3,1 GB |
-| `propor` + `aplicar`, por município | mediana de 10 s (14,5 s entre os 179 com alguma mancha); máximo de 7 min 43 s |
-| Manchas propostas (PRODES, inclusive o preliminar de 2026, e DETER) | 206.464, somando 1,98 milhão de ha |
+| `propor` + `aplicar`, por município | mediana de 13 s (18 s entre os 179 com alguma mancha); máximo de 9 min 45 s |
+| Manchas propostas (PRODES, inclusive o preliminar de 2026, e DETER) | 197.413, somando 1,93 milhão de ha |
 | Área aceita x área retirada do mapa | diferença de no máximo 0,006% em cada município |
-| Mapas com imagens de 2013 / de 2020 | 119 / 98 |
+| Mapas com imagens de 2013 / de 2020 | 105 / 112 |
 
 **Perda registrada:** a parte da vegetação do mapa que tem registro no PRODES consolidado, do ano seguinte ao do mapa até 2025, em manchas de 1 ha ou mais. É cálculo nosso sobre dados da FBDS e do INPE.
 
 | Recorte | Municípios | 1º quartil | Mediana | 3º quartil | Máximo | Perda (ha) | Vegetação do mapa (ha) |
 |---|---|---|---|---|---|---|---|
-| Todos | 217 | 0,14% | 3,12% | 12,40% | 29,27% | 1.791.593 | 19.420.861 |
-| Cerrado | 124 | 4,73% | 10,47% | 16,66% | 29,27% | 1.738.043 | 13.939.349 |
+| Todos | 217 | 0,14% | 2,20% | 11,30% | 29,27% | 1.743.067 | 19.420.861 |
+| Cerrado | 124 | 4,42% | 10,33% | 16,66% | 29,27% | 1.689.517 | 13.939.349 |
 | Amazônia | 93 | 0,00% | 0,12% | 0,60% | 4,64% | 53.550 | 5.481.512 |
 
 Em 38 municípios não houve nenhuma mancha a propor. O bioma é o que ocupa a maior parte de cada município.
 
-### O que falhou na primeira rodada e foi corrigido
+### O que falhou e foi corrigido
 
 Na primeira rodada, 215 municípios terminaram e 2 falharam:
 
 - **Um município mudou de nome**, e o site da FBDS guarda o mapa com o nome antigo. O YAML agora aceita `pasta_fbds`.
 - **Um município foi barrado pela checagem de área do `aplicar`.** A biblioteca geométrica devolvia inteira uma feição de 0,4 ha que as manchas cobriam por completo. Nada errado foi gravado. A conta agora é refeita por outro caminho quando não fecha.
 
-Depois das correções, os 217 foram refeitos do zero, e nenhum falhou. A perda registrada saiu igual nos 217. As propostas mudaram em 44 municípios da Amazônia (745 manchas e 7,9 mil ha a mais), porque a segunda rodada já inclui o DETER desse bioma.
+Na segunda rodada, os 217 terminaram sem falha, já com o DETER da Amazônia.
+
+**Erro publicado nas versões 1.3.0 e 1.3.1: o ano de 14 mapas.** O programa os tratou como de 2013, mas a legenda diz 2020. São mapas de Cerrado refeitos em março de 2023, um sinal do metadado que a regra ignorava. Ela tinha sido conferida em só 17 mapas. Com o ano errado, a conta incluía perda anterior ao mapa.
+
+- Nesses 14, a perda registrada era de 104.925 ha; o valor corrigido é 56.400 ha.
+- No estado, o total passou de 1.791.593 para 1.743.067 ha, e a mediana, de 3,12% para 2,20%. O máximo não mudou.
+- Agora a legenda dos **217 mapas** foi lida, uma a uma, e todas batem com o ano usado.
+- Os outros 203 municípios deram a mesma perda registrada nas duas rodadas.
 
 ### Conferência com o que já tinha rodado no notebook
 
@@ -46,9 +51,7 @@ Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda 
 
 - São 217 resultados separados, não um mapa único do estado. Alerta cortado por divisa perde os pedaços menores que 1 ha (`docs/regiao_contigua.md`).
 - Nenhuma mancha foi conferida em imagem, e o tempo de revisão humana não foi medido.
-- O ano das imagens foi inferido do metadado de cada mapa, por uma regra conferida com a legenda em 17 deles.
-- **A regra errou em 14 mapas deste lote.** Dos 119 lidos como 2013, 14 foram refeitos em março de 2023 e a legenda diz 2020 (conferidos os 14 depois da rodada; os outros 105 não têm esse sinal). Neles, todos de Cerrado, a perda registrada e as propostas incluem anos anteriores ao mapa: somam 104.925 ha de perda registrada (5,9% do total) e 21.200 manchas propostas. Os números acima ainda não foram refeitos.
-- Na Amazônia o PRODES só registra o primeiro corte de floresta: zero não quer dizer que não houve perda. E 98 mapas são de 2020, com menos anos de perda acumulada. Por isso Cerrado e Amazônia não se comparam.
+- Na Amazônia o PRODES só registra o primeiro corte de floresta: zero não quer dizer que não houve perda. E 112 mapas são de 2020, com menos anos de perda acumulada. Por isso Cerrado e Amazônia não se comparam.
 - Em 51 municípios (11 de Cerrado e 40 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados. Isso não muda a perda registrada, que usa só o PRODES consolidado.
 - O PRODES não informa se houve autorização nem se a vegetação voltou.
 - O validador da Dataprev não foi rodado nos 217.
@@ -128,7 +131,7 @@ Cada município terminado mostra uma linha, com a contagem, as falhas e o tempo 
 
 ## 5. Quanto esperar
 
-Medido no servidor do GitHub (4 núcleos, 3 cálculos ao mesmo tempo): 2 h 20 min e 2 h 39 min, em duas rodadas. Num computador comum, depende da internet e do número de núcleos; reserve o dia.
+Medido no servidor do GitHub (4 núcleos, 3 cálculos ao mesmo tempo): de 2 h 20 min a 2 h 44 min, em três rodadas. Num computador comum, depende da internet e do número de núcleos; reserve o dia.
 
 - **Download:** cerca de 7 GB, pela estimativa. O programa para em 15 GB.
 - **Disco:** cerca de 16 GB, pela estimativa. O programa exige 26 GB livres para começar.
@@ -152,7 +155,7 @@ cd C:\inovacar
 
 ## 7. O ano das imagens de cada mapa
 
-A maior parte dos mapas da FBDS é de imagens de 2013, mas há mapas de 2020. Com o ano errado, a ponte proporia perda anterior ao mapa. O programa infere o ano pelo arquivo de metadado que acompanha cada mapa (regra conferida com a legenda nos 217 mapas do Maranhão). Quando não consegue, usa 2013 e marca **ASSUMIDO** na tela e no resumo.
+No Maranhão, 105 mapas da FBDS são de imagens de 2013 e 112, de 2020. Com o ano errado, a ponte proporia perda anterior ao mapa. O programa infere o ano pelo arquivo de metadado que acompanha cada mapa (regra conferida com a legenda nos 217 mapas do Maranhão). Quando não consegue, usa 2013 e marca **ASSUMIDO** na tela e no resumo.
 
 Para corrigir um município: leia o ano na legenda, em `https://geo.fbds.org.br/MA/`, na pasta do município, subpasta `MAPAS`, arquivo `USO_DO_SOLO.jpg` ou `USO.jpg`. Crie o arquivo `dados\estado_ma\anos.csv` com uma linha `código do IBGE,ano` por município e rode o comando de novo. Só esses são refeitos. No Bloco de Notas, em Salvar como, escolha "Todos os arquivos" e digite `anos.csv`. Exemplo de linha: `2105922,2013`. O código e a marca `assumido` estão em `resumo.csv`, colunas `codigo` e `ano_fonte`.
 

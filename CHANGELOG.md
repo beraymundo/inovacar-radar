@@ -4,11 +4,11 @@ Todas as mudanças relevantes deste projeto ficam registradas aqui.
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números das versões 1.0.0 e 1.1.0 vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
 
-## [Não lançado]
+## [1.4.0] - 2026-12-27
 
 ### Corrigido
 
-- **O modo `--estado` tratava como de 2013 mapas que são de 2020**: os refeitos em março de 2023, 14 dos 217 do Maranhão. Neles, a perda registrada publicada na 1.3.0 e na 1.3.1 inclui anos anteriores ao mapa. A regra que infere o ano foi corrigida, e o estado está sendo refeito.
+- **O modo `--estado` tratava como de 2013 mapas que são de 2020**: os refeitos em março de 2023, 14 dos 217 do Maranhão. Neles, a perda registrada publicada na 1.3.0 e na 1.3.1 inclui anos anteriores ao mapa. A regra que infere o ano foi corrigida, a legenda dos 217 mapas foi lida e o estado foi refeito. A perda registrada passa de 1.791.593 para 1.743.067 ha, a mediana, de 3,12% para 2,20%, e as propostas, de 206.464 para 197.413 manchas. Os 12 municípios sorteados, os seis vizinhos e Lagoa do Mato não mudam. Detalhes em `docs/estado_inteiro.md`.
 
 ### Adicionado
 
