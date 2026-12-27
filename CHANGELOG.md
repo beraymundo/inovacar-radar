@@ -4,6 +4,14 @@ Todas as mudanças relevantes deste projeto ficam registradas aqui.
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números das versões 1.0.0 e 1.1.0 vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
 
+## [1.4.2] - 2026-12-27
+
+### Corrigido
+
+- Checagem de sobra do `aplicar`: na 1.4.1, dois erros iguais da biblioteca geométrica podiam se confirmar e deixar passar vegetação dentro de mancha aceita. Simulado em revisão, não visto em dado real.
+- `aplicar` avisa quando a área retirada de uma mancha difere da proposta em mais de 0,1 ha, e confere de novo as interseções que saem vazias.
+- `docs/estado_inteiro.md`: no Tocantins, 7 municípios não tinham alerta do DETER, não 8; no Maranhão, a segunda maior diferença entre área aceita e retirada é 0,0014%, não 0,0005%.
+
 ## [1.4.1] - 2026-12-27
 
 ### Adicionado

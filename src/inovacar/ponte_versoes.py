@@ -35,6 +35,8 @@ TOL_HA = 1e-5  # conservacao em hectares, relativa a area removida
 # das manchas, nao com a area. Medido com formas inventadas: ate 35 micrometros; aqui, 0,1 mm.
 TOL_CONTORNO_GRAUS = 1e-9
 HA_POR_GRAU2 = 1.24e6  # no equador, onde o grau2 e maior; so converte a tolerancia de contorno
+GRADE_GRAUS = 1e-12  # grade fina: faz o GEOS usar outro algoritmo
+DIF_AVISO_HA = 0.1  # mancha: retirado x proposto; por arredondamento, ate 0,07 ha ja visto
 PARTE_MIN_M2 = 0.01
 VERTICES_GRANDE = 2000  # feicao maior que isto e recortada em volta das manchas antes de operar
 CELULA_GRAUS = 0.02  # lado da celula que agrupa manchas vizinhas (cerca de 2 km)
@@ -303,7 +305,7 @@ def _mancha_reparada(geom, ident: str):
             return nova
     raise ValueError(
         f"O contorno da mancha {ident} é inválido e o reparo mudaria a área aceita. "
-        "Nenhuma versão foi criada."
+        "Nenhuma versão foi criada. Recuse essa mancha e aplique de novo."
     )
 
 
@@ -394,6 +396,9 @@ def _calcular(veg: gpd.GeoDataFrame, antr: gpd.GeoDataFrame, registro: list, man
         feicao = originais[i]
         uniao = shapely.union_all([manchas[j] for j in tocadas[i]])
         removido = pe.so_poligonos(shapely.intersection(feicao, uniao))
+        if removido.area * _m2_por_grau2(feicao) < PARTE_MIN_M2:
+            # vazia por engano? a ordem trocada e outra conta para o GEOS
+            removido = pe.so_poligonos(shapely.intersection(uniao, feicao))
         if removido.area * _m2_por_grau2(feicao) < PARTE_MIN_M2:
             continue  # so encosta: a feicao fica identica
         resto = shapely.difference(feicao, uniao)
@@ -564,8 +569,12 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
             g1[i].area - shapely.difference(g1[i], uniao_por_feicao[i]).area,
             shapely.intersection(g1[i], uniao_por_feicao[i]).area,
         )
-        if sobra > tol:  # so vale o que dois caminhos confirmam: uma das contas pode ter falhado
-            sobra = pe.intersecao_conferida(g1[i], uniao_por_feicao[i]).area
+        if sobra > tol:  # uma das contas pode ter falhado: refaz as duas, por outros caminhos
+            sobra = max(
+                pe.intersecao_conferida(g1[i], uniao_por_feicao[i]).area,
+                g1[i].area
+                - shapely.difference(g1[i], uniao_por_feicao[i], grid_size=GRADE_GRAUS).area,
+            )
         _exigir(sobra <= tol, "sobrou vegetação dentro de mancha aceita")
     erro_fora = math.fsum(max(v, 0.0) for v in fora)
     _exigir(erro_fora <= tol, f"mudança fora das manchas ({erro_fora / ref:.1e})")
@@ -918,6 +927,15 @@ def aplicar(pasta: Path, base: Path, epsg: int, simular: bool = False,
     ]
     for m, p in zip(registro, calculo["por_mancha"], strict=True):
         m["removido_ha"] = _ha([p["removido"]], epsg)
+        # `area_proposta_ha` veio de outra conta, em metros: serve de conferencia independente
+        proposta_ha = m["area_proposta_ha"]
+        if proposta_ha is not None and not p["removido"].is_empty:
+            dif = m["removido_ha"] - proposta_ha
+            if abs(dif) > DIF_AVISO_HA:
+                avisos.append(
+                    f"Mancha {m['id_mancha']}: retirada de {m['removido_ha']:.2f} ha, proposta de "
+                    f"{proposta_ha:.2f} ha. Confira essa mancha no mapa."
+                )
 
     resultado = {
         "nada_a_aplicar": False,

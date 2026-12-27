@@ -8,13 +8,13 @@ Em 26 e 27/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. 
 
 | | |
 |---|---|
-| Municípios | 217 de 217 (1 parou porque o servidor do INPE não respondeu e foi refeito em seguida) |
+| Municípios | 217 de 217 (1 parou porque o servidor do INPE não respondeu e foi refeito em seguida, num notebook) |
 | Tempo de relógio | 2 h 44 min, com downloads e pausas (as anteriores levaram 2 h 39 min e 2 h 20 min) |
 | Computador | servidor gratuito do GitHub: 4 núcleos, 16 GB, 3 cálculos ao mesmo tempo |
 | Maior pico de memória de um processo | 3,1 GB |
 | `propor` + `aplicar`, por município | mediana de 13 s (18 s entre os 179 com alguma mancha); máximo de 9 min 45 s |
 | Manchas propostas (PRODES, inclusive o preliminar de 2026, e DETER) | 197.413, somando 1,93 milhão de ha |
-| Área aceita x área retirada do mapa | diferença de no máximo 0,006% em cada município (0,0005% com a 1.4.1; ver abaixo) |
+| Área aceita x área retirada do mapa | diferença de no máximo 0,006% em cada município (o segundo maior valor é 0,0014%; ver abaixo) |
 | Mapas com imagens de 2013 / de 2020 | 105 / 112 |
 
 **Perda registrada:** a parte da vegetação do mapa que tem registro no PRODES consolidado, do ano seguinte ao do mapa até 2025, em manchas de 1 ha ou mais. É cálculo nosso sobre dados da FBDS e do INPE.
@@ -43,7 +43,7 @@ Na segunda rodada, os 217 terminaram sem falha, já com o DETER da Amazônia.
 - Agora a legenda dos **217 mapas** foi lida, uma a uma, e todas batem com o ano usado.
 - Os outros 203 municípios deram a mesma perda registrada nas duas rodadas.
 
-**Área retirada diferente da aceita, corrigida na 1.4.1.** Num município, o `aplicar` retirou 0,61 ha a mais que os 10.081,84 ha aceitos: ao consertar o contorno de uma mancha, o programa preenchia um furo dela. Os dois casos maiores e o município barrado no Tocantins foram refeitos com a correção, sem essa sobra; os 217 não foram refeitos de novo. A perda registrada não usa essa etapa e não muda.
+**Área retirada diferente da aceita, corrigida na 1.4.1.** Num município, o `aplicar` retirou 0,61 ha a mais que os 10.081,84 ha aceitos: ao consertar o contorno de uma mancha, o programa preenchia um furo dela. Esse município e o que foi barrado no Tocantins foram refeitos com a correção, sem essa sobra; os 217 não foram refeitos de novo. A maior diferença para menos, de 0,21 ha em cerca de 44 mil, vem da medida em duas projeções, não do corte. A perda registrada não usa essa etapa e não muda.
 
 ### Conferência com o que já tinha rodado no notebook
 
@@ -84,7 +84,7 @@ Os três que não rodaram de primeira:
 - **Um tinha um arquivo do mapa com a extensão em maiúsculas** no site da FBDS. A 1.4.1 aceita.
 - **Um não tinha o ano legível no metadado.** A legenda diz 2013, e o ano foi informado à mão.
 
-Os limites são os mesmos do Maranhão. Em 8 municípios (2 de Cerrado e 6 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados.
+Os limites são os mesmos do Maranhão. Em 7 municípios (1 de Cerrado e 6 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados.
 
 ## Outro estado
 

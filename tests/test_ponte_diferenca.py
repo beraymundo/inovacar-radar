@@ -207,3 +207,58 @@ def test_reparo_que_muda_a_area_para(monkeypatch):
     monkeypatch.setattr(shapely, "make_valid", lambda x, **k: shapely.Polygon(x.exterior))
     with pytest.raises(ValueError, match="mudaria a área aceita"):
         pv._mancha_reparada(g, "x")
+
+
+# --- achados da revisao: erro igual nas duas ordens e intersecao vazia ---------------------
+
+
+def test_intersecao_errada_nas_duas_ordens_para(monkeypatch):
+    """Se as duas ordens errarem igual, a conta independente ainda barra."""
+    veg, m1, m2, antr = _duas_manchas()
+    v, a, ms = _camada(veg), _camada(antr), [m1, m2]
+    certo, uniao = shapely.intersection, shapely.union(m1, m2)
+
+    def errado(x, y, **k):
+        simples = isinstance(x, shapely.Geometry) and isinstance(y, shapely.Geometry)
+        if simples and (x.equals(uniao) or y.equals(uniao)):
+            return certo(certo(x, y, **k), m1)  # esquece a mancha 2
+        return certo(x, y, **k)
+
+    monkeypatch.setattr(shapely, "intersection", errado)
+    v1, a1, calculo = pv._calcular(
+        v, a, [{"id_mancha": "x"}, {"id_mancha": "y"}], ms, dados.EPSG)  # fmt: skip
+    with pytest.raises(ValueError, match="sobrou vegetação"):
+        pv._conferir(v, a, v1, a1, calculo, ms, dados.EPSG)
+
+
+def test_sobra_real_para_mesmo_com_as_duas_ordens_erradas(monkeypatch):
+    veg, m1, m2, antr = _duas_manchas()
+    v, a, ms = _camada(veg), _camada(antr), [m1, m2]
+    reg = [{"id_mancha": "x"}, {"id_mancha": "y"}]
+    # resultado que deixou a mancha 2 inteira na vegetacao
+    v1, a1, calculo = pv._calcular(v, a, reg[:1], ms[:1], dados.EPSG)
+    calculo["uniao_por_feicao"] = {0: shapely.union(m1, m2)}
+    calculo["por_mancha"].append(
+        {"removido": shapely.Polygon(), "previa": shapely.Polygon(), "novo": shapely.Polygon(),
+         "lascas": 0.0})  # fmt: skip
+    certo = shapely.intersection
+    monkeypatch.setattr(
+        shapely, "intersection", lambda x, y, **k: certo(certo(x, y, **k), m1.buffer(1e-6)))
+    with pytest.raises(ValueError, match="sobrou vegetação"):
+        pv._conferir(v, a, v1, a1, calculo, ms, dados.EPSG)
+
+
+def test_intersecao_vazia_por_engano_e_refeita(monkeypatch):
+    veg, m1, _, antr = _duas_manchas()
+    v, a = _camada(veg), _camada(antr)
+    certo = shapely.intersection
+
+    def errado(x, y, **k):
+        if isinstance(x, shapely.Geometry) and x.equals(veg):
+            return shapely.Polygon()
+        return certo(x, y, **k)
+
+    monkeypatch.setattr(shapely, "intersection", errado)
+    v1, _, calculo = pv._calcular(v, a, [{"id_mancha": "x"}], [m1], dados.EPSG)
+    assert calculo["por_mancha"][0]["removido"].area == pytest.approx(m1.area)
+    assert v1.geometry.area.sum() == pytest.approx(veg.area - m1.area)
