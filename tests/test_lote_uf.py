@@ -130,6 +130,15 @@ def test_uf_sem_regra_conferida_nao_adivinha(raiz, monkeypatch, xml):
     assert est.ano_do_mapa(municipio("1700001"), {"1700001": 2020}, s)[1] == "informado"
 
 
+def test_ano_da_legenda_vale_sem_rede_e_perde_para_anos_csv(raiz, monkeypatch):
+    monkeypatch.setattr(est, "TRABALHO", raiz / "t")
+    monkeypatch.setattr(est, "ANO_DA_LEGENDA", {"1700001": 2013})
+    s = Sessao(XML_2020)
+    assert est.ano_do_mapa(municipio("1700001"), {}, s) == (2013, "legenda", False)
+    assert est.ano_do_mapa(municipio("1700001"), {"1700001": 2020}, s)[1] == "informado"
+    assert s.urls == []
+
+
 def test_uf_conferida_so_aceita_o_ano_conferido(raiz, monkeypatch):
     monkeypatch.setattr(est, "TRABALHO", raiz / "t")
     monkeypatch.setattr(est, "REGRA_CONFERIDA", {"TO": {2013: 5}})

@@ -37,7 +37,16 @@ SAIDA = RAIZ / "saidas" / "estado_ma"
 # UF -> {ano que a regra (ano_do_metadado) deu: legendas conferidas}. A regra nao vale em todo
 # estado: no PI o mesmo padrao de metadado de 2020 aparece em mapa de 2021, e ha mapas de 2019.
 # Fora do MA, o que nao estiver aqui nem em anos.csv nao roda ("sem_ano"): nada e assumido.
-REGRA_CONFERIDA = {"MA": {2013: 105, 2020: 112}, "TO": {2013: 97, 2020: 41}}
+REGRA_CONFERIDA = {"MA": {2013: 105, 2020: 112}, "TO": {2013: 97, 2020: 41}, "GO": {2013: 234}}
+# O metadado destes mapas nao permite ler o ano; a legenda foi lida e diz 2013.
+ANO_DA_LEGENDA = dict.fromkeys(
+    (
+        "1702703",
+        "5200175", "5201454", "5203500", "5204102", "5205000", "5205059",
+        "5209101", "5209150", "5211206", "5213855", "5220280", "5221577",
+    ),
+    2013,
+)
 
 PRODES_DESDE_PADRAO = 2013  # ano assumido quando o metadado nao diz (sai marcado)
 
@@ -259,6 +268,7 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
     linhas += [
         f"- Lido do metadado: {fontes.count('metadado')} (inferência pela data de criação do "
         f"arquivo, {regra})",
+        f"- Lido na legenda, porque o metadado não diz: {fontes.count('legenda')}",
         f"- Informado à mão (anos.csv): {fontes.count('informado')}",
         f"- **Ano NÃO lido, assumido {PRODES_DESDE_PADRAO}: {fontes.count('assumido')}** "
         "(conferir a legenda do mapa antes de usar)",
@@ -524,12 +534,15 @@ class Filhos:
 
 
 def ano_do_mapa(info: dict, informados: dict, sessao) -> tuple[int, str, bool]:
-    """(ano, fonte, usou_rede). Fonte: informado, metadado, assumido (so no MA) ou sem_ano."""
+    """(ano, fonte, usou_rede). Fonte: informado, legenda, metadado, assumido (so no MA) ou
+    sem_ano."""
     import preparar_ponte as prep
 
     codigo = info["codigo"]
     if codigo in informados:
         return informados[codigo], "informado", False
+    if codigo in ANO_DA_LEGENDA:
+        return ANO_DA_LEGENDA[codigo], "legenda", False
     uf = info.get("uf", "MA")
     arquivo = f"{uf}_{codigo}_USO.shp.xml"
     destino = TRABALHO / "dados" / "fbds" / arquivo
