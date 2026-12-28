@@ -149,6 +149,8 @@ Os três primeiros foram corrigidos na 1.1.1.
 
 ## Limites
 
+- Em 2 dos 12 municípios, o mapa da FBDS cobre só 75% e 83% do limite atual do IBGE (conferido em 28/12/2026). A perda e a porcentagem valem para a parte mapeada.
+
 - Amostra de 12 entre 216. Não vale como medida do Maranhão.
 - O PRODES não retira área onde a vegetação voltou, e nenhum resultado foi conferido em imagem.
 - Os biomas não são comparáveis entre si nesta medida (ver os zeros). A área mínima mapeada pelo PRODES Amazônia é maior que a do Cerrado; isso é conhecimento geral sobre o programa, não conferido aqui.

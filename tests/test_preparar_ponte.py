@@ -57,6 +57,16 @@ def test_gerar_base_classifica_e_recorta(tmp_path):
     assert veg.to_crs(pdd.EPSG).area.sum() == pytest.approx(6e6, rel=1e-4)
 
 
+def test_cobertura_do_mapa(tmp_path):
+    lim = limite(tmp_path)
+    inteiro = gpd.read_file(lim).to_crs(pdd.EPSG).union_all().area
+    # o que passa do limite nao conta: 2000 x 3000 + 1000 x 3000, mais o quadrado de agua
+    esperado = (2000 * 3000 + 1000 * 3000 + 81) / inteiro
+    assert prep.cobertura_do_mapa(mapa_fbds(tmp_path), lim, pdd.EPSG) == pytest.approx(
+        esperado, rel=1e-3
+    )
+
+
 def test_classe_desconhecida_para(tmp_path):
     mapa = mapa_fbds(tmp_path, ("Formação florestal", "Área antropizada", "Nuvem"))
     with pytest.raises(ValueError, match="nuvem"):

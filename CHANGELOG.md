@@ -14,6 +14,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- **A ponte rodou em 242 municípios de Goiás e em 107 do Piauí**, como ensaio, sem revisão humana. Resultado em `docs/estado_inteiro.md`.
+- `scripts/preparar_ponte.py` avisa quando o mapa cobre menos de 95% do limite do município. É o caso de 21 dos 705 rodados.
 - `scripts/anos_da_legenda.csv`: ano das imagens lido na legenda, para os mapas em que o metadado não basta (12 de Goiás, 1 do Tocantins e os 224 do Piauí).
 - O fluxo "Estado inteiro" roda estados diferentes ao mesmo tempo.
 

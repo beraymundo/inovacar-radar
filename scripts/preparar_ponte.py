@@ -30,6 +30,7 @@ from inovacar.configuracao import Configuracao, carregar
 from inovacar.ponte_area import conferir_area
 
 URL_FBDS = "https://geo.fbds.org.br/{uf}/{municipio}/USO/{arquivo}"
+COBERTURA_MINIMA = 0.95  # abaixo disso, avisa: divisa que mudou ou mapa incompleto
 EXT_FBDS = ("shp", "shx", "dbf", "prj", "cpg")
 URL_DETER = "https://terrabrasilis.dpi.inpe.br/geoserver/{area}/ows"
 # bioma -> (area do servidor, camada, coluna de geometria). So estes dois biomas entram aqui.
@@ -151,6 +152,16 @@ def gerar_base(mapa: Path, origem: str, limite: Path, destino: Path) -> dict:
     return {nome: len(gdf) for nome, gdf in camadas.items()}
 
 
+def cobertura_do_mapa(mapa: Path, limite: Path, epsg: int) -> float:
+    """Parte da area do limite que o mapa cobre, com qualquer classe (0 a 1)."""
+    geo = pe.reparar(gpd.read_file(mapa).to_crs(epsg).geometry.values)
+    lim = pe.reparar(gpd.read_file(limite).to_crs(epsg).union_all())
+    shapely.prepare(lim)
+    borda = ~shapely.contains(lim, geo)
+    geo[borda] = shapely.intersection(geo[borda], lim)
+    return float(shapely.area(geo).sum() / lim.area)
+
+
 def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None,
                  bioma: str = "cerrado") -> int:  # fmt: skip
     """Alertas DETER do bioma desde `desde` (AAAA-MM-DD), recortados ao municipio.
@@ -239,6 +250,12 @@ def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
                 pe.gravar_atomico(
                     mapa, lambda tmp: fontes.baixar_ijsn_uso_solo(cfg.codigo_ibge, tmp, sessao)
                 )
+        coberto = cobertura_do_mapa(mapa, cfg.limite, cfg.epsg)
+        if coberto < COBERTURA_MINIMA:
+            avisar(
+                f"Aviso: o mapa cobre só {100 * coberto:.0f}% do limite atual do município. Fora "
+                "dele a ponte não propõe nada, e a perda não é medida."
+            )
         contagem = gerar_base(mapa, origem, cfg.limite, base)
         avisar(f"Base gravada em {base}: {contagem}")
 

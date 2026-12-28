@@ -111,11 +111,41 @@ Em 28/12/2026 a ponte rodou em **242 dos 246 municípios de Goiás**, também co
 - Em 13 municípios, mais de 1% da área está fora do Cerrado e da Amazônia. A perda nessa parte não é medida, e a vegetação dela entra na conta da porcentagem.
 - Em 62 municípios, o INPE não tinha alerta do DETER na área e no período consultados. Os demais limites são os do Maranhão.
 
+## Piauí: 107 municípios
+
+Em 28/12/2026 a ponte rodou em **107 municípios do Piauí**, também como **ensaio**, sem revisão humana. São 107 resultados separados. Dos 224 do estado, 116 ficaram de fora porque a maior parte da área deles não é Cerrado nem Amazônia (é Caatinga, que o programa ainda não trata), e 1 porque o arquivo da FBDS só traz a classe água.
+
+| | |
+|---|---|
+| Municípios | 107 de 108 com Cerrado ou Amazônia na maior parte |
+| Tempo de relógio | 56 min no servidor do GitHub |
+| `propor` + `aplicar`, por município | mediana de 8 s; máximo de 2 min 7 s |
+| Maior pico de memória de um processo | 1,6 GB |
+| Manchas propostas | 48.834, somando 0,79 milhão de ha |
+| Área aceita x área retirada do mapa | diferença de no máximo 0,0005% em cada município |
+| Mapas com imagens de 2013 / de 2019 | 32 / 75 (legenda lida nos 224) |
+
+| Recorte | Municípios | 1º quartil | Mediana | 3º quartil | Máximo | Perda (ha) | Vegetação do mapa (ha) |
+|---|---|---|---|---|---|---|---|
+| Todos (Cerrado) | 107 | 2,00% | 3,40% | 6,20% | 35,59% | 713.952 | 9.831.196 |
+
+- **Um município foi barrado por falso alarme** e refeito num notebook, depois da correção. A conferência via uma lasca de 0,4 m² que não existe, inventada pela biblioteca geométrica.
+- Em 21 municípios, mais de 1% da área está fora do Cerrado e da Amazônia. A perda nessa parte não é medida, e a vegetação dela entra na conta da porcentagem.
+- Os mapas são de 2013 ou de 2019: os períodos somados não são iguais. Os demais limites são os do Maranhão.
+
+## Mapas que não cobrem o município inteiro
+
+Em 28/12/2026 comparamos os mapas da FBDS dos 705 municípios rodados nos quatro estados com o limite atual do IBGE. Em **21 deles** (15 do Maranhão, 5 do Piauí e 1 do Tocantins), o mapa cobre menos de 95% do limite; no pior caso, 36%. Não verificamos o motivo; uma hipótese é a mudança de divisas depois do mapa.
+
+Nesses municípios, a perda registrada e a porcentagem valem só para a parte mapeada. O programa agora avisa quando isso acontece.
+
+A triagem olhou a extensão de cada mapa e mediu a área onde a folga passava de 1 km. Um buraco no meio de um mapa não apareceria nela.
+
 ## Outro estado
 
 A opção `--uf` roda o mesmo lote em outro estado com mapa na FBDS (`--uf TO`, por exemplo); o padrão é `MA`. As pastas passam a ser `dados/estado_<uf>` e `saidas/estado_<uf>`. No GitHub, preencha o campo `uf` do fluxo **Estado inteiro**.
 
-- **O ano das imagens não vale de um estado para outro.** No Piauí, o padrão de metadado que no Maranhão indica 2020 aparece em um mapa que a legenda data de 2021, e há mapas de 2019. Fora do Maranhão, o programa só usa o ano conferido com a legenda no próprio estado, o que está em `scripts/anos_da_legenda.csv` (lido por nós na legenda, mapa a mapa) ou o informado em `dados/estado_<uf>/anos.csv`. O município sem isso não roda: aparece como `sem_ano` na tela e no resumo, sem parar o lote.
+- **O ano das imagens não vale de um estado para outro.** No Piauí, o padrão de metadado que no Maranhão indica 2020 aparece em mapas que a legenda data de 2021, e há mapas de 2019. Fora do Maranhão, o programa só usa o ano conferido com a legenda no próprio estado, o que está em `scripts/anos_da_legenda.csv` (lido por nós na legenda, mapa a mapa) ou o informado em `dados/estado_<uf>/anos.csv`. O município sem isso não roda: aparece como `sem_ano` na tela e no resumo, sem parar o lote.
 - **Tocantins:** as legendas dos 139 mapas foram lidas em 26/12/2026. A regra, com a exceção dos mapas refeitos em março de 2023 (são de 2020), deu o ano da legenda nos 138 em que o metadado permite ler: 97 de 2013 e 41 de 2020. O que sobra é de 2013 pela legenda e está na tabela.
 - **Goiás:** as legendas dos 246 mapas foram lidas em 28/12/2026, e todas dizem 2013. A regra lê o ano em 234; os outros 12 estão na tabela.
 - **Piauí:** as legendas dos 224 mapas foram lidas em 28/12/2026: 40 de 2013, 170 de 2019 e 14 de 2021. Todos estão na tabela, porque a regra do Maranhão erraria 16.
