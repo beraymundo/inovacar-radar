@@ -234,31 +234,59 @@ def _folga_contorno(a, b) -> tuple[float, float]:
     return (1e-4 if em_metros else 1e-9) * (a.length + b.length), 1e-7 if em_metros else 1e-12
 
 
-def intersecao_conferida(a, b):
-    """Intersecao por mais de um caminho; devolve a primeira cuja area outro caminho confirma.
+def _area_fora(geom, a, b) -> float:
+    """Area de `geom` que nao esta em `a` e em `b` ao mesmo tempo, sem operar os poligonos.
 
-    Em casos raros o GEOS 3.14.1 devolve em `a` com `b` um pedaco que esta fora de `b` (visto num
-    mapa real; com a ordem trocada sai certo). E mais lenta: usar quando uma conta nao fecha.
+    Divide `geom` em triangulos e pergunta se o centro de cada um esta nos dois. As arestas de uma
+    intersecao vem de `a` e de `b`, entao cada triangulo fica todo dentro ou todo fora. Vertice de
+    `a` ou de `b` no miolo de `geom` mostra que falta uma aresta (furo preenchido): nada serve.
+    """
+    geom = so_poligonos(geom)
+    vertices = shapely.points(np.vstack([shapely.get_coordinates(a), shapely.get_coordinates(b)]))
+    shapely.prepare(geom)
+    miolo = vertices[shapely.contains_properly(geom, vertices)]
+    margem = 1e-3 if max(abs(v) for v in a.bounds) > 360 else 1e-8  # 1 mm
+    if len(miolo) and (shapely.distance(shapely.boundary(geom), miolo) > margem).any():
+        return float("inf")
+    triangulos = shapely.get_parts(shapely.constrained_delaunay_triangles(geom))
+    if not len(triangulos):
+        return 0.0
+    centros = shapely.centroid(triangulos)
+    dentro = shapely.contains(a, centros) & shapely.contains(b, centros)
+    return float(shapely.area(triangulos)[~dentro].sum())
+
+
+def intersecao_conferida(a, b):
+    """Intersecao por varios caminhos; devolve a maior que esta toda dentro de `a` e de `b`.
+
+    Em casos raros o GEOS 3.14.1 devolve em `a` com `b` um pedaco que esta fora de um dos dois
+    (visto em mapas reais). Dois caminhos podem errar igual, e o erro muda com o sistema: por isso
+    nao basta que concordem, e cada resultado passa por `_area_fora`. Resultado que esta dentro dos
+    dois so pode errar por falta, dai a maior. E mais lenta: usar quando uma conta nao fecha.
     """
     if a.is_empty or b.is_empty:
         return shapely.intersection(a, b)
     tol, grade = _folga_contorno(a, b)
-    feitas = []
+    shapely.prepare(a)
+    shapely.prepare(b)
+    melhor = None
     for tentativa in (
         lambda: shapely.intersection(a, b),
         lambda: shapely.intersection(b, a),
         lambda: shapely.intersection(a, b, grid_size=grade),
         lambda: shapely.difference(a, shapely.difference(a, b)),
+        lambda: shapely.difference(b, shapely.difference(b, a)),
     ):
         try:
             nova = tentativa()
+            if _area_fora(nova, a, b) > tol:
+                continue
         except shapely.errors.GEOSException:
             continue
-        for anterior in feitas:
-            if abs(anterior.area - nova.area) <= tol:
-                return anterior
-        feitas.append(nova)
-    return feitas[0] if feitas else shapely.intersection(a, b)
+        if melhor is None or nova.area > melhor.area + tol:
+            melhor = nova
+    # sem nenhum resultado bom, devolve o comum: quem chama tem a propria checagem
+    return melhor if melhor is not None else shapely.intersection(a, b)
 
 
 def diferenca(a, b, comum=None):

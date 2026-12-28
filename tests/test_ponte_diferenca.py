@@ -93,6 +93,7 @@ def test_intersecao_errada_ainda_para(monkeypatch):
     metade = shapely.box(x0, y0, (x0 + x1) / 2, y1)
     with monkeypatch.context() as troca:
         troca.setattr(shapely, "intersection", lambda p, q, **k: certo(certo(p, q, **k), metade))
+        troca.setattr(pe, "intersecao_conferida", lambda p, q: shapely.intersection(p, q))
         v1, a1, calculo = pv._calcular(v, a, [{"id_mancha": "x"}], m, dados.EPSG)
     with pytest.raises(ValueError, match="sobrou vegetação"):
         pv._conferir(v, a, v1, a1, calculo, m, dados.EPSG)
@@ -225,6 +226,7 @@ def test_intersecao_errada_nas_duas_ordens_para(monkeypatch):
         return certo(x, y, **k)
 
     monkeypatch.setattr(shapely, "intersection", errado)
+    monkeypatch.setattr(pe, "intersecao_conferida", lambda x, y: shapely.intersection(x, y))
     v1, a1, calculo = pv._calcular(
         v, a, [{"id_mancha": "x"}, {"id_mancha": "y"}], ms, dados.EPSG)  # fmt: skip
     with pytest.raises(ValueError, match="sobrou vegetação"):
@@ -262,3 +264,34 @@ def test_intersecao_vazia_por_engano_e_refeita(monkeypatch):
     v1, _, calculo = pv._calcular(v, a, [{"id_mancha": "x"}], [m1], dados.EPSG)
     assert calculo["por_mancha"][0]["removido"].area == pytest.approx(m1.area)
     assert v1.geometry.area.sum() == pytest.approx(veg.area - m1.area)
+
+
+def test_intersecao_recusa_dois_caminhos_que_erram_igual(monkeypatch):
+    """No Linux, `a` com `b` e `b` com `a` devolviam o mesmo pedaço a mais (0,5 ha)."""
+    a, b = shapely.box(0, 0, 10, 10), shapely.box(6, 0, 20, 10)
+    a_mais = shapely.box(3, 0, 10, 10)  # passa 3 m para fora de b
+    certa = shapely.intersection
+
+    def errada(x, y, grid_size=None, **k):
+        return certa(x, y, grid_size=grid_size, **k) if grid_size else a_mais
+
+    monkeypatch.setattr(pe.shapely, "intersection", errada)
+    assert pe.intersecao_conferida(a, b).area == pytest.approx(40)
+
+
+def test_intersecao_prefere_a_completa(monkeypatch):
+    """Um resultado dentro dos dois, mas incompleto, perde para o completo."""
+    a, b = shapely.box(0, 0, 10, 10), shapely.box(6, 0, 20, 10)
+    certa = shapely.intersection
+
+    def falta(x, y, grid_size=None, **k):
+        return certa(x, y, grid_size=grid_size, **k) if grid_size else shapely.box(6, 0, 8, 10)
+
+    monkeypatch.setattr(pe.shapely, "intersection", falta)
+    assert pe.intersecao_conferida(a, b).area == pytest.approx(40)
+
+
+def test_area_fora_ve_o_furo():
+    a = shapely.box(0, 0, 10, 10).difference(shapely.box(4, 4, 6, 6))
+    assert pe._area_fora(shapely.box(0, 0, 10, 10), a, shapely.box(-1, -1, 11, 11)) > 0
+    assert pe._area_fora(a, a, shapely.box(-1, -1, 11, 11)) == 0
