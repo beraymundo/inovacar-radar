@@ -45,13 +45,15 @@ Depois, a ponte rodou em **seis municípios vizinhos**: Lagoa do Mato e os cinco
 
 Num notebook, `propor` e `aplicar` somados levaram de segundos a 7 minutos por município, e cerca de 18 minutos na área unida, sem contar os downloads e a revisão humana. Na Amazônia, o PRODES só registra o primeiro corte: zero ali não quer dizer que não houve perda.
 
-## O Maranhão inteiro: 217 municípios
+## Estados inteiros: Maranhão, Tocantins, Goiás e Piauí
 
-Em 26 e 27/12/2026, a ponte rodou nos **217 municípios do Maranhão**, um a um, em menos de 3 horas num servidor gratuito do GitHub (4 núcleos), com os downloads. Na primeira rodada, 2 falharam, e as causas foram corrigidas. A terceira corrigiu o ano de 14 mapas, que as versões 1.3.0 e 1.3.1 tratavam como de 2013 e são de 2020.
+De 26 a 28/12/2026, a ponte rodou nos **217 municípios do Maranhão**, um a um, em menos de 3 horas num servidor gratuito do GitHub (4 núcleos), com os downloads. As rodadas acharam defeitos no programa, corrigidos e contados no documento. O estado foi refeito com o programa corrigido, e os números abaixo são dessa última rodada.
 
 - A perda registrada no PRODES depois da data de cada mapa soma cerca de **1,7 milhão de hectares, em 19,4 milhões de hectares de vegetação dos mapas**. Por município, vai de 0% a 29,3%, com mediana de 2,2% (10,3% no Cerrado e 0,1% na Amazônia, onde o PRODES só registra o primeiro corte). Os mapas são de 2013 ou de 2020, então os períodos somados não são iguais, e o PRODES não retira a área onde a vegetação voltou.
 - **No Tocantins, os 139 municípios também rodaram** (27/12/2026): cerca de 1,5 milhão de hectares com perda registrada, em 16,9 milhões de hectares de vegetação dos mapas, com mediana de 8,9% por município.
-- Foi um **ensaio**: o programa aceitou todas as propostas, sem revisão humana, só para medir. Nenhum mapa dos dois estados foi revisado, e são resultados separados por município, não um mapa único.
+- **Em Goiás rodaram 242 dos 246 municípios, e no Piauí, 107 dos 224** (28/12/2026). Os outros são quase todos de biomas que o programa ainda não trata. A mediana foi de 3,2% em Goiás e de 3,4% no Piauí, com mapas de 2013 e de 2019.
+- Em 21 dos 705 municípios, o mapa cobre menos de 95% do limite atual; ali, a perda vale só para a parte mapeada.
+- Foi um **ensaio**: o programa aceitou todas as propostas, sem revisão humana, só para medir. Nenhum mapa dos quatro estados foi revisado, e são resultados separados por município, não um mapa único.
 
 Resultado, limites e como repetir de graça: [docs/estado_inteiro.md](docs/estado_inteiro.md).
 

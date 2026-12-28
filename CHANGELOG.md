@@ -4,11 +4,11 @@ Todas as mudanças relevantes deste projeto ficam registradas aqui.
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os números das versões 1.0.0 e 1.1.0 vêm de `docs/resultados.md`, e os da 0.1.0, da rodada na janela de 10 km registrada na Release v0.1.0; "concordância" é sempre com o PRODES/INPE, que não é verdade de campo, e o que o radar marca é "indício de perda", não desmatamento confirmado.
 
-## [Não lançado]
+## [1.5.0] - 2026-12-28
 
 ### Corrigido
 
-- **A área de vegetação do mapa podia sair maior que a real.** Em casos raros, o recorte rápido do GEOS 3.14.1 devolve o quadrado inteiro no lugar de um pedaço. Num município de Goiás, a vegetação saiu 8.580 ha em vez de 8.265 ha, e uma mancha, 2,54 ha em vez de 0,66 ha. Agora a soma dos pedaços tem de dar a área do mapa, ou o programa para. No Tocantins, os 139 municípios foram refeitos e nenhum valor mudou. Dos mapas publicados à parte (Lagoa do Mato, Santa Maria de Jetibá, os seis vizinhos e os 12 sorteados), só um mudou: 5,55 ha a menos em 55.879 ha de vegetação, com a mesma porcentagem de perda.
+- **A área de vegetação do mapa podia sair maior que a real.** Em casos raros, o recorte rápido do GEOS 3.14.1 devolve o quadrado inteiro no lugar de um pedaço. Num município de Goiás, a vegetação saiu 8.580 ha em vez de 8.265 ha, e uma mancha, 2,54 ha em vez de 0,66 ha. Agora a soma dos pedaços tem de dar a área do mapa, ou o programa para. O Maranhão e o Tocantins foram refeitos inteiros: a perda registrada não mudou em nenhum dos 356 municípios, e a vegetação mudou em um só, do Maranhão (5,55 ha a menos em 55.879 ha, com a mesma porcentagem de perda; é o A7 da amostra). Lagoa do Mato, Santa Maria de Jetibá e os seis vizinhos não mudam.
 - **Interseção de reserva:** a conta refeita valia quando dois caminhos concordavam, mas num município do Tocantins, no Linux, dois erravam igual. A checagem final parou o município e nada errado foi gravado. Agora cada resultado é dividido em triângulos, e o programa confere se cada um está dentro das duas áreas.
 - `aplicar` parava num município do Piauí por falso alarme: a conferência via uma lasca de 0,4 m² que a subtração do GEOS inventa. Agora ela usa duas contas que não dependem dessa subtração, e vale a pior.
 

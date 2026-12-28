@@ -1,30 +1,30 @@
 # A ponte no Maranhão inteiro
 
-Em 26 e 27/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. Os números abaixo são da terceira rodada, que corrige os da 1.3.0 e da 1.3.1 (ver "O que falhou e foi corrigido"). Este documento traz o resultado, os limites e como repetir.
+A ponte rodou nos **217 municípios do Maranhão**, um a um, em quatro rodadas de 26 a 28/12/2026. Os números abaixo são da quarta, feita com o programa corrigido (ver "O que falhou e foi corrigido"). O documento traz também o **Tocantins** (139 municípios), **Goiás** (242) e o **Piauí** (107), os limites e como repetir.
 
 **Não é um mapa revisado.** A etapa `aplicar` aceitou todas as manchas, como ensaio, só para medir se funciona, quanto tempo leva e quantos hectares mudariam.
 
-**Aviso de 28/12/2026: números em nova conferência.** Achamos um defeito no cálculo da área de vegetação: num município de Goiás, ela saiu 3,8% maior que a do mapa. Corrigimos o programa e refizemos os 139 municípios do Tocantins: nenhum valor mudou. O Maranhão está sendo refeito; até lá, os números dele podem mudar.
+**Conferência de 28/12/2026.** Achamos um defeito no cálculo da área de vegetação: num município de Goiás, ela saiu 3,8% maior que a do mapa. Corrigimos o programa e refizemos o Maranhão e o Tocantins inteiros. A perda registrada não mudou em nenhum dos 356 municípios. A vegetação mudou em um só, do Maranhão: 5,55 ha a menos em 55.879 ha.
 
 ## Resultado
 
 | | |
 |---|---|
-| Municípios | 217 de 217 (1 parou porque o servidor do INPE não respondeu e foi refeito em seguida, num notebook) |
-| Tempo de relógio | 2 h 44 min, com downloads e pausas (as anteriores levaram 2 h 39 min e 2 h 20 min) |
+| Municípios | 217 de 217 (4 pararam porque o servidor do INPE falhou e foram refeitos em seguida, num notebook) |
+| Tempo de relógio | 2 h 29 min, com downloads e pausas (as anteriores levaram de 2 h 20 min a 2 h 44 min) |
 | Computador | servidor gratuito do GitHub: 4 núcleos, 16 GB, 3 cálculos ao mesmo tempo |
 | Maior pico de memória de um processo | 3,1 GB |
-| `propor` + `aplicar`, por município | mediana de 13 s (18 s entre os 179 com alguma mancha); máximo de 9 min 45 s |
+| `propor` + `aplicar`, por município | mediana de 7 s (10 s entre os 179 com alguma mancha); máximo de 6 min 54 s |
 | Manchas propostas (PRODES, inclusive o preliminar de 2026, e DETER) | 197.413, somando 1,93 milhão de ha |
-| Área aceita x área retirada do mapa | diferença de no máximo 0,006% em cada município (o segundo maior valor é 0,0014%; ver abaixo) |
+| Área aceita x área retirada do mapa | diferença de no máximo 0,0014% em cada município |
 | Mapas com imagens de 2013 / de 2020 | 105 / 112 |
 
 **Perda registrada:** a parte da vegetação do mapa que tem registro no PRODES consolidado, do ano seguinte ao do mapa até 2025, em manchas de 1 ha ou mais. É cálculo nosso sobre dados da FBDS e do INPE.
 
 | Recorte | Municípios | 1º quartil | Mediana | 3º quartil | Máximo | Perda (ha) | Vegetação do mapa (ha) |
 |---|---|---|---|---|---|---|---|
-| Todos | 217 | 0,14% | 2,20% | 11,30% | 29,27% | 1.743.067 | 19.420.861 |
-| Cerrado | 124 | 4,42% | 10,33% | 16,66% | 29,27% | 1.689.517 | 13.939.349 |
+| Todos | 217 | 0,14% | 2,20% | 11,30% | 29,27% | 1.743.067 | 19.420.855 |
+| Cerrado | 124 | 4,42% | 10,33% | 16,66% | 29,27% | 1.689.517 | 13.939.343 |
 | Amazônia | 93 | 0,00% | 0,12% | 0,60% | 4,64% | 53.550 | 5.481.512 |
 
 Em 38 municípios não houve nenhuma mancha a propor. O bioma é o que ocupa a maior parte de cada município.
@@ -45,11 +45,11 @@ Na segunda rodada, os 217 terminaram sem falha, já com o DETER da Amazônia.
 - Agora a legenda dos **217 mapas** foi lida, uma a uma, e todas batem com o ano usado.
 - Os outros 203 municípios deram a mesma perda registrada nas duas rodadas.
 
-**Área retirada diferente da aceita, corrigida na 1.4.1.** Num município, o `aplicar` retirou 0,61 ha a mais que os 10.081,84 ha aceitos: ao consertar o contorno de uma mancha, o programa preenchia um furo dela. Esse município e o que foi barrado no Tocantins foram refeitos com a correção, sem essa sobra; os 217 não foram refeitos de novo. A maior diferença para menos, de 0,21 ha em cerca de 44 mil, vem da medida em duas projeções, não do corte. A perda registrada não usa essa etapa e não muda.
+**Área retirada diferente da aceita, corrigida na 1.4.1.** Num município, o `aplicar` retirou 0,61 ha a mais que os 10.081,84 ha aceitos: ao consertar o contorno de uma mancha, o programa preenchia um furo dela. Na quarta rodada, com a correção, essa sobra não aparece mais. A maior diferença para menos, de 0,21 ha em cerca de 44 mil, vem da medida em duas projeções, não do corte. A perda registrada não usa essa etapa e não muda.
 
 ### Conferência com o que já tinha rodado no notebook
 
-Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda registrada é a mesma, e apareceu um alerta novo entre as propostas. No outro, a primeira medida tinha usado o ano de 2013 para um mapa de 2020; o valor corrigido, publicado em `docs/amostra_municipios.md`, é igual ao desta rodada.
+Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda registrada é a mesma, e apareceu um alerta novo entre as propostas. No outro, a primeira medida tinha usado o ano de 2013 para um mapa de 2020; o valor corrigido, publicado em `docs/amostra_municipios.md`, é igual ao do estado.
 
 ### Limites
 
@@ -67,8 +67,8 @@ Em 27/12/2026 a ponte rodou nos **139 municípios do Tocantins**, também como *
 | | |
 |---|---|
 | Municípios | 139 de 139 |
-| Tempo de relógio | 1 h 35 min no servidor do GitHub, para 136 deles; os outros 3 rodaram depois, num notebook |
-| `propor` + `aplicar`, por município | mediana de 20 s; máximo de 12 min 13 s |
+| Tempo de relógio | 2 h 4 min no servidor do GitHub (rodada de 28/12), para 135 deles; os outros 4 rodaram depois, num notebook |
+| `propor` + `aplicar`, por município | mediana de 14 s; máximo de 10 min 36 s |
 | Maior pico de memória de um processo | 3,3 GB |
 | Manchas propostas | 98.023, somando 1,61 milhão de ha |
 | Área aceita x área retirada do mapa | diferença de no máximo 0,0007% em cada município |
@@ -80,7 +80,7 @@ Em 27/12/2026 a ponte rodou nos **139 municípios do Tocantins**, também como *
 | Cerrado | 116 | 5,82% | 10,58% | 13,93% | 23,95% | 1.452.082 | 16.163.048 |
 | Amazônia | 23 | 0,10% | 0,23% | 0,51% | 1,41% | 2.629 | 752.359 |
 
-Os três que não rodaram de primeira:
+Na primeira rodada, de 27/12, três não rodaram:
 
 - **Um foi barrado pela checagem do `aplicar`.** Em um recorte, a biblioteca geométrica (GEOS 3.14.1) devolvia um pedaço de 0,49 ha fora da mancha aceita. Nada foi gravado. A 1.4.1 refaz a conta por outro caminho.
 - **Um tinha um arquivo do mapa com a extensão em maiúsculas** no site da FBDS. A 1.4.1 aceita.
@@ -218,7 +218,7 @@ Cada município terminado mostra uma linha, com a contagem, as falhas e o tempo 
 
 ## 5. Quanto esperar
 
-Medido no servidor do GitHub (4 núcleos, 3 cálculos ao mesmo tempo): de 2 h 20 min a 2 h 44 min, em três rodadas. Num computador comum, depende da internet e do número de núcleos; reserve o dia.
+Medido no servidor do GitHub (4 núcleos, 3 cálculos ao mesmo tempo): de 2 h 20 min a 2 h 44 min, em quatro rodadas. Num computador comum, depende da internet e do número de núcleos; reserve o dia.
 
 - **Download:** cerca de 7 GB, pela estimativa. O programa para em 15 GB.
 - **Disco:** cerca de 16 GB, pela estimativa. O programa exige 26 GB livres para começar.
