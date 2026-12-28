@@ -57,7 +57,7 @@ Medida registrada antes (PRODES 2014 a 2025, manchas de 1 ha ou mais). Todos os 
 | A4 | Amazônia | **2020** | 24.079 | 74 | 0,31 | sem falha |
 | A5 | Cerrado | 2013 | 35.826 | 5.779 | 16,13 | sem falha |
 | A6 | Cerrado | 2013 | 28.632 | 7.376 | 25,76 | falha em `preparar` |
-| A7 | Cerrado | 2013 | 55.879 | 7.982 | 14,29 | sem falha |
+| A7 | Cerrado | 2013 | 55.874 | 7.982 | 14,29 | sem falha |
 | A8 | Cerrado | 2013 | 146.574 | 13.565 | 9,25 | sem falha |
 | A9 | Cerrado | 2013 | 106.272 | 10.659 | 10,03 | sem falha |
 | A10 | Cerrado | 2013 | 20.700 | 2.159 | 10,43 | sem falha |
