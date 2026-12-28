@@ -88,14 +88,39 @@ Os três que não rodaram de primeira:
 
 Os limites são os mesmos do Maranhão. Em 7 municípios (1 de Cerrado e 6 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados.
 
+## Goiás: 242 municípios
+
+Em 28/12/2026 a ponte rodou em **242 dos 246 municípios de Goiás**, também como **ensaio**, sem revisão humana. São 242 resultados separados. Os outros 4 ficaram de fora porque a maior parte da área deles não é Cerrado nem Amazônia.
+
+| | |
+|---|---|
+| Municípios | 242 de 242 (2 pararam porque o servidor do INPE falhou e foram refeitos num notebook) |
+| Tempo de relógio | 3 h 21 min no servidor do GitHub |
+| `propor` + `aplicar`, por município | mediana de 8 s; máximo de 8 min 9 s |
+| Maior pico de memória de um processo | 3,8 GB |
+| Manchas propostas | 66.356, somando 0,55 milhão de ha |
+| Área aceita x área retirada do mapa | diferença de no máximo 0,002% em cada município |
+| Mapas com imagens de 2013 | todos (legenda lida nos 246) |
+
+| Recorte | Municípios | 1º quartil | Mediana | 3º quartil | Máximo | Perda (ha) | Vegetação do mapa (ha) |
+|---|---|---|---|---|---|---|---|
+| Todos (Cerrado) | 242 | 1,29% | 3,20% | 5,77% | 16,59% | 530.125 | 10.472.290 |
+
+- **A primeira rodada de Goiás mostrou um defeito.** Num município, a área de vegetação saiu 8.580 ha em vez de 8.265 ha: o recorte rápido da biblioteca geométrica devolveu um quadrado inteiro no lugar de um pedaço. O aviso de área por mancha, criado na 1.4.2, foi o que chamou a atenção. O programa agora confere se a soma dos pedaços dá a área do mapa, e o estado foi refeito. A vegetação mudou em mais um município, em 0,11 ha.
+- **Uma mancha ainda difere** em 0,12 ha dos 841,72 ha propostos. Conferimos: o mapa tem ali uma borda reta de 11,7 km, e a reta em graus não coincide com a reta em metros. É diferença de projeção, não de corte.
+- Em 13 municípios, mais de 1% da área está fora do Cerrado e da Amazônia. A perda nessa parte não é medida, e a vegetação dela entra na conta da porcentagem.
+- Em 62 municípios, o INPE não tinha alerta do DETER na área e no período consultados. Os demais limites são os do Maranhão.
+
 ## Outro estado
 
 A opção `--uf` roda o mesmo lote em outro estado com mapa na FBDS (`--uf TO`, por exemplo); o padrão é `MA`. As pastas passam a ser `dados/estado_<uf>` e `saidas/estado_<uf>`. No GitHub, preencha o campo `uf` do fluxo **Estado inteiro**.
 
-- **O ano das imagens não vale de um estado para outro.** No Piauí, o padrão de metadado que no Maranhão indica 2020 aparece em um mapa que a legenda data de 2021, e há mapas de 2019. Fora do Maranhão, o programa só usa o ano conferido com a legenda no próprio estado ou informado em `dados/estado_<uf>/anos.csv`. O município sem isso não roda: aparece como `sem_ano` na tela e no resumo, sem parar o lote.
-- **Tocantins:** as legendas dos 139 mapas foram lidas em 26/12/2026. A regra, com a exceção dos mapas refeitos em março de 2023 (são de 2020), deu o ano da legenda nos 138 em que o metadado permite ler: 97 de 2013 e 41 de 2020. O que sobra é de 2013 pela legenda e precisa de `anos.csv`.
+- **O ano das imagens não vale de um estado para outro.** No Piauí, o padrão de metadado que no Maranhão indica 2020 aparece em um mapa que a legenda data de 2021, e há mapas de 2019. Fora do Maranhão, o programa só usa o ano conferido com a legenda no próprio estado, o que está em `scripts/anos_da_legenda.csv` (lido por nós na legenda, mapa a mapa) ou o informado em `dados/estado_<uf>/anos.csv`. O município sem isso não roda: aparece como `sem_ano` na tela e no resumo, sem parar o lote.
+- **Tocantins:** as legendas dos 139 mapas foram lidas em 26/12/2026. A regra, com a exceção dos mapas refeitos em março de 2023 (são de 2020), deu o ano da legenda nos 138 em que o metadado permite ler: 97 de 2013 e 41 de 2020. O que sobra é de 2013 pela legenda e está na tabela.
+- **Goiás:** as legendas dos 246 mapas foram lidas em 28/12/2026, e todas dizem 2013. A regra lê o ano em 234; os outros 12 estão na tabela.
+- **Piauí:** as legendas dos 224 mapas foram lidas em 28/12/2026: 40 de 2013, 170 de 2019 e 14 de 2021. Todos estão na tabela, porque a regra do Maranhão erraria 16.
 - Só o Cerrado e a Amazônia rodam. Município com a maior parte em outro bioma é listado como não rodado, com o motivo.
-- No GitHub não há `anos.csv`: os `sem_ano` ficam de fora.
+- No GitHub não há `anos.csv`: lá, só roda o município com ano na tabela ou lido pela regra.
 - Se o segredo `ESTADO_SOMENTE` estiver preenchido com códigos de outro estado, apague-o antes.
 
 ## Como repetir de graça, no GitHub
