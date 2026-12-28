@@ -326,3 +326,13 @@ def test_uniao_que_perde_um_pedaco_para(monkeypatch):
     monkeypatch.setattr(ponte_proposta.shapely, "union_all", lambda g, **k: g[0])
     with pytest.raises(ValueError, match="mudou a área"):
         ponte_proposta._unir(pedacos)
+
+
+def test_agulha_sem_largura_nao_faz_a_uniao_parar():
+    # quadrado 10 x 7 com uma agulha de um nanometro; o ponto da biblioteca cai na agulha
+    corpo = shapely.box(0, 0, 10, 7)
+    x = 10 - 1e-9
+    pedaco = shapely.Polygon([(0, 0), (0, 7), (x, 7), (x, 27), (10, 27), (10, 0)])
+    assert not corpo.intersects(shapely.point_on_surface(pedaco))
+    assert ponte_proposta._miolo_dentro(pedaco, corpo)
+    assert not ponte_proposta._miolo_dentro(pedaco, shapely.box(20, 0, 30, 7))

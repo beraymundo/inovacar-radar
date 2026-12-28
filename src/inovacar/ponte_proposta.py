@@ -169,6 +169,19 @@ def _fatiar(parte, lado: float) -> list[tuple]:
     )
 
 
+def _miolo_dentro(pedaco, uniao) -> bool:
+    """Um ponto do miolo do pedaco esta na uniao.
+
+    O ponto da biblioteca pode cair numa agulha sem largura, que a uniao descarta com razao;
+    nesse caso vale o centro do maior triangulo do pedaco.
+    """
+    if shapely.intersects(uniao, shapely.point_on_surface(pedaco)):
+        return True
+    triangulos = shapely.get_parts(shapely.constrained_delaunay_triangles(pedaco))
+    maior = triangulos[np.argmax(shapely.area(triangulos))]
+    return bool(shapely.intersects(uniao, shapely.centroid(maior)))
+
+
 def _unir(pedacos: list):
     """Uniao dos pedacos de um quadrado: nem maior que a soma, nem sem algum dos pedacos."""
     folga = FOLGA_M * sum(p.length for p in pedacos)
@@ -176,11 +189,8 @@ def _unir(pedacos: list):
     for metodo in (pe.reparar, lambda g: shapely.make_valid(g, method="structure")):
         partes = metodo(np.array(pedacos, dtype=object))
         uniao = pe.so_poligonos(shapely.union_all(partes))
-        # um ponto do miolo de cada pedaco com area tem de estar na uniao
-        miolos = shapely.point_on_surface(partes[shapely.area(partes) > folga])
-        if (
-            max(areas) - folga <= uniao.area <= sum(areas) + folga
-            and shapely.intersects(uniao, miolos).all()
+        if max(areas) - folga <= uniao.area <= sum(areas) + folga and all(
+            _miolo_dentro(p, uniao) for p in partes[shapely.area(partes) > folga]
         ):
             return uniao
     raise ValueError(

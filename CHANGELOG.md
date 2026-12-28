@@ -11,6 +11,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - **Interseção de reserva:** a conferência da 1.5.0 olhava só o centro de cada triângulo e podia aprovar um resultado errado quando um lado reto cortava o triângulo ao meio. Agora o triângulo inteiro tem de caber nas duas áreas, e a sobra dos que não cabem é medida por duas contas. Achado em revisão, com defeito simulado; não visto em dado real.
 - A união dos pedaços de vegetação de um quadrado para se perder um pedaço.
 - Textos: regiões, anos e estados que ainda citavam só o Maranhão e o Tocantins; dois totais de `docs/amostra_municipios.md` (5 ha a menos, mesmas porcentagens).
+- `ponte propor`: a conferência da união não para mais quando um pedaço da vegetação tem uma
+  agulha sem largura; o ponto conferido passa a ser o centro do maior triângulo do pedaço.
 
 ## [1.5.0] - 2026-12-28
 
