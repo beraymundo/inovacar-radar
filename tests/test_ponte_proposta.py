@@ -10,7 +10,7 @@ import pytest
 import shapely
 from shapely.geometry import GeometryCollection, LineString, Polygon
 
-from inovacar import configuracao
+from inovacar import configuracao, ponte_proposta
 from inovacar import ponte_esquema as pe
 from inovacar.ponte_proposta import Ladrilhos, _abrir, propor
 from tests import ponte_dados as pdd
@@ -276,3 +276,45 @@ def test_abrir_aguenta_contorno_que_cruza_a_si_mesmo():
     miolo = geom.buffer(-m, join_style="mitre")
     assert saida.is_valid and 0 < saida.area < geom.area
     assert saida.difference(geom).area < 1e-6 and miolo.difference(saida).area < 1e-6
+
+
+def _feicao_em_quatro_quadrados():
+    """Poligono inventado com furo, sobre o encontro de quatro quadrados de 2 km."""
+    fora = [(1500, 1500), (2700, 1500), (2700, 2400), (1500, 2400)]
+    furo = [(1900, 1900), (2100, 1900), (2100, 2100), (1900, 2100)]
+    return Polygon(fora, [furo])
+
+
+def test_recorte_rapido_que_devolve_o_quadrado_inteiro_e_refeito(monkeypatch):
+    """Defeito visto num mapa real: clip_by_rect preenche o quadrado todo."""
+    feicao = _feicao_em_quatro_quadrados()
+    monkeypatch.setattr(shapely, "clip_by_rect",
+                        lambda g, x0, y0, x1, y1: shapely.box(x0, y0, x1, y1))  # fmt: skip
+    lad = Ladrilhos(np.array([feicao], dtype=object), shapely.box(0, 0, 9999, 9999))
+    assert lad.area_ha() == pytest.approx(feicao.area / 1e4, abs=1e-6)
+    assert lad.dentro_ha(shapely.box(0, 0, 1900, 1900)) == pytest.approx(16.0, abs=1e-6)
+
+
+def test_recorte_que_nunca_fecha_para_com_erro(monkeypatch):
+    def inteiro(g, *resto):
+        return shapely.box(0, 0, 4000, 4000)
+
+    monkeypatch.setattr(ponte_proposta, "_cortar", inteiro)
+    monkeypatch.setattr(ponte_proposta, "_so_intersecao", inteiro)
+    with pytest.raises(ValueError, match="não tem a área do mapa"):
+        Ladrilhos(np.array([_feicao_em_quatro_quadrados()], dtype=object),
+                  shapely.box(0, 0, 9999, 9999))  # fmt: skip
+
+
+def test_interseccao_defeituosa_com_o_quadrado_e_refeita(monkeypatch):
+    feicao = _feicao_em_quatro_quadrados()
+    lad = Ladrilhos(np.array([feicao], dtype=object), shapely.box(0, 0, 9999, 9999))
+    certa = shapely.intersection
+    alvo = shapely.box(1000, 1000, 3000, 3000)
+
+    def errada(a, b, **k):  # devolve a mancha inteira so na conta em lote
+        return np.array([alvo] * len(b), dtype=object) if isinstance(b, np.ndarray) else (
+            certa(a, b, **k))  # fmt: skip
+
+    monkeypatch.setattr(shapely, "intersection", errada)
+    assert lad.dentro_ha(alvo) == pytest.approx(feicao.area / 1e4, abs=1e-6)

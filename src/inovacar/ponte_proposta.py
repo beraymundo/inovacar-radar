@@ -22,6 +22,7 @@ from inovacar.autorizacoes import janela_deteccao
 from inovacar.execucao import commit_git
 
 HA = 10_000.0
+FOLGA_M = 1e-4  # contas de area: 0,1 mm ao longo do contorno
 NOTA_COBERTURA = "As fontes se sobrepõem: estes valores não podem ser somados."
 
 
@@ -45,11 +46,21 @@ def _metrico(gdf: gpd.GeoDataFrame, epsg: int, arquivo: str) -> np.ndarray:
     return np.array([pe.so_poligonos(g) for g in geoms], dtype=object)
 
 
+def _dentro_de(geom, geoms: np.ndarray) -> np.ndarray:
+    """Intersecao de cada item com `geom`, refeita se dentro + fora nao der a area do item."""
+    partes = shapely.intersection(geoms, geom)
+    restos = shapely.area(shapely.difference(geoms, geom))
+    erro = np.abs(shapely.area(geoms) - shapely.area(partes) - restos)
+    for k in np.flatnonzero(erro > FOLGA_M * shapely.length(geoms)):
+        partes[k] = pe.intersecao_conferida(geoms[k], geom)
+    return partes
+
+
 def _recortar(geoms: np.ndarray, limite) -> np.ndarray:
     saida = geoms.copy()
     if len(saida):
         fora = ~shapely.contains(limite, saida)
-        saida[fora] = shapely.intersection(saida[fora], limite)
+        saida[fora] = _dentro_de(limite, saida[fora])
     return np.array([pe.so_poligonos(g) for g in saida], dtype=object)
 
 
@@ -124,6 +135,54 @@ def _cortar(geom, x0: float, y0: float, x1: float, y1: float):
         return shapely.intersection(geom, shapely.box(x0, y0, x1, y1))
 
 
+def _so_intersecao(geom, x0: float, y0: float, x1: float, y1: float):
+    return pe.intersecao_conferida(geom, shapely.box(x0, y0, x1, y1))
+
+
+def _fatiar(parte, lado: float) -> list[tuple]:
+    """[((coluna, linha), pedaco)] de um poligono; a soma dos pedacos da a area dele.
+
+    Em casos raros o recorte rapido do GEOS devolve o quadrado inteiro no lugar do pedaco (visto
+    num mapa real, GEOS 3.14.1). Se a soma nao fecha, refaz com a intersecao comum.
+    """
+    x0, y0, x1, y1 = parte.bounds
+    colunas = range(int(x0 // lado), int(x1 // lado) + 1)
+    linhas = range(int(y0 // lado), int(y1 // lado) + 1)
+    if len(colunas) == 1 and len(linhas) == 1:
+        return [((colunas[0], linhas[0]), parte)]
+    folga = FOLGA_M * parte.length
+    for cortar in (_cortar, _so_intersecao):
+        pedacos = []
+        for i in colunas:
+            faixa = cortar(parte, i * lado, y0 - lado, (i + 1) * lado, y1 + lado)
+            if faixa.is_empty:
+                continue
+            for j in linhas:
+                pedaco = cortar(faixa, i * lado, j * lado, (i + 1) * lado, (j + 1) * lado)
+                if not pedaco.is_empty:
+                    pedacos.append(((i, j), pedaco))
+        if abs(sum(p.area for _, p in pedacos) - parte.area) <= folga:
+            return pedacos
+    raise ValueError(
+        "Checagem falhou: a vegetação dividida em quadrados não tem a área do mapa. "
+        "Nenhuma proposta foi gravada."
+    )
+
+
+def _unir(pedacos: list):
+    """Uniao dos pedacos de um quadrado; nunca maior que a soma nem menor que o maior deles."""
+    folga = FOLGA_M * sum(p.length for p in pedacos)
+    areas = [p.area for p in pedacos]
+    for metodo in (pe.reparar, lambda g: shapely.make_valid(g, method="structure")):
+        uniao = pe.so_poligonos(shapely.union_all(metodo(np.array(pedacos, dtype=object))))
+        if max(areas) - folga <= uniao.area <= sum(areas) + folga:
+            return uniao
+    raise ValueError(
+        "Checagem falhou: a união da vegetação em um quadrado mudou a área do mapa. "
+        "Nenhuma proposta foi gravada."
+    )
+
+
 class Ladrilhos:
     """Vegetacao dividida em quadrados, sem sobreposicao, para intersecoes rapidas."""
 
@@ -132,23 +191,11 @@ class Ladrilhos:
         for parte in shapely.get_parts(shapely.get_parts(geoms)):
             if parte.is_empty:
                 continue
-            x0, y0, x1, y1 = parte.bounds
-            colunas = range(int(x0 // lado), int(x1 // lado) + 1)
-            linhas = range(int(y0 // lado), int(y1 // lado) + 1)
-            inteira = len(colunas) == 1 and len(linhas) == 1
-            for i in colunas:
-                faixa = parte if inteira else _cortar(parte, i * lado, -1e9, (i + 1) * lado, 1e9)
-                if faixa.is_empty:
-                    continue
-                for j in linhas:
-                    pedaco = faixa if inteira else _cortar(
-                        faixa, i * lado, j * lado, (i + 1) * lado, (j + 1) * lado
-                    )  # fmt: skip
-                    if not pedaco.is_empty:
-                        celulas.setdefault((i, j), []).append(pedaco)
+            for celula, pedaco in _fatiar(parte, lado):
+                celulas.setdefault(celula, []).append(pedaco)
         quadros = []
         for pedacos in celulas.values():
-            uniao = pe.so_poligonos(shapely.union_all(pe.reparar(pedacos)))
+            uniao = _unir(pedacos)
             if not uniao.is_empty:
                 quadros.append(uniao)
         self.quadros = _recortar(np.array(quadros, dtype=object), limite)
@@ -164,7 +211,12 @@ class Ladrilhos:
         idx = self.arvore.query(geom, predicate="intersects")
         if not len(idx):
             return 0.0
-        return float(shapely.area(shapely.intersection(geom, self.quadros[idx])).sum()) / HA
+        quadros = self.quadros[idx]
+        areas = shapely.area(shapely.intersection(geom, quadros))
+        restos = shapely.area(shapely.difference(geom, quadros))
+        for k in np.flatnonzero(np.abs(geom.area - areas - restos) > FOLGA_M * geom.length):
+            areas[k] = pe.intersecao_conferida(geom, quadros[k]).area
+        return float(areas.sum()) / HA
 
 
 # --- sustentacao ------------------------------------------------------------------------

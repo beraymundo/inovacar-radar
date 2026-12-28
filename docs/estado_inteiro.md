@@ -4,6 +4,8 @@ Em 26 e 27/12/2026 a ponte rodou nos **217 municípios do Maranhão**, um a um. 
 
 **Não é um mapa revisado.** A etapa `aplicar` aceitou todas as manchas, como ensaio, só para medir se funciona, quanto tempo leva e quantos hectares mudariam.
 
+**Aviso de 28/12/2026: números em nova conferência.** Achamos um defeito no cálculo da área de vegetação: num município de Goiás, ela saiu 3,8% maior que a do mapa. Corrigimos o programa e estamos refazendo o Maranhão e o Tocantins. Até lá, os números abaixo podem mudar.
+
 ## Resultado
 
 | | |
