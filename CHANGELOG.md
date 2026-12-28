@@ -10,6 +10,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - **A área de vegetação do mapa podia sair maior que a real.** Em casos raros, o recorte rápido do GEOS 3.14.1 devolve o quadrado inteiro no lugar de um pedaço. Num município de Goiás, a vegetação saiu 8.580 ha em vez de 8.265 ha, e uma mancha, 2,54 ha em vez de 0,66 ha. Agora a soma dos pedaços tem de dar a área do mapa, ou o programa para. No Tocantins, os 139 municípios foram refeitos e nenhum valor mudou. Dos mapas publicados à parte (Lagoa do Mato, Santa Maria de Jetibá, os seis vizinhos e os 12 sorteados), só um mudou: 5,55 ha a menos em 55.879 ha de vegetação, com a mesma porcentagem de perda.
 - **Interseção de reserva:** a conta refeita valia quando dois caminhos concordavam, mas num município do Tocantins, no Linux, dois erravam igual. A checagem final parou o município e nada errado foi gravado. Agora cada resultado é dividido em triângulos, e o programa confere se cada um está dentro das duas áreas.
+- `aplicar` parava num município do Piauí por falso alarme: a conferência via uma lasca de 0,4 m² que a subtração do GEOS inventa. Agora ela usa duas contas que não dependem dessa subtração, e vale a pior.
 
 ### Adicionado
 

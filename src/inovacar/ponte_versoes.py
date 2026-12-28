@@ -613,7 +613,7 @@ def _conferir(veg0, antr0, veg1, antr1, calculo: dict, manchas: list, epsg: int)
         extra = shapely.difference(a1[n0 + pos], manchas[j]).area
         tol_extra = max(TOL_GRAUS * ref, TOL_CONTORNO_GRAUS * manchas[j].length)
         if extra > tol_extra:  # a propria conferencia pode cair no defeito do GEOS
-            extra = pe.diferenca(a1[n0 + pos], manchas[j]).area
+            extra = pe.area_excedente(a1[n0 + pos], manchas[j])
         _exigir(extra <= tol_extra, "feição nova fora da mancha aceita")
     erro_balanco, pos = [], 0
     for p in calculo["por_mancha"]:

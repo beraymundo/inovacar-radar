@@ -295,3 +295,17 @@ def test_area_fora_ve_o_furo():
     a = shapely.box(0, 0, 10, 10).difference(shapely.box(4, 4, 6, 6))
     assert pe._area_fora(shapely.box(0, 0, 10, 10), a, shapely.box(-1, -1, 11, 11)) > 0
     assert pe._area_fora(a, a, shapely.box(-1, -1, 11, 11)) == 0
+
+
+def test_area_excedente_nao_usa_a_subtracao_que_erra_e_ve_o_que_passa(monkeypatch):
+    mancha, dentro = shapely.box(0, 0, 10, 10), shapely.box(2, 2, 10, 10)
+    passa = shapely.box(5, 0, 10.5, 10)  # 5 fora, com o centro dos triangulos dentro
+    certa = shapely.difference
+
+    def so_a_outra_ordem(x, y, **k):
+        assert x is mancha, "a subtração parte - todo é a que inventa lasca"
+        return certa(x, y, **k)
+
+    monkeypatch.setattr(pe.shapely, "difference", so_a_outra_ordem)
+    assert pe.area_excedente(dentro, mancha) == pytest.approx(0, abs=1e-9)
+    assert pe.area_excedente(passa, mancha) == pytest.approx(5)

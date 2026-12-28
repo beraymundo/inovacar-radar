@@ -289,6 +289,16 @@ def intersecao_conferida(a, b):
     return melhor if melhor is not None else shapely.intersection(a, b)
 
 
+def area_excedente(parte, todo) -> float:
+    """Quanto de `parte` esta fora de `todo`, sem usar a subtracao `parte` - `todo`.
+
+    Num mapa real essa subtracao devolveu uma lasca de 0,4 m2 que nao existe. Aqui sao duas contas
+    e vale a pior: os triangulos de `parte` fora de `todo`, e o balanco `todo` = `parte` + resto.
+    """
+    balanco = abs(todo.area - parte.area - shapely.difference(todo, parte).area)
+    return max(_area_fora(parte, todo, todo), balanco)
+
+
 def diferenca(a, b, comum=None):
     """`a` menos `b`, conferindo que area(a) = area(comum) + area(resto).
 
