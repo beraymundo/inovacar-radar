@@ -197,6 +197,17 @@ def test_sem_ano_nao_prepara_nao_para_o_lote_e_volta_com_anos_csv(raiz, monkeypa
     assert "| Ainda por rodar (inclui 0 parados por rede) | 0 |" in texto
 
 
+def test_resumo_so_conta_como_rodado_o_que_rodou(raiz, monkeypatch):
+    monkeypatch.setattr(est, "SAIDA", raiz / "s")
+    muns = {c: {**municipio(c, "PI"), "fracao_cerrado": 0.6, "fracao_amazonia": 0.0}
+            for c in ("2200001", "2200002")}  # fmt: skip
+    estados = {"2200001": {"codigo": "2200001", "nome": "x", "status": "ok"}}
+    recebido = []
+    monkeypatch.setattr(est, "texto_publicavel", lambda *a: recebido.append(a[-1]) or "")
+    est.gravar_resumos(estados, muns, {}, 0.0)
+    assert recebido == [1]
+
+
 def test_texto_do_resumo_por_uf(monkeypatch):
     monkeypatch.setattr(est, "REGRA_CONFERIDA", {"MA": {2013: 17}, "TO": {2013: 5}})
     ma = est.texto_publicavel([], 1, {}, 0.0)

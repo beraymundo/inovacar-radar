@@ -364,7 +364,8 @@ def gravar_resumos(estados: dict, municipios: dict, fora: dict, horas: float) ->
     if uf != "MA":  # o resumo do Maranhao fica como foi publicado
         parciais = sum(
             m.get("fracao_cerrado", 0) + m.get("fracao_amazonia", 0) < 1 - lote.FRACAO_SEGUNDO_BIOMA
-            for c, m in municipios.items() if c not in fora
+            for c, m in municipios.items()
+            if c not in fora and estados.get(c, {}).get("status") == "ok"
         )  # fmt: skip
     (SAIDA / "resumo_publicavel.md").write_text(
         texto_publicavel(lista, len(municipios), fora, horas, uf, parciais), encoding="utf-8"
