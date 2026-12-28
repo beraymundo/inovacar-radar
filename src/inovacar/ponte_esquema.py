@@ -235,25 +235,36 @@ def _folga_contorno(a, b) -> tuple[float, float]:
 
 
 def _area_fora(geom, a, b) -> float:
-    """Area de `geom` que nao esta em `a` e em `b` ao mesmo tempo, sem operar os poligonos.
+    """Area de `geom` que nao esta em `a` e em `b` ao mesmo tempo, sem operar `geom` inteira.
 
-    Divide `geom` em triangulos e pergunta se o centro de cada um esta nos dois. As arestas de uma
-    intersecao vem de `a` e de `b`, entao cada triangulo fica todo dentro ou todo fora. Vertice de
-    `a` ou de `b` no miolo de `geom` mostra que falta uma aresta (furo preenchido): nada serve.
+    Divide `geom` em triangulos, encolhe cada um em 0,1 mm (a folga das contas de area) e pergunta
+    se ele cabe inteiro nos dois. Olhar so o centro nao basta, porque um lado de `b` pode cortar o
+    triangulo ao meio. O que nao cabe tem a sobra medida, triangulo a triangulo, por duas contas,
+    e vale a pior: ha mapas com fendas de largura zero, que cortam o triangulo sem tirar area.
     """
-    geom = so_poligonos(geom)
-    vertices = shapely.points(np.vstack([shapely.get_coordinates(a), shapely.get_coordinates(b)]))
-    shapely.prepare(geom)
-    miolo = vertices[shapely.contains_properly(geom, vertices)]
-    margem = 1e-3 if max(abs(v) for v in a.bounds) > 360 else 1e-8  # 1 mm
-    if len(miolo) and (shapely.distance(shapely.boundary(geom), miolo) > margem).any():
-        return float("inf")
-    triangulos = shapely.get_parts(shapely.constrained_delaunay_triangles(geom))
+    triangulos = shapely.get_parts(shapely.constrained_delaunay_triangles(so_poligonos(geom)))
     if not len(triangulos):
         return 0.0
-    centros = shapely.centroid(triangulos)
-    dentro = shapely.contains(a, centros) & shapely.contains(b, centros)
-    return float(shapely.area(triangulos)[~dentro].sum())
+    margem = 1e-4 if max(abs(v) for v in a.bounds) > 360 else 1e-9
+    areas = shapely.area(triangulos)
+    cantos = shapely.get_coordinates(triangulos).reshape(-1, 4, 2)[:, :3]
+    # comprimento do lado oposto a cada canto: da o centro e o raio do circulo inscrito
+    lados = np.linalg.norm(np.roll(cantos, -1, axis=1) - np.roll(cantos, 1, axis=1), axis=2)
+    voltas = lados.sum(axis=1)
+    centros = (cantos * lados[..., None]).sum(axis=1) / voltas[:, None]
+    raios = 2 * areas / voltas
+    # triangulo mais fino que a folga vira quase um ponto no centro
+    escala = np.clip(1 - margem / np.maximum(raios, margem), 1e-3, None)
+    centros = centros[:, None]
+    menores = shapely.polygons(centros + (cantos - centros) * escala[:, None, None])
+    fora = 0.0
+    for lado in (a,) if a is b else (a, b):
+        resta = ~shapely.covers(lado, menores)
+        if resta.any():
+            pela_soma = areas[resta] - shapely.area(shapely.intersection(triangulos[resta], lado))
+            pelo_resto = shapely.area(shapely.difference(triangulos[resta], lado))
+            fora += float(np.maximum(pela_soma, pelo_resto).sum())
+    return fora
 
 
 def intersecao_conferida(a, b):
@@ -269,7 +280,7 @@ def intersecao_conferida(a, b):
     tol, grade = _folga_contorno(a, b)
     shapely.prepare(a)
     shapely.prepare(b)
-    melhor = None
+    feitas = []
     for tentativa in (
         lambda: shapely.intersection(a, b),
         lambda: shapely.intersection(b, a),
@@ -279,14 +290,18 @@ def intersecao_conferida(a, b):
     ):
         try:
             nova = tentativa()
-            if _area_fora(nova, a, b) > tol:
-                continue
         except shapely.errors.GEOSException:
             continue
-        if melhor is None or nova.area > melhor.area + tol:
-            melhor = nova
-    # sem nenhum resultado bom, devolve o comum: quem chama tem a propria checagem
-    return melhor if melhor is not None else shapely.intersection(a, b)
+        if all(abs(nova.area - outra.area) > tol for outra in feitas):
+            feitas.append(nova)
+    for nova in sorted(feitas, key=lambda g: g.area, reverse=True):
+        try:
+            if _area_fora(nova, a, b) <= tol:
+                return nova
+        except shapely.errors.GEOSException:
+            continue
+    # sem nenhum resultado bom, devolve o comum; `aplicar` tem a propria checagem
+    return shapely.intersection(a, b)
 
 
 def area_excedente(parte, todo) -> float:

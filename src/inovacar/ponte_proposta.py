@@ -170,12 +170,18 @@ def _fatiar(parte, lado: float) -> list[tuple]:
 
 
 def _unir(pedacos: list):
-    """Uniao dos pedacos de um quadrado; nunca maior que a soma nem menor que o maior deles."""
+    """Uniao dos pedacos de um quadrado: nem maior que a soma, nem sem algum dos pedacos."""
     folga = FOLGA_M * sum(p.length for p in pedacos)
     areas = [p.area for p in pedacos]
     for metodo in (pe.reparar, lambda g: shapely.make_valid(g, method="structure")):
-        uniao = pe.so_poligonos(shapely.union_all(metodo(np.array(pedacos, dtype=object))))
-        if max(areas) - folga <= uniao.area <= sum(areas) + folga:
+        partes = metodo(np.array(pedacos, dtype=object))
+        uniao = pe.so_poligonos(shapely.union_all(partes))
+        # um ponto do miolo de cada pedaco com area tem de estar na uniao
+        miolos = shapely.point_on_surface(partes[shapely.area(partes) > folga])
+        if (
+            max(areas) - folga <= uniao.area <= sum(areas) + folga
+            and shapely.intersects(uniao, miolos).all()
+        ):
             return uniao
     raise ValueError(
         "Checagem falhou: a união da vegetação em um quadrado mudou a área do mapa. "

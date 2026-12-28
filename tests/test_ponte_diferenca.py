@@ -4,6 +4,7 @@ O caso real (um municipio, GEOS 3.14.1) some ao mexer em qualquer vertice; aqui 
 simulado com formas inventadas.
 """
 
+import numpy as np
 import pytest
 import shapely
 
@@ -291,6 +292,43 @@ def test_intersecao_prefere_a_completa(monkeypatch):
     assert pe.intersecao_conferida(a, b).area == pytest.approx(40)
 
 
+def test_intersecao_recusa_lado_reto_que_corta_o_triangulo(monkeypatch):
+    """`b` corta `a` por uma reta sem vértice dentro: o centro do triângulo engana (R10)."""
+    a, b = shapely.box(0, 0, 1200, 1000), shapely.box(-100, -100, 1000, 2000)
+    assert pe._area_fora(a, a, b) >= 200_000
+    certa = shapely.intersection
+    monkeypatch.setattr(
+        pe.shapely, "intersection",
+        lambda x, y, **k: a if x is a and not k else certa(x, y, **k),
+    )  # fmt: skip
+    assert pe.intersecao_conferida(a, b).area == pytest.approx(1_000_000)
+
+
+@pytest.mark.parametrize("graus", [False, True])
+def test_area_fora_em_formas_sorteadas(graus):
+    """Aprova a interseção certa e recusa a forma inteira, em metros e em graus."""
+    rng = np.random.default_rng(7)
+    escala, origem = (1e-5, (-45.0, -6.0)) if graus else (1.0, (600_000.0, 9_300_000.0))
+    folga = 1e-9 if graus else 1e-4
+    vistos = 0
+    for _ in range(150):
+        n = int(rng.integers(5, 40))
+        t = np.sort(rng.random(n)) * 2 * np.pi
+        r = 200 + 800 * rng.random(n)
+        xy = np.c_[r * np.cos(t), r * np.sin(t)] * escala + origem
+        a = shapely.make_valid(shapely.Polygon(xy))
+        x, y = rng.uniform(-600, 600, 2) * escala + origem
+        b = shapely.box(x, y, x + 1500 * escala, y + 1500 * escala)
+        certa = pe.so_poligonos(shapely.intersection(a, b))
+        a = pe.so_poligonos(a)
+        tol = folga * (a.length + b.length)
+        assert pe._area_fora(certa, a, b) <= tol
+        if a.area - certa.area > tol:
+            vistos += 1
+            assert pe._area_fora(a, a, b) > tol
+    assert vistos > 100
+
+
 def test_area_fora_ve_o_furo():
     a = shapely.box(0, 0, 10, 10).difference(shapely.box(4, 4, 6, 6))
     assert pe._area_fora(shapely.box(0, 0, 10, 10), a, shapely.box(-1, -1, 11, 11)) > 0
@@ -303,7 +341,7 @@ def test_area_excedente_nao_usa_a_subtracao_que_erra_e_ve_o_que_passa(monkeypatc
     certa = shapely.difference
 
     def so_a_outra_ordem(x, y, **k):
-        assert x is mancha, "a subtração parte - todo é a que inventa lasca"
+        assert x is not dentro and x is not passa, "parte - todo é a que inventa lasca"
         return certa(x, y, **k)
 
     monkeypatch.setattr(pe.shapely, "difference", so_a_outra_ordem)

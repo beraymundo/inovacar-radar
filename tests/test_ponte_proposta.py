@@ -318,3 +318,11 @@ def test_interseccao_defeituosa_com_o_quadrado_e_refeita(monkeypatch):
 
     monkeypatch.setattr(shapely, "intersection", errada)
     assert lad.dentro_ha(alvo) == pytest.approx(feicao.area / 1e4, abs=1e-6)
+
+
+def test_uniao_que_perde_um_pedaco_para(monkeypatch):
+    pedacos = [shapely.box(0, 0, 10, 10), shapely.box(20, 0, 25, 5)]
+    assert ponte_proposta._unir(pedacos).area == pytest.approx(125)
+    monkeypatch.setattr(ponte_proposta.shapely, "union_all", lambda g, **k: g[0])
+    with pytest.raises(ValueError, match="mudou a área"):
+        ponte_proposta._unir(pedacos)

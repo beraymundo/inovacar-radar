@@ -58,6 +58,7 @@ Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda 
 - Na Amazônia o PRODES só registra o primeiro corte de floresta: zero não quer dizer que não houve perda. E 112 mapas são de 2020, com menos anos de perda acumulada. Por isso Cerrado e Amazônia não se comparam.
 - Em 51 municípios (11 de Cerrado e 40 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados. Isso não muda a perda registrada, que usa só o PRODES consolidado.
 - O PRODES não informa se houve autorização nem se a vegetação voltou.
+- Em 8 municípios, mais de 1% da área está fora do Cerrado e da Amazônia. A perda nessa parte não é medida, e a vegetação dela entra na conta da porcentagem.
 - O validador da Dataprev não foi rodado nos 217.
 
 ## Tocantins: 139 municípios

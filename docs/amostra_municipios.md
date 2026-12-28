@@ -66,8 +66,8 @@ Medida registrada antes (PRODES 2014 a 2025, manchas de 1 ha ou mais). Todos os 
 
 | Recorte | Municípios | Mediana | Mínimo | Máximo | Perda total (ha) | Vegetação total (ha) | Total / total |
 |---|---|---|---|---|---|---|---|
-| Registrado | 12 | 9,64% | 0,00% | 25,76% | 83.398 | 671.997 | 12,41% |
-| Só mapas de 2013 (posterior) | 9 | 10,43% | 0,45% | 25,76% | 83.324 | 616.481 | 13,52% |
+| Registrado | 12 | 9,64% | 0,00% | 25,76% | 83.398 | 671.992 | 12,41% |
+| Só mapas de 2013 (posterior) | 9 | 10,43% | 0,45% | 25,76% | 83.324 | 616.476 | 13,52% |
 
 No A4, contando a partir de 2021 (ano seguinte ao do mapa), a perda cai de 74 para 60 ha (0,31% para 0,25%). A3 e A12 continuam em zero. Com essa correção a mediana dos 12 não muda.
 
