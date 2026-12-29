@@ -9,10 +9,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Corrigido
 
 - **Interseção de reserva:** a conferência da 1.5.0 olhava só o centro de cada triângulo e podia aprovar um resultado errado quando um lado reto cortava o triângulo ao meio. Agora o triângulo inteiro tem de caber nas duas áreas, e a sobra dos que não cabem é medida por duas contas. Achado em revisão, com defeito simulado; não visto em dado real.
-- A união dos pedaços de vegetação de um quadrado para se perder um pedaço.
+- **União que perdia um pedaço:** num município do Maranhão, a biblioteca geométrica perdeu 668 m² ao juntar 19 pedaços de vegetação. A união agora confere se cada pedaço ficou e, se não, refaz por outro caminho. O município ganha 0,07 ha; as porcentagens não mudam.
+- O caminho de reserva que divide o mapa em quadrados ficou mais rápido em mapas grandes: as contas caras só entram quando a soma dos quadrados não fecha.
 - Textos: regiões, anos e estados que ainda citavam só o Maranhão e o Tocantins; dois totais de `docs/amostra_municipios.md` (5 ha a menos, mesmas porcentagens).
-- `ponte propor`: a conferência da união não para mais quando um pedaço da vegetação tem uma
-  agulha sem largura; o ponto conferido passa a ser o centro do maior triângulo do pedaço.
 
 ## [1.5.0] - 2026-12-28
 

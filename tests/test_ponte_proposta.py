@@ -300,6 +300,11 @@ def test_recorte_que_nunca_fecha_para_com_erro(monkeypatch):
         return shapely.box(0, 0, 4000, 4000)
 
     monkeypatch.setattr(ponte_proposta, "_cortar", inteiro)
+    monkeypatch.setattr(ponte_proposta, "_intersecao_rapida", inteiro)
+    feicao = np.array([_feicao_em_quatro_quadrados()], dtype=object)
+    # as duas primeiras erram: vale a terceira, com as cinco contas
+    lad = Ladrilhos(feicao, shapely.box(0, 0, 9999, 9999))
+    assert lad.area_ha() == pytest.approx(feicao[0].area / 1e4, abs=1e-6)
     monkeypatch.setattr(ponte_proposta, "_so_intersecao", inteiro)
     with pytest.raises(ValueError, match="não tem a área do mapa"):
         Ladrilhos(np.array([_feicao_em_quatro_quadrados()], dtype=object),
@@ -324,6 +329,9 @@ def test_uniao_que_perde_um_pedaco_para(monkeypatch):
     pedacos = [shapely.box(0, 0, 10, 10), shapely.box(20, 0, 25, 5)]
     assert ponte_proposta._unir(pedacos).area == pytest.approx(125)
     monkeypatch.setattr(ponte_proposta.shapely, "union_all", lambda g, **k: g[0])
+    # a uniao em lote perde um pedaco: vale a reserva, um a um
+    assert ponte_proposta._unir(pedacos).area == pytest.approx(125)
+    monkeypatch.setattr(ponte_proposta.shapely, "union", lambda a, b, **k: a)
     with pytest.raises(ValueError, match="mudou a área"):
         ponte_proposta._unir(pedacos)
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from functools import partial, reduce
 from pathlib import Path
 
 import geopandas as gpd
@@ -135,6 +136,10 @@ def _cortar(geom, x0: float, y0: float, x1: float, y1: float):
         return shapely.intersection(geom, shapely.box(x0, y0, x1, y1))
 
 
+def _intersecao_rapida(geom, x0: float, y0: float, x1: float, y1: float):
+    return pe.intersecao_dentro(geom, shapely.box(x0, y0, x1, y1))
+
+
 def _so_intersecao(geom, x0: float, y0: float, x1: float, y1: float):
     return pe.intersecao_conferida(geom, shapely.box(x0, y0, x1, y1))
 
@@ -143,7 +148,7 @@ def _fatiar(parte, lado: float) -> list[tuple]:
     """[((coluna, linha), pedaco)] de um poligono; a soma dos pedacos da a area dele.
 
     Em casos raros o recorte rapido do GEOS devolve o quadrado inteiro no lugar do pedaco (visto
-    num mapa real, GEOS 3.14.1). Se a soma nao fecha, refaz com a intersecao comum.
+    num mapa real, GEOS 3.14.1). Se a soma nao fecha, refaz com a intersecao conferida.
     """
     x0, y0, x1, y1 = parte.bounds
     colunas = range(int(x0 // lado), int(x1 // lado) + 1)
@@ -151,7 +156,7 @@ def _fatiar(parte, lado: float) -> list[tuple]:
     if len(colunas) == 1 and len(linhas) == 1:
         return [((colunas[0], linhas[0]), parte)]
     folga = FOLGA_M * parte.length
-    for cortar in (_cortar, _so_intersecao):
+    for cortar in (_cortar, _intersecao_rapida, _so_intersecao):
         pedacos = []
         for i in colunas:
             faixa = cortar(parte, i * lado, y0 - lado, (i + 1) * lado, y1 + lado)
@@ -183,12 +188,26 @@ def _miolo_dentro(pedaco, uniao) -> bool:
 
 
 def _unir(pedacos: list):
-    """Uniao dos pedacos de um quadrado: nem maior que a soma, nem sem algum dos pedacos."""
+    """Uniao dos pedacos de um quadrado: nem maior que a soma, nem sem algum dos pedacos.
+
+    Num mapa real o GEOS 3.14.1 perdeu um pedaco de 668 m2 na uniao de 19; refeita por outro
+    caminho, a conta fecha.
+    """
     folga = FOLGA_M * sum(p.length for p in pedacos)
     areas = [p.area for p in pedacos]
-    for metodo in (pe.reparar, lambda g: shapely.make_valid(g, method="structure")):
-        partes = metodo(np.array(pedacos, dtype=object))
-        uniao = pe.so_poligonos(shapely.union_all(partes))
+    vetor = np.array(pedacos, dtype=object)
+    reparados = pe.reparar(vetor)
+    for reparo, unir in (
+        (lambda: reparados, shapely.union_all),
+        (lambda: shapely.make_valid(vetor, method="structure"), shapely.union_all),
+        (lambda: reparados[np.argsort(-shapely.area(reparados))], partial(reduce, shapely.union)),
+        (lambda: reparados, partial(shapely.union_all, grid_size=1e-7)),
+    ):
+        partes = reparo()
+        try:
+            uniao = pe.so_poligonos(unir(partes))
+        except shapely.errors.GEOSException:
+            continue
         if max(areas) - folga <= uniao.area <= sum(areas) + folga and all(
             _miolo_dentro(p, uniao) for p in partes[shapely.area(partes) > folga]
         ):

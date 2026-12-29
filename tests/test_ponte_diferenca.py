@@ -347,3 +347,35 @@ def test_area_excedente_nao_usa_a_subtracao_que_erra_e_ve_o_que_passa(monkeypatc
     monkeypatch.setattr(pe.shapely, "difference", so_a_outra_ordem)
     assert pe.area_excedente(dentro, mancha) == pytest.approx(0, abs=1e-9)
     assert pe.area_excedente(passa, mancha) == pytest.approx(5)
+
+
+def test_linha_solta_junto_do_mapa_nao_manda_tudo_para_a_conta_lenta(monkeypatch):
+    # o recorte em faixa de um mapa real veio com linhas soltas; o municipio passava de uma hora
+    linha = shapely.LineString([(200, 0), (200, 9)])
+    mapa = shapely.GeometryCollection([shapely.box(0, 0, 100, 100), linha])
+    parte = shapely.box(10, 10, 60, 60)
+    medidos = []
+    certa = shapely.intersection
+    monkeypatch.setattr(shapely, "intersection", lambda a, b, **k: medidos.append(1) or certa(a, b))
+    assert pe._area_fora(parte, mapa, shapely.box(0, 0, 80, 80)) == 0
+    assert not medidos
+
+
+def test_area_fora_para_quando_passa_do_limite(monkeypatch):
+    a = shapely.box(0, 0, 100, 100)
+    b = shapely.unary_union([shapely.box(i, 0, i + 0.5, 100) for i in range(100)])
+    assert pe._area_fora(a, a, b) >= 4999
+    certa, n = shapely.intersection, []
+    monkeypatch.setattr(shapely, "intersection", lambda x, y, **k: n.append(1) or certa(x, y))
+    assert pe._area_fora(shapely.segmentize(a, 1), a, b, limite=1) > 1
+    assert len(n) == 1
+
+
+def test_intersecao_dentro_recusa_a_que_sai_da_area(monkeypatch):
+    a, b = shapely.box(0, 0, 100, 100), shapely.box(50, 0, 200, 100)
+    certa = shapely.intersection
+    # em lote (triangulos) a conta e a de sempre; a de um par devolve `a` inteiro numa das ordens
+    monkeypatch.setattr(
+        shapely, "intersection", lambda x, y, **k: a if x is a and not k else certa(x, y, **k)
+    )
+    assert pe.intersecao_dentro(a, b).area == pytest.approx(5000)

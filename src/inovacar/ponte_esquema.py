@@ -234,14 +234,18 @@ def _folga_contorno(a, b) -> tuple[float, float]:
     return (1e-4 if em_metros else 1e-9) * (a.length + b.length), 1e-7 if em_metros else 1e-12
 
 
-def _area_fora(geom, a, b) -> float:
+def _area_fora(geom, a, b, limite: float = np.inf) -> float:
     """Area de `geom` que nao esta em `a` e em `b` ao mesmo tempo, sem operar `geom` inteira.
 
     Divide `geom` em triangulos, encolhe cada um em 0,1 mm (a folga das contas de area) e pergunta
     se ele cabe inteiro nos dois. Olhar so o centro nao basta, porque um lado de `b` pode cortar o
     triangulo ao meio. O que nao cabe tem a sobra medida, triangulo a triangulo, por duas contas,
     e vale a pior: ha mapas com fendas de largura zero, que cortam o triangulo sem tirar area.
+    Para assim que a sobra passa de `limite`, porque o resultado ja esta reprovado.
     """
+    # um recorte pode trazer linhas soltas junto dos poligonos; com elas `covers` responde sempre
+    # que nao, e todo triangulo cairia na medicao, que e lenta
+    a, b = (so_poligonos(a),) * 2 if a is b else (so_poligonos(a), so_poligonos(b))
     triangulos = shapely.get_parts(shapely.constrained_delaunay_triangles(so_poligonos(geom)))
     if not len(triangulos):
         return 0.0
@@ -259,10 +263,18 @@ def _area_fora(geom, a, b) -> float:
     menores = shapely.polygons(centros + (cantos - centros) * escala[:, None, None])
     fora = 0.0
     for lado in (a,) if a is b else (a, b):
-        resta = ~shapely.covers(lado, menores)
-        if resta.any():
-            pela_soma = areas[resta] - shapely.area(shapely.intersection(triangulos[resta], lado))
-            pelo_resto = shapely.area(shapely.difference(triangulos[resta], lado))
+        shapely.prepare(lado)
+        longe = ~shapely.intersects(lado, triangulos)
+        fora += float(areas[longe].sum())
+        cortados = np.flatnonzero(~longe & ~shapely.covers(lado, menores))
+        # dos maiores para os menores: um resultado ruim passa do limite logo
+        cortados = cortados[np.argsort(-areas[cortados], kind="stable")]
+        for i in range(0, len(cortados), 16):
+            if fora > limite:
+                return fora
+            grupo = triangulos[cortados[i : i + 16]]
+            pela_soma = shapely.area(grupo) - shapely.area(shapely.intersection(grupo, lado))
+            pelo_resto = shapely.area(shapely.difference(grupo, lado))
             fora += float(np.maximum(pela_soma, pelo_resto).sum())
     return fora
 
@@ -296,12 +308,29 @@ def intersecao_conferida(a, b):
             feitas.append(nova)
     for nova in sorted(feitas, key=lambda g: g.area, reverse=True):
         try:
-            if _area_fora(nova, a, b) <= tol:
+            if _area_fora(nova, a, b, tol) <= tol:
                 return nova
         except shapely.errors.GEOSException:
             continue
     # sem nenhum resultado bom, devolve o comum; `aplicar` tem a propria checagem
     return shapely.intersection(a, b)
+
+
+def intersecao_dentro(a, b):
+    """A primeira intersecao que esta toda dentro de `a` e de `b`, sem procurar a maior.
+
+    So para quem confere depois que nada faltou, como a soma dos quadrados de um mapa: evita as
+    subtracoes de `intersecao_conferida`, que num mapa de 400 mil vertices levam segundos cada.
+    """
+    tol, grade = _folga_contorno(a, b)
+    for x, y, opcoes in ((a, b, {}), (b, a, {}), (a, b, {"grid_size": grade})):
+        try:
+            nova = so_poligonos(shapely.intersection(x, y, **opcoes))
+            if _area_fora(nova, a, b, tol) <= tol:
+                return nova
+        except shapely.errors.GEOSException:
+            continue
+    return intersecao_conferida(a, b)
 
 
 def area_excedente(parte, todo) -> float:
