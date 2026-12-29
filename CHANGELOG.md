@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.5.1] - 2026-12-29
+
+Os 705 municípios dos quatro estados foram refeitos com este código: 704 têm os mesmos números da 1.5.0, e um do Maranhão tem 0,07 ha a mais.
+
 ### Corrigido
 
 - **Interseção de reserva:** a conferência da 1.5.0 olhava só o centro de cada triângulo e podia aprovar um resultado errado quando um lado reto cortava o triângulo ao meio. Agora o triângulo inteiro tem de caber nas duas áreas, e a sobra dos que não cabem é medida por duas contas. Achado em revisão, com defeito simulado; não visto em dado real.
