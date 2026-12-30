@@ -379,3 +379,37 @@ def test_intersecao_dentro_recusa_a_que_sai_da_area(monkeypatch):
         shapely, "intersection", lambda x, y, **k: a if x is a and not k else certa(x, y, **k)
     )
     assert pe.intersecao_dentro(a, b).area == pytest.approx(5000)
+
+
+@pytest.mark.parametrize("escala, base", [(1.0, (600000, 9300000)), (1e-5, (-47.4, -6.5))])
+def test_area_no_triangulo_igual_a_do_geos(escala, base):
+    """A conta propria da o mesmo que o GEOS em formas sorteadas, com furos e reentrancias."""
+    rng = np.random.default_rng(7)
+    for _ in range(60):
+        discos = shapely.buffer(shapely.points(rng.uniform(0, 100, (12, 2))), 14, quad_segs=3)
+        furos = shapely.buffer(shapely.points(rng.uniform(0, 100, (8, 2))), 6, quad_segs=2)
+        forma = shapely.difference(shapely.union_all(discos), shapely.union_all(furos))
+        forma = shapely.transform(forma, lambda c: c * escala + base)
+        cantos = rng.uniform(0, 100, (3, 2)) * escala + base
+        certa = shapely.intersection(shapely.Polygon(cantos), forma).area
+        obtida = pe._area_no_triangulo(cantos, pe._aneis(forma))
+        assert obtida == pytest.approx(certa, abs=1e-6 * escala**2)
+
+
+def test_conferencia_nao_reprova_a_certa_quando_o_geos_erra_no_triangulo(monkeypatch):
+    """Caso real: a intersecao de um triangulo que esta dentro da mancha volta vazia."""
+    a, b = shapely.box(0, 0, 100, 100), shapely.box(50, 0, 200, 100)
+    inter, dif = shapely.intersection, shapely.difference
+    vazio = shapely.Polygon()
+    certa = inter(a, b)
+    # o encolhimento nao basta: forca a medicao dos triangulos
+    monkeypatch.setattr(shapely, "covers", lambda lado, t: np.zeros(len(t), dtype=bool))
+    monkeypatch.setattr(
+        shapely, "intersection",
+        lambda x, y, **k: np.full(len(x), vazio) if isinstance(x, np.ndarray) else inter(x, y, **k),
+    )  # fmt: skip
+    monkeypatch.setattr(
+        shapely, "difference", lambda x, y, **k: x if isinstance(x, np.ndarray) else dif(x, y, **k)
+    )
+    assert pe._area_fora(certa, a, b) == pytest.approx(0, abs=1e-9)
+    assert pe._area_fora(a, a, b) == pytest.approx(5000)  # o que esta fora continua visto

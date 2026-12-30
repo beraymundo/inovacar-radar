@@ -234,6 +234,52 @@ def _folga_contorno(a, b) -> tuple[float, float]:
     return (1e-4 if em_metros else 1e-9) * (a.length + b.length), 1e-7 if em_metros else 1e-12
 
 
+def _aneis(geom) -> tuple[list, np.ndarray, np.ndarray]:
+    """(coordenadas de cada anel, sinal: +1 contorno e -1 furo, limites) dos poligonos."""
+    aneis, dono = shapely.get_rings(shapely.get_parts(so_poligonos(geom)), return_index=True)
+    sinais = np.where(np.diff(dono, prepend=-1) > 0, 1.0, -1.0)  # o contorno vem primeiro
+    return [shapely.get_coordinates(r)[:-1] for r in aneis], sinais, shapely.bounds(aneis)
+
+
+def _area_no_triangulo(cantos: np.ndarray, aneis: tuple) -> float:
+    """Area de um triangulo dentro dos poligonos de `_aneis`, sem usar o GEOS.
+
+    Corta cada anel pelos tres lados do triangulo (Sutherland-Hodgman) e soma as areas, com os
+    furos descontados. O recorte por um convexo pode deixar arestas de ida e volta, sem area.
+    """
+    coords, sinais, limites = aneis
+    origem = cantos.mean(axis=0)
+    tri = cantos - origem  # perto da origem a conta perde menos casas
+    (x0, y0), (x1, y1), (x2, y2) = tri
+    if (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0) < 0:
+        tri = tri[::-1]
+    (menor_x, menor_y), (maior_x, maior_y) = cantos.min(axis=0), cantos.max(axis=0)
+    perto = np.flatnonzero(
+        (limites[:, 0] <= maior_x) & (limites[:, 2] >= menor_x)
+        & (limites[:, 1] <= maior_y) & (limites[:, 3] >= menor_y)
+    )  # fmt: skip
+    total = 0.0
+    for i in perto:
+        p = coords[i] - origem
+        for inicio, fim in zip(tri, np.roll(tri, -1, axis=0), strict=True):
+            lado = fim - inicio
+            d = lado[0] * (p[:, 1] - inicio[1]) - lado[1] * (p[:, 0] - inicio[0])
+            seguinte, d2 = np.roll(p, -1, axis=0), np.roll(d, -1)
+            dentro = d >= 0
+            cruza = dentro != (d2 >= 0)
+            t = np.divide(d, d - d2, out=np.zeros_like(d), where=cruza)
+            corte = p + t[:, None] * (seguinte - p)
+            p = np.stack([p, corte], axis=1).reshape(-1, 2)[
+                np.stack([dentro, cruza], axis=1).ravel()
+            ]
+            if len(p) < 3:
+                break
+        else:
+            x, y = p.T
+            total += sinais[i] * abs(float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))) / 2
+    return total
+
+
 def _area_fora(geom, a, b, limite: float = np.inf) -> float:
     """Area de `geom` que nao esta em `a` e em `b` ao mesmo tempo, sem operar `geom` inteira.
 
@@ -241,6 +287,8 @@ def _area_fora(geom, a, b, limite: float = np.inf) -> float:
     se ele cabe inteiro nos dois. Olhar so o centro nao basta, porque um lado de `b` pode cortar o
     triangulo ao meio. O que nao cabe tem a sobra medida, triangulo a triangulo, por duas contas,
     e vale a pior: ha mapas com fendas de largura zero, que cortam o triangulo sem tirar area.
+    As duas contas sao do GEOS, que num mapa real disse estar fora um triangulo inteiro que estava
+    dentro: a sobra que passa da folga e medida de novo por `_area_no_triangulo`, que decide.
     Para assim que a sobra passa de `limite`, porque o resultado ja esta reprovado.
     """
     # um recorte pode trazer linhas soltas junto dos poligonos; com elas `covers` responde sempre
@@ -264,6 +312,7 @@ def _area_fora(geom, a, b, limite: float = np.inf) -> float:
     fora = 0.0
     for lado in (a,) if a is b else (a, b):
         shapely.prepare(lado)
+        aneis = None
         longe = ~shapely.intersects(lado, triangulos)
         fora += float(areas[longe].sum())
         cortados = np.flatnonzero(~longe & ~shapely.covers(lado, menores))
@@ -275,7 +324,12 @@ def _area_fora(geom, a, b, limite: float = np.inf) -> float:
             grupo = triangulos[cortados[i : i + 16]]
             pela_soma = shapely.area(grupo) - shapely.area(shapely.intersection(grupo, lado))
             pelo_resto = shapely.area(shapely.difference(grupo, lado))
-            fora += float(np.maximum(pela_soma, pelo_resto).sum())
+            sobras = np.maximum(pela_soma, pelo_resto)
+            for q in np.flatnonzero(sobras > margem * shapely.length(grupo)):
+                aneis = aneis or _aneis(lado)
+                tri = shapely.get_coordinates(grupo[q])[:3]
+                sobras[q] = max(shapely.area(grupo[q]) - _area_no_triangulo(tri, aneis), 0.0)
+            fora += float(sobras.sum())
     return fora
 
 
