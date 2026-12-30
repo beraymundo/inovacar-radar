@@ -59,7 +59,7 @@ Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda 
 - Em 51 municípios (11 de Cerrado e 40 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados. Isso não muda a perda registrada, que usa só o PRODES consolidado.
 - O PRODES não informa se houve autorização nem se a vegetação voltou.
 - Em 8 municípios, mais de 1% da área está fora do Cerrado e da Amazônia. A perda nessa parte não é medida, e a vegetação dela entra na conta da porcentagem.
-- O validador da Dataprev não foi rodado nos 217.
+- O validador da Dataprev foi rodado só em parte dos municípios (ver [abaixo](#validador-da-dataprev)).
 
 ## Tocantins: 139 municípios
 
@@ -141,6 +141,10 @@ Em 28/12/2026 comparamos os mapas da FBDS dos 705 municípios rodados nos quatro
 Nesses municípios, a perda registrada e a porcentagem valem só para a parte mapeada. O programa agora avisa quando isso acontece.
 
 A triagem olhou a extensão de cada mapa e mediu a área onde a folga passava de 1 km. Um buraco no meio de um mapa não apareceria nela.
+
+## Validador da Dataprev
+
+Em 30/12/2026, o validador rodou em 16 dos 705 municípios: 5 do Maranhão, 4 de Goiás, 4 do Tocantins e 3 do Piauí. Nos 16, as duas camadas passam, tanto no mapa de partida quanto na versão gerada. Não é sorteio: são os que foram refeitos no notebook, quase todos porque a ponte tinha parado neles alguma vez. O conjunto completo reprova na regra 2.1, porque a base é parcial. O validador confere o formato do arquivo, não se o mapa está certo.
 
 ## Outro estado
 

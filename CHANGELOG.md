@@ -6,6 +6,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+- Validador da Dataprev rodado em 16 dos 705 municípios: as duas camadas passam em todos (`docs/estado_inteiro.md`).
+- Vídeos: pronúncia de "Dataprev" e do nome do projeto no começo da frase.
+
 ## [1.5.1] - 2026-12-29
 
 Os 705 municípios dos quatro estados foram refeitos com este código: 704 têm os mesmos números da 1.5.0, e um do Maranhão tem 0,07 ha a mais.
