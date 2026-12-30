@@ -285,7 +285,9 @@ def intersecao_conferida(a, b):
     Em casos raros o GEOS 3.14.1 devolve em `a` com `b` um pedaco que esta fora de um dos dois
     (visto em mapas reais). Dois caminhos podem errar igual, e o erro muda com o sistema: por isso
     nao basta que concordem, e cada resultado passa por `_area_fora`. Resultado que esta dentro dos
-    dois so pode errar por falta, dai a maior. E mais lenta: usar quando uma conta nao fecha.
+    dois so pode errar por falta, dai a maior, ou por repetir um pedaco: num mapa real, em outro
+    computador, 3.341 m2 a mais passaram porque tudo estava dentro. Pedacos sobrepostos fazem a
+    geometria invalida: por isso as validas vem antes. Lenta: usar quando uma conta nao fecha.
     """
     if a.is_empty or b.is_empty:
         return shapely.intersection(a, b)
@@ -306,7 +308,7 @@ def intersecao_conferida(a, b):
             continue
         if all(abs(nova.area - outra.area) > tol for outra in feitas):
             feitas.append(nova)
-    for nova in sorted(feitas, key=lambda g: g.area, reverse=True):
+    for nova in sorted(feitas, key=lambda g: (not so_poligonos(g).is_valid, -g.area)):
         try:
             if _area_fora(nova, a, b, tol) <= tol:
                 return nova
@@ -326,7 +328,7 @@ def intersecao_dentro(a, b):
     for x, y, opcoes in ((a, b, {}), (b, a, {}), (a, b, {"grid_size": grade})):
         try:
             nova = so_poligonos(shapely.intersection(x, y, **opcoes))
-            if _area_fora(nova, a, b, tol) <= tol:
+            if nova.is_valid and _area_fora(nova, a, b, tol) <= tol:
                 return nova
         except shapely.errors.GEOSException:
             continue

@@ -379,3 +379,21 @@ def test_intersecao_dentro_recusa_a_que_sai_da_area(monkeypatch):
         shapely, "intersection", lambda x, y, **k: a if x is a and not k else certa(x, y, **k)
     )
     assert pe.intersecao_dentro(a, b).area == pytest.approx(5000)
+
+
+@pytest.mark.parametrize("conta", [pe.intersecao_conferida, pe.intersecao_dentro])
+def test_intersecao_recusa_pedaco_repetido(monkeypatch, conta):
+    """Um pedaco repetido esta dentro das duas areas, mas conta duas vezes."""
+    a, b = shapely.box(0, 0, 100, 100), shapely.box(50, 0, 200, 100)
+    certa = shapely.intersection
+
+    def repete(x, y, grid_size=None, **k):
+        r = certa(x, y, grid_size=grid_size, **k)
+        if grid_size is None and isinstance(r, shapely.Polygon) and r.area == 5000:
+            return shapely.MultiPolygon([r, shapely.box(60, 10, 70, 20)])
+        return r
+
+    monkeypatch.setattr(shapely, "intersection", repete)
+    assert shapely.intersection(a, b).area == 5100
+    assert pe._area_fora(shapely.intersection(a, b), a, b) <= 0.1  # so olhar dentro nao basta
+    assert conta(a, b).area == pytest.approx(5000)
