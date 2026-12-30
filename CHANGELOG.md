@@ -9,6 +9,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Validador da Dataprev rodado em 16 dos 705 municípios: as duas camadas passam em todos (`docs/estado_inteiro.md`).
 - Vídeos: pronúncia de "Dataprev" e do nome do projeto no começo da frase.
 
+### Corrigido
+
+- **`aplicar` parava num município do Maranhão, em outro computador.** A biblioteca geométrica (GEOS 3.14.1) dizia que triângulos inteiros dentro da mancha estavam fora, e a conferência recusava a interseção certa. A checagem final barrou o resultado, e nada errado foi gravado. A sobra apontada por ela agora é medida de novo por uma conta própria.
+
 ## [1.5.1] - 2026-12-29
 
 Os 705 municípios dos quatro estados foram refeitos com este código: 704 têm os mesmos números da 1.5.0, e um do Maranhão tem 0,07 ha a mais.
