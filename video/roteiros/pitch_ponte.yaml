@@ -28,5 +28,5 @@ cenas:
   texto: 'O país inteiro tem dados do PRODES. A ponte já rodou nos duzentos e dezessete municípios do Maranhão, em menos de três horas, num servidor gratuito. Foi um ensaio, sem revisão humana: dois falharam de primeira, e corrigimos. Não há licença paga nem fornecedor exclusivo. O próximo passo, na Fase 2, é testar com quem analisa o Cadastro, medindo o tempo que a revisão leva e a qualidade do mapa final.'
   pausa: 0.4
 - html: ../slides/pitch_ponte/s9.html
-  texto: 'Radar de Mapa Desatualizado: o que o satélite já viu, levado a um mapa de referência, com uma pessoa decidindo.'
+  texto: 'O Radar de Mapa Desatualizado: o que o satélite já viu, levado a um mapa de referência, com uma pessoa decidindo.'
   pausa: 1.0

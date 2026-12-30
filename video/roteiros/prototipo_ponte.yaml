@@ -25,5 +25,5 @@ cenas:
   texto: O código é público, com testes automáticos. A ponte também rodou num município do Espírito Santo, com outro mapa de referência.
   pausa: 0.4
 - html: ../saida/quadros_ponte/fecho.html
-  texto: 'Radar de Mapa Desatualizado. Indício de perda não prova irregularidade: quem decide é o órgão ambiental.'
+  texto: 'O Radar de Mapa Desatualizado. Indício de perda não prova irregularidade: quem decide é o órgão ambiental.'
   pausa: 1.0
