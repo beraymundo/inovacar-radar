@@ -51,6 +51,16 @@ Na segunda rodada, os 217 terminaram sem falha, já com o DETER da Amazônia.
 
 Dos 17 municípios medidos antes, 14 deram os mesmos números. Em dois, a perda registrada é a mesma, e apareceu um alerta novo entre as propostas. No outro, a primeira medida tinha usado o ano de 2013 para um mapa de 2020; o valor corrigido, publicado em `docs/amostra_municipios.md`, é igual ao do estado.
 
+### Repetição em outro computador
+
+Em 30/12/2026, o estado foi refeito do zero, com downloads novos, num computador com Windows 11, processador i9-13900K e 32 GB de memória.
+
+- **Resultado:** 216 dos 217 municípios deram os mesmos números do servidor do GitHub: vegetação, perda registrada, manchas, área aceita e área retirada. No outro, só a área retirada mudou, em 0,01 ha de 42.507,73 ha. Foram comparados os números, não os contornos.
+- **Tempo:** 3 h 58 min, com 6 cálculos ao mesmo tempo. O maior pico de memória de um processo foi de 3,0 GB.
+- **Falhas:** dois municípios pararam e foram refeitos em 3 min 27 s. Num, o servidor do INPE não respondeu. No outro, a conferência recusou uma conta certa, por um defeito da biblioteca geométrica que não tinha aparecido no servidor. Nada errado foi gravado, e os dois foram refeitos com a correção.
+
+A repetição mostra que o programa dá o mesmo resultado em outra máquina. Não confere o método nem as manchas em campo.
+
 ### Limites
 
 - São 217 resultados separados, não um mapa único do estado. Alerta cortado por divisa perde os pedaços menores que 1 ha (`docs/regiao_contigua.md`).
