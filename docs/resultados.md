@@ -260,6 +260,23 @@ A mesma medida, nos 124 municípios do Maranhão em que o Cerrado predomina, inc
 
 Continua misto. **O ganho de exatidão continua sem prova.** No mesmo dia, o validador da Dataprev aprovou as duas camadas nos 217 municípios do estado.
 
+## Ponte: primeira revisão por uma pessoa (31/12/2026)
+
+Uma pessoa revisou as 60 manchas de uma amostra sorteada em 24/12/2026, em Lagoa do Mato: 30 com aviso de perda antiga e 30 sem. **É o autor do projeto, que não é analista do CAR**, num celular, sem treino e sem outra pessoa conferindo. Serve para testar a página, não para medir a qualidade das fontes nem o tempo de uma equipe estadual.
+
+| | |
+|---|---|
+| Tempo por mancha | mediana de 3 s, média de 5,1 s, máximo de 28 s; cerca de 5 minutos no total |
+| Aceitas / recusadas | 16 / 44 |
+| Com aviso de perda antiga | 5 aceitas, 25 recusadas |
+| Sem aviso | 11 aceitas, 19 recusadas |
+| Motivos das recusas | sem mudança visível: 30; a vegetação voltou: 12; limite errado: 2 |
+| Por fonte principal (aceitas / recusadas) | PRODES 15 / 29; DETER 1 / 6; radar 0 / 9 |
+
+**O que o teste mostrou.** Várias perdas antigas foram recusadas como "sem mudança visível" embora o terreno apareça aberto nas duas imagens. Nesses casos as duas imagens são posteriores à perda, e o mapa de referência é anterior a elas: a falta de mudança entre as imagens não desmente a perda. A página perguntava pela mudança, quando devia perguntar se ainda há vegetação natural ali. Parte das recusas é, portanto, efeito da página, e **a taxa de recusa deste teste não deve ser usada**. A pergunta da página será corrigida.
+
+O tempo também é otimista: três segundos bastam para olhar, não para uma decisão técnica com consequência. O tempo de uma analista continua sem medida.
+
 ## Pendências e observações
 
 - Rodada atual com 41% menos hectares que a validação: investigado, ver parágrafo "Por que a atual detecta menos". Falta só decidir se entra a época intermediária 2025.
