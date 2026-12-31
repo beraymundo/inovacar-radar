@@ -48,6 +48,8 @@ def quadro_validador() -> None:
         "<div class=faixa></div>"
         '<div style="position:absolute;left:120px;right:120px;top:44px">'
         '<h2 style="font-size:52px;margin:0 0 14px">Funciona de ponta a ponta</h2>'
+        '<p style="position:absolute;right:0;top:0;margin:0;font-size:30px;color:#5a4300;'
+        'font-weight:700">Saída de outra rodada da demonstração,<br>com 2 manchas aceitas</p>'
         f"<pre>$ inovacar ponte aplicar ... --validador validator.py\n{saida}</pre>"
         '<p style="font-size:30px;margin:12px 0 14px;color:#5b4408;font-weight:700">'
         "2 camadas aprovadas; base parcial. Para o conjunto completo, faltam as outras camadas "
