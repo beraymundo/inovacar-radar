@@ -400,12 +400,8 @@ def _tem(v) -> bool:
     return v is not None and not pd.isna(v) and str(v) != ""
 
 
-def _posterior(p, fim: date) -> bool:
-    """A primeira evidencia da perda e de depois do fim da imagem?
-
-    Vale a data mais antiga entre a imagem do PRODES e o primeiro alerta do DETER; so com
-    radar, o fim da janela de deteccao.
-    """
+def _datas_evidencia(p) -> list[date]:
+    """Datas das fontes oficiais; sem elas, o fim da janela do radar."""
 
     def _datas(*valores):
         saida = []
@@ -416,8 +412,48 @@ def _posterior(p, fim: date) -> bool:
                 continue
         return saida
 
-    datas = _datas(p.prodes_data_imagem, p.deter_data_inicio) or _datas(p.radar_fim)
+    return _datas(p.prodes_data_imagem, p.deter_data_inicio) or _datas(p.radar_fim)
+
+
+def _posterior(p, fim: date) -> bool:
+    """A primeira evidencia da perda e de depois do fim da imagem?
+
+    Vale a data mais antiga entre a imagem do PRODES e o primeiro alerta do DETER; so com
+    radar, o fim da janela de deteccao.
+    """
+
+    datas = _datas_evidencia(p)
     return min(datas) > fim if datas else int(p.ano) > pe.ano_ciclo(fim)
+
+
+def _antes_posterior(p, fim: date) -> bool:
+    """A imagem "antes" (que termina em `fim`) pode ser posterior à perda?
+
+    Vale a primeira evidência da perda (imagem do PRODES, alerta do DETER ou, só com radar,
+    o fim da janela); sem data nenhuma, o ano da perda.
+    """
+    datas = _datas_evidencia(p)
+    return min(datas) <= fim if datas else int(p.ano) < pe.ano_ciclo(fim)
+
+
+def _pergunta_html(tem_antes: bool, tem_depois: bool, duas: bool) -> str:
+    """A pergunta do cartão: o que há hoje dentro do contorno, e não "mudou?"."""
+    if tem_depois:
+        pergunta = "Na imagem mais recente, a vegetação natural sumiu dentro do contorno?"
+    else:
+        falta = "Falta a imagem mais recente." if tem_antes else "Sem imagem aqui."
+        pergunta = (
+            f"{falta} A vegetação natural sumiu dentro do contorno? "
+            "Confira em outra fonte antes de decidir."
+        )
+    nota = ""
+    if duas:
+        nota = (
+            '<span class="duas">As duas imagens podem ser posteriores à perda. Se a área está '
+            "aberta nas duas, a perda se confirma.</span>"
+        )
+    como = "<span>Sim: aceitar. Não: recusar.</span>"
+    return f'<p class="pergunta"><b>{pergunta}</b> {como}{nota}</p>'
 
 
 def _fontes_html(p) -> str:
@@ -460,8 +496,12 @@ def _figura(rotulo: str, periodo: str, uri: str | None, caminho: str, nota: str)
     )
 
 
-def _cartao(p, n: int, total: int, figuras: str, escala: str) -> str:
+def _cartao(
+    p, n: int, total: int, figuras: str, escala: str, tem: tuple, antes_posterior: bool
+) -> str:
     avisos = pe.lista_avisos(p.a_conferir)
+    # a confirmação da recusa só faz sentido quando há as duas imagens para olhar
+    duas = all(tem) and (antes_posterior or "pode_ter_voltado" in avisos)
     lista = "".join(f"<li>{escape(pe.AVISOS.get(a, a))}</li>" for a in avisos)
     bloco_avisos = f'<ul class="avisos">{lista}</ul>' if lista else ""
     motivo = p.motivo if _tem(p.motivo) else ""
@@ -475,11 +515,13 @@ def _cartao(p, n: int, total: int, figuras: str, escala: str) -> str:
     ident = escape(p.id_mancha)
     return f"""<article class="cartao" tabindex="-1" data-id="{ident}" data-ha="{p.area_ha:.4f}"
  data-fonte="{escape(p.fonte_principal)}" data-voltou="{int("pode_ter_voltado" in avisos)}"
+ data-duas="{int(duas)}"
  data-situacao="{escape(p.situacao)}" data-motivo="{escape(motivo)}"
  data-quando="{escape(quando)}" data-modo="{escape(modo)}" aria-label="Mancha {ident}">
 <header><span class="ordem">{n} de {total}</span><span class="ha">{_numero(p.area_ha)} ha</span>
 <span class="fontes">{escape(str(p.fontes).replace("RADAR", "Radar").replace("+", " + "))}</span>
 <code>{ident}</code><span class="selo"></span></header>
+{_pergunta_html(*tem, duas)}
 <div class="corpo"><div class="imagens">{figuras}</div>
 <div class="painel">{_fontes_html(p)}{bloco_avisos}
 <div class="acoes"><button type="button" class="aceitar">Aceitar <kbd>A</kbd></button>
@@ -489,6 +531,10 @@ def _cartao(p, n: int, total: int, figuras: str, escala: str) -> str:
 <span class="outro" hidden><input type="text" maxlength="{MAX_TEXTO - 7}"
  placeholder="Descreva em poucas palavras" aria-label="Outro motivo">
 <button type="button" class="confirmar">Confirmar</button></span></div>
+<div class="confirma" hidden><p>Antes de recusar: o que há dentro do contorno nas imagens?</p>
+<button type="button" class="aberta">A área está aberta nas duas (aceitar) <kbd>A</kbd></button>
+<button type="button" class="com-vegetacao">Há vegetação nas duas (recusar) <kbd>V</kbd></button>
+<button type="button" class="voltar">Voltar <kbd>Esc</kbd></button></div>
 <p class="decisao" aria-live="polite"></p><p class="escala">{escape(escala)}</p>
 </div></div></article>"""
 
@@ -571,7 +617,7 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
         for k, src in abertos.items():
             geoms[k] = list(sel.geometry.to_crs(src.crs))
         for n, p in enumerate(sel.itertuples(), start=1):
-            figuras, escala = [], ""
+            figuras, escala, tem, antes_posterior = [], "", [], False
             for k, rotulo in (("antes", "Antes"), ("depois", "Depois")):
                 uri, caminho, periodo, nota = None, "", "sem imagem", ""
                 if abertos:
@@ -601,8 +647,13 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
                             nota = "A perda pode ser posterior a esta imagem."
                         if feito["nuvem"] > 10:
                             nota = f"{nota} Parte da imagem tem nuvem.".strip()
+                tem.append(bool(uri))
+                if k == "antes" and uri and fim:
+                    antes_posterior = _antes_posterior(p, fim)
                 figuras.append(_figura(rotulo, periodo, uri, caminho, nota))
-            cartoes.append(_cartao(p, n, len(sel), "".join(figuras), escala))
+            cartoes.append(
+                _cartao(p, n, len(sel), "".join(figuras), escala, tuple(tem), antes_posterior)
+            )
     finally:
         for src in abertos.values():
             src.close()
@@ -672,9 +723,10 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
 <button type="button" id="lote">Aceitar as pendentes deste filtro</button>
 <button type="button" id="exportar">Exportar decisões (CSV)</button>
 </div>
-<p class="ajuda"><kbd>J</kbd>/<kbd>K</kbd> próxima e anterior, <kbd>A</kbd> aceitar,
-<kbd>R</kbd> recusar e <kbd>1</kbd> a <kbd>{len(pe.MOTIVOS)}</kbd> para o motivo,
-<kbd>L</kbd> limpar. As teclas valem para o cartão destacado.<span id="pendencias"></span>
+<p class="ajuda"><span class="dicas"><kbd>J</kbd>/<kbd>K</kbd> próxima e anterior,
+<kbd>A</kbd> aceitar, <kbd>R</kbd> recusar e <kbd>1</kbd> a <kbd>{len(pe.MOTIVOS)}</kbd> para o
+motivo, <kbd>L</kbd> limpar. As teclas valem para o cartão destacado.</span><span
+ id="pendencias"></span>
 <span id="recado" role="status"></span></p>
 </div>
 <div id="proposta" hidden data-todas="{escape(json.dumps(todas, separators=(",", ":")))}"></div>
@@ -778,6 +830,16 @@ dd{margin:0}
 .motivo.escolhido{background:#9b2c2c;color:#fff;border-color:#9b2c2c}
 .outro{display:flex;gap:6px}
 .outro input{flex:1;min-width:0}
+.pergunta{margin:0 0 8px;font-size:17px}
+.pergunta span{font-size:14px;color:#444c46}
+.pergunta .duas{display:block;margin-top:4px;padding:6px 10px;background:#dceaff;
+ border:1px solid #0a4a9e;border-radius:6px;color:#08336b;font-weight:600}
+.confirma{margin-top:8px;display:flex;flex-direction:column;gap:6px;padding:8px 10px;
+ border:2px solid #0a4a9e;border-radius:6px;background:#dceaff}
+.confirma p{margin:0;font-weight:700;font-size:14px}
+.confirma .aberta{border-color:#1b6b3a;color:#14522c}
+.confirma .com-vegetacao{border-color:#9b2c2c;color:#852424}
+.confirma .voltar{border-width:1px;border-color:#8b938d;color:#333;font-weight:500}
 .decisao{margin:8px 0 0;font-size:14px;font-weight:600}
 .escala{margin:6px 0 0;font-size:13px;color:#444c46}
 footer{max-width:1560px;margin:0 auto;padding:6px 24px 30px;font-size:14px;color:#333}
@@ -790,7 +852,21 @@ footer{max-width:1560px;margin:0 auto;padding:6px 24px 30px;font-size:14px;color
 @media (max-width:1000px){.corpo{grid-template-columns:1fr}.topo{position:static}}
 @media (max-width:560px){.totais{width:100%;gap:6px}
  .total{flex:1 1 0;min-width:0;padding:3px 8px;grid-template-columns:minmax(0,1fr)}
- .total span{grid-column:auto}}
+ .total span{grid-column:auto}
+ .topo{padding:6px 10px 4px}main{padding:8px}footer{padding:6px 10px 24px}
+ .cartao{padding:8px 8px 12px;border-left-width:6px}
+ .linha2{gap:8px}.linha2 label{flex:1 1 100%;min-width:0}
+ .linha2 select{flex:1;min-width:0;min-height:44px}
+ .resp input{min-height:44px}
+ .linha2 button{flex:1 1 100%;min-height:48px}
+ .linha2 .marca{min-height:44px}.marca input{width:24px;height:24px}
+ kbd,.dicas{display:none}
+ .imagens{flex-direction:column;align-items:center}
+ figure{flex:none;width:100%;max-width:520px}
+ .acoes button{min-height:56px;font-size:19px}
+ .acoes .limpar{min-height:44px}
+ .motivo,.confirma button,.outro button,.outro input{min-height:48px;font-size:16px}
+ code{overflow-wrap:anywhere}}
 """
 
 # Sem nenhum dado aqui: a pagina le tudo dos atributos data-* (ja escapados no HTML).
@@ -887,7 +963,8 @@ function pintar(c) {
   var s = c.dataset.situacao, m = c.dataset.motivo;
   c.querySelector(".selo").textContent = NOMES[s];
   var painel = c.querySelector(".motivos");
-  painel.hidden = !(s === "recusada" || c.dataset.pedindo);
+  painel.hidden = !(s === "recusada" || c.dataset.pedindo) || !!c.dataset.confirmando;
+  c.querySelector(".confirma").hidden = !c.dataset.confirmando;
   painel.querySelectorAll(".motivo").forEach(function (b) {
     var k = b.dataset.motivo;
     b.classList.toggle("escolhido", s === "recusada" && (m === k || m.indexOf(k + ":") === 0));
@@ -898,6 +975,7 @@ function pintar(c) {
     texto = c.dataset.modo === "lote" ? "Aceita em lote." : "Aceita.";
   }
   if (c.dataset.pedindo) { texto = "Escolha o motivo para registrar a recusa."; }
+  if (c.dataset.confirmando) { texto = "Nada foi mudado ainda: escolha uma das opções."; }
   c.querySelector(".decisao").textContent = texto;
 }
 function agora() {
@@ -914,6 +992,7 @@ function decidir(c, situacao, motivo, modo) {
   c.dataset.quando = situacao === "pendente" ? "" : agora();
   c.dataset.modo = situacao === "pendente" ? "" : (modo || "individual");
   delete c.dataset.pedindo;
+  delete c.dataset.confirmando;
   c.querySelector(".outro").hidden = true;
   recado.textContent = "";
   var id = c.dataset.id, p = PROP[id];
@@ -927,7 +1006,16 @@ function decidir(c, situacao, motivo, modo) {
   gravar();
   pintar(c); totais(); pendencias();
 }
+// desiste do motivo ou da confirmacao, sem decidir nada
+function desistir(c) {
+  delete c.dataset.pedindo;
+  delete c.dataset.confirmando;
+  c.querySelector(".outro").hidden = true;
+  pintar(c);
+  marcar(c, false);
+}
 function pedirMotivo(c) {
+  delete c.dataset.confirmando;
   c.dataset.pedindo = "1";
   pintar(c);
   marcar(c, false);
@@ -939,6 +1027,16 @@ function escolherMotivo(c, k) {
     pintar(c);
     c.querySelector(".outro").hidden = false;
     c.querySelector(".outro input").focus();
+    return false;
+  }
+  if (k === "sem_mudanca_visivel" && c.dataset.duas === "1") {
+    // as duas imagens podem ser posteriores a perda: "nao mudou" nao basta para recusar
+    c.dataset.pedindo = "1";
+    c.dataset.confirmando = "1";
+    c.querySelector(".outro").hidden = true;
+    pintar(c);
+    marcar(c, false);
+    c.querySelector(".confirma").scrollIntoView({block: "nearest"});
     return false;
   }
   decidir(c, "recusada", k);
@@ -1063,6 +1161,10 @@ cartoes.forEach(function (c) {
     else if (b.classList.contains("limpar")) { decidir(c, "pendente"); }
     else if (b.classList.contains("motivo")) { escolherMotivo(c, b.dataset.motivo); }
     else if (b.classList.contains("confirmar")) { confirmarOutro(c); }
+    else if (b.classList.contains("aberta")) { decidir(c, "aceita"); marcar(c, false); }
+    else if (b.classList.contains("com-vegetacao")) {
+      decidir(c, "recusada", "sem_mudanca_visivel"); marcar(c, false);
+    } else if (b.classList.contains("voltar")) { desistir(c); }
   });
   c.querySelector(".outro input").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter") { ev.preventDefault(); confirmarOutro(c); }
@@ -1079,10 +1181,11 @@ document.addEventListener("keydown", function (ev) {
   else if (k === "k" || k === "arrowleft") { ev.preventDefault(); mover(-1); }
   else if (k === "c") { document.getElementById("ver-contorno").click(); }
   else if (!atual || atual.hidden) { return; }
-  else if (k === "escape") { delete atual.dataset.pedindo; pintar(atual); marcar(atual, false); }
+  else if (k === "escape") { desistir(atual); }
   else {
     var numero = /^[1-9]$/.test(k) && !atual.querySelector(".motivos").hidden;
-    if (!numero && k !== "a" && k !== "r" && k !== "l") { return; }
+    var vegetacao = k === "v" && !!atual.dataset.confirmando;
+    if (!numero && !vegetacao && k !== "a" && k !== "r" && k !== "l") { return; }
     ev.preventDefault();
     if (ev.repeat) { return; }              // tecla presa nao decide em serie
     if (!visto(atual)) {                    // fora da tela: so mostra, sem decidir
@@ -1099,6 +1202,7 @@ function tecla(k) {
   if (k === "a") { decidir(atual, "aceita"); mover(1); }
   else if (k === "r") { pedirMotivo(atual); }
   else if (k === "l") { decidir(atual, "pendente"); }
+  else if (k === "v") { decidir(atual, "recusada", "sem_mudanca_visivel"); mover(1); }
   else {
     var b = atual.querySelectorAll(".motivo")[Number(k) - 1];
     if (b && escolherMotivo(atual, b.dataset.motivo)) { marcar(atual, false); mover(1); }

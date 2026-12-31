@@ -484,3 +484,90 @@ def test_modelo_antigo_nao_desfaz_decisoes(projeto):
     pr.importar_decisoes(pasta, _csv(projeto, [(_ids(projeto)[0], "aceita")]))
     with pytest.raises(ValueError, match="voltariam a pendente"):
         pr.importar_decisoes(pasta, modelo)
+
+
+# --- a pergunta do cartao e a recusa quando as duas imagens podem ser posteriores -----------
+
+
+def _cartoes_html(html: str) -> dict[str, str]:
+    partes = re.findall(r'<article class="cartao".*?</article>', html, re.S)
+    return {re.search(r'data-id="([^"]+)"', p).group(1): p for p in partes}
+
+
+def test_pergunta_e_nota_das_duas_imagens(projeto):
+    cfg, pasta = projeto["cfg"], projeto["pasta"]
+    sem = pr.gerar_pagina(cfg, pasta).read_text(encoding="utf-8")
+    assert sem.count("Sem imagem aqui. A vegetação natural sumiu") == 4
+    assert 'data-duas="1"' not in sem and "As duas imagens podem" not in sem
+
+    _rasters(projeto)  # "antes" termina em 31/08/2024
+    html = pr.gerar_pagina(cfg, pasta).read_text(encoding="utf-8")
+    assert html.count("Na imagem mais recente, a vegetação natural sumiu") == 4
+    fontes = pe.ler_proposta(pasta).set_index("id_mancha")
+    marcados = {
+        fontes.loc[i, "prodes_data_imagem"]
+        for i, c in _cartoes_html(html).items()
+        if 'data-duas="1"' in c and "As duas imagens podem" in c
+    }
+    assert marcados == {"2022-08-01"}  # só a perda anterior à imagem "antes"
+    assert html.count('data-duas="1"') == 1
+
+
+def test_aviso_de_perda_antiga_pede_confirmacao_mesmo_sem_data_anterior(projeto):
+    _rasters(projeto)
+    proposta = pe.ler_proposta(projeto["pasta"])
+    deter = proposta.index[proposta["fonte_principal"] == "DETER"][0]
+    proposta.loc[deter, "a_conferir"] = "pode_ter_voltado"
+    pe.gravar_proposta(proposta, projeto["pasta"])
+    html = pr.gerar_pagina(projeto["cfg"], projeto["pasta"]).read_text(encoding="utf-8")
+    assert html.count('data-duas="1"') == 2
+
+
+@pytest.mark.skipif(not Path(CHROME).exists(), reason="sem Chrome para o teste de navegador")
+def test_sem_mudanca_visivel_pede_confirmacao(projeto, tmp_path):
+    _rasters(projeto)
+    passos = _passos(
+        projeto,
+        tmp_path,
+        """
+    var i = Array.from(c).findIndex(function (x) { return x.dataset.duas === "1"; });
+    function estado() {
+      passos.push(c[i].dataset.situacao + " " + (c[i].dataset.motivo || "-") + " " +
+        (c[i].querySelector(".confirma").hidden ? "fechada" : "aberta"));
+    }
+    ver(i); c[i].focus();
+    tecla("r"); tecla("1"); estado();
+    tecla("1"); estado();                       // apertar o numero de novo nao decide
+    tecla("Escape"); estado();
+    ver(i); c[i].focus(); tecla("r"); tecla("1"); tecla("v"); estado();
+    c[i].querySelector(".limpar").click(); ver(i); c[i].focus();
+    tecla("r"); tecla("1"); tecla("a"); estado();
+    c[i].querySelector(".limpar").click();
+    c[i].querySelector(".recusar").click();
+    c[i].querySelector('[data-motivo="sem_mudanca_visivel"]').click(); estado();
+    c[i].querySelector(".aberta").click(); estado();
+    c[i].querySelector(".recusar").click();
+    c[i].querySelector('[data-motivo="sem_mudanca_visivel"]').click();
+    c[i].querySelector(".com-vegetacao").click(); estado();
+    """,
+    )
+    assert passos == [
+        "pendente - aberta",
+        "pendente - aberta",
+        "pendente - fechada",
+        "recusada sem_mudanca_visivel fechada",
+        "aceita - fechada",
+        "pendente - aberta",
+        "aceita - fechada",
+        "recusada sem_mudanca_visivel fechada",
+    ]
+
+
+@pytest.mark.skipif(not Path(CHROME).exists(), reason="sem Chrome para o teste de navegador")
+def test_sem_as_duas_imagens_recusa_direto(projeto, tmp_path):
+    passos = _passos(
+        projeto,
+        tmp_path,
+        'ver(0); c[0].focus(); tecla("r"); tecla("1"); passos.push(c[0].dataset.situacao);',
+    )
+    assert passos == ["recusada"]

@@ -71,6 +71,8 @@ O `epsg` precisa ser uma projeção em metros. Ao terminar, o `propor` mostra o 
 
 ## O que a analista decide
 
+A pergunta de cada cartão é sobre o estado de hoje: **na imagem mais recente, a vegetação natural sumiu dentro do contorno?** Não é "mudou entre as duas imagens?". O mapa de referência é mais antigo que as imagens: numa perda antiga, as duas podem já mostrar a área aberta, e isso confirma a perda. Quando as duas imagens podem ser posteriores à perda, o cartão avisa, e escolher o motivo "sem mudança visível" abre uma confirmação: "A área está aberta nas duas" (a mancha fica aceita) ou "Há vegetação nas duas" (recusada, com o motivo `sem_mudanca_visivel`). Os códigos de motivo e o CSV não mudaram.
+
 Para cada mancha: **aceitar**, **recusar** (com motivo: sem mudança visível, a vegetação voltou, fogo sem corte, limite errado, outro) ou deixar pendente. Nada é aplicado sem decisão. Importar um CSV que devolveria manchas já decididas a pendente é recusado, a não ser com `--reabrir`. Não há "aceitar tudo" na linha de comando.
 
 Avisos que acompanham as manchas:
