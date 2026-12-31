@@ -6,6 +6,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+- `ponte servir` no celular: uma mancha por vez, a imagem alterna entre antes e depois com um toque, os botões ficam presos embaixo e a próxima pendente aparece sozinha. No computador nada muda.
 - `ponte servir --links-simples`: endereços `/analista` e `/painel`, sem código, para testes numa rede de confiança. O padrão continua com código no link.
 - Importar decisões avisa quantas perdas antigas vieram aceitas em lote num CSV feito à mão.
 - `scripts/conferir_estado.py resumo` mede também só a área retirada: nos municípios de Cerrado do Maranhão, o MapBiomas 2024 não vê vegetação em 68,3% dela, contra 8,4% no resto do mapa (`docs/exatidao_estado.md`).

@@ -737,7 +737,7 @@ def montar_pagina(
     corpo = "".join(cartoes) or f'<p class="vazio">{vazio}</p>'
     rodape = _rodape(ponte, anos, bool(imagens or anos_recortes))
     csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
-    atributos, script = "", ""
+    atributos, script, css = "", "", _CSS
     responsavel = (
         f'<label class="resp">Responsável <input id="responsavel" type="text" '
         f'maxlength="{MAX_TEXTO}"\n placeholder="apelido ou setor (sem nome nem CPF)"></label>'
@@ -757,12 +757,13 @@ def montar_pagina(
             '<span id="estado-servidor" role="status">Cada decisão é gravada no servidor.</span>'
         )
         script = f"<script>{servidor['script']}</script>"
+        css += servidor["css"]
     return f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy"
  content="{csp}">
-<title>{escape(titulo)}</title><style>{_CSS}</style></head>
+<title>{escape(titulo)}</title><style>{css}</style></head>
 <body data-chave="{chave}"{atributos}>
 <div class="topo">
 <div class="linha1"><div class="titulo"><h1>{escape(titulo)}</h1>

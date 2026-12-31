@@ -109,6 +109,7 @@ Como o trabalho é dividido:
 
 - Cada mancha do lote fica reservada para quem a recebeu, para duas pessoas não revisarem a mesma. A reserva expira depois de `--reserva-horas` sem a pessoa decidir ou recarregar a página.
 - "Pegar mais" traz outro lote e tira da tela as já decididas. Para com três lotes pendentes.
+- No celular aparece uma mancha por vez: um toque na imagem alterna antes e depois, e a próxima pendente vem depois de cada decisão. Filtros e totais ficam em "Opções".
 - Mancha sem imagem continua podendo ser decidida, com o aviso no cartão.
 
 **Onde as decisões ficam.** Cada uma é gravada na hora em `decisoes_servidor.csv`, na pasta da ponte, no mesmo formato que `ponte revisar --decisoes` aceita, com a data do servidor. Elas chegam à proposta quando quem coordena usa "Importar as decisões agora" ou quando o comando é encerrado com Ctrl+C; a importação é a mesma do CSV, e o arquivo usado é guardado como `decisoes_servidor_importado_<data>.csv`. Se a janela for fechada de outro jeito, o arquivo continua lá: o próximo `servir` o retoma, ou importe-o com `revisar --decisoes`. **O site nunca altera o mapa:** a versão nova só sai de `ponte aplicar`.

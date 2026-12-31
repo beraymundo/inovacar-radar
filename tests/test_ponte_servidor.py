@@ -325,6 +325,7 @@ def test_rotas_e_cabecalhos(site, projeto):
     assert status == 200 and html.count('<article class="cartao"') == 2
     assert 'data-servidor="1"' in html and "connect-src 'self'" in html
     assert 'id="exportar"' not in html and 'id="mais"' in html
+    assert ".celular .acoes{position:fixed" in html and "max-width:560px" in html
     assert not re.search(r"(src|href)\s*=\s*[\"']?\s*(https?:)?//", html)
     assert _http(site, raiz + "painel")[0] == 200
     assert _http(site, f"/{site.codigo}")[0] == 302
@@ -402,6 +403,7 @@ def test_porta_ocupada(site, tmp_path):
 def test_pagina_local_nao_muda_com_o_servidor(projeto):
     html = pr.gerar_pagina(projeto["cfg"], projeto["pasta"]).read_text(encoding="utf-8")
     assert "connect-src" not in html and "data-servidor=" not in html
+    assert ".celular" not in html
     assert 'id="exportar"' in html and 'id="mais"' not in html and html.count("<script>") == 1
 
 

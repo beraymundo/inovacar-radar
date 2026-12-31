@@ -663,6 +663,196 @@ document.getElementById("mais").addEventListener("click", function () {
 )
 
 
+# no celular, uma mancha por vez: imagem única que alterna e botões presos embaixo
+_CSS_CELULAR = """
+.barra,.epocas,.fim,.cancelar{display:none}
+.celular .barra{display:flex;gap:6px;align-items:center;position:sticky;top:0;z-index:6;
+ background:#1d3527;color:#fff;padding:5px 8px}
+.celular .barra button{min-width:46px;min-height:42px;padding:4px 10px;font-size:16px;
+ background:transparent;color:#fff;border:1px solid #86a08f}
+.celular .barra button:disabled{opacity:.35}
+.celular .barra .onde{flex:1;text-align:center;font-weight:700;font-size:15px;line-height:1.2}
+.celular .barra small{display:block;font-weight:400;font-size:12px}
+.celular .faixa{background:#fff;padding:2px 10px;min-height:22px;font-size:12px;text-align:center}
+.celular .faixa #estado-servidor{font-size:12px}
+.celular .faixa #recado{margin:0;font-size:13px;display:block}
+.celular .topo{display:none}
+.celular.opcoes .topo{display:block;position:static}
+.celular.opcoes .acoes{display:none}
+.celular .topo .titulo{flex:1 1 100%}
+.celular main{padding:0 0 96px}
+.celular footer{padding-bottom:110px;font-size:12px}
+.celular .cartao{border:0;border-radius:0;margin:0;padding:6px 12px 10px}
+.celular .cartao.fora{display:none}
+.celular .cartao.atual{box-shadow:none}
+.celular .cartao header,.celular .cartao.atual header{background:none;margin:0 0 2px;gap:2px 12px}
+.celular .cartao .ordem,.celular .cartao code{display:none}
+.celular .ha{font-size:19px}
+.celular .fontes{font-size:14px}
+.celular .selo{font-size:13px}
+.celular .cartao[data-situacao=pendente] .selo{display:none}
+.celular .pergunta{font-size:15px;line-height:1.25;margin:0 0 6px}
+.celular .pergunta>span:not(.duas){display:none}
+.celular .pergunta .duas{font-size:12.5px;padding:3px 8px;line-height:1.3}
+.celular .corpo{display:block}
+.celular .epocas{display:flex;margin:0 auto 6px;max-width:520px}
+.celular .epocas button{flex:1;min-height:42px;padding:2px 6px;border-radius:0;font-size:15px}
+.celular .epocas button:first-child{border-radius:8px 0 0 8px;border-right:0}
+.celular .epocas button:last-child{border-radius:0 8px 8px 0}
+.celular .epocas .ligado{background:#1d3527;color:#fff}
+.celular .imagens{display:block}
+.celular figure{display:none;margin:0 auto 8px;
+ width:clamp(215px,calc(100vh - 380px),100%);max-width:100%}
+@supports(height:1dvh){.celular figure{width:clamp(215px,calc(100dvh - 380px),100%)}}
+.celular .ver-antes figure:first-child,.celular .ver-depois figure:last-child{display:block}
+.celular figcaption{font-size:13px;margin-bottom:2px;text-align:center}
+.celular figcaption b{display:none}
+.celular .acoes{position:fixed;left:0;right:0;bottom:0;z-index:7;background:#fff;
+ padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #c3c9c2;
+ grid-template-columns:1fr 1fr}
+.celular .acoes button{min-height:58px;line-height:1.15;font-size:19px;padding:4px}
+.celular .acoes .recusar{order:-1}
+.celular .aceitar::after,.celular .recusar::after{display:block;font-size:12px;font-weight:500}
+.celular .aceitar::after{content:"sim, sumiu"}
+.celular .recusar::after{content:"não sumiu"}
+.celular .cartao[data-situacao=pendente] .limpar{display:none}
+.celular .acoes .limpar{min-height:38px}
+.celular .motivos,.celular .confirma{display:none}
+.celular .cartao[data-pedindo] .motivos,.celular .cartao[data-confirmando] .confirma{display:flex;
+ position:fixed;left:0;right:0;bottom:0;z-index:8;margin:0;gap:8px;background:#fff;
+ padding:14px 12px calc(14px + env(safe-area-inset-bottom));border:0;border-radius:14px 14px 0 0;
+ box-shadow:0 0 0 100vmax rgba(0,0,0,.45);max-height:85vh;overflow:auto}
+.celular .motivos p,.celular .confirma p{font-size:17px}
+.celular .motivo,.celular .confirma button,.celular .outro button,.celular .outro input{
+ min-height:48px;font-size:16px}
+.celular .cancelar{display:block;min-height:44px;border-width:1px;border-color:#8b938d;color:#333}
+.celular kbd,.celular .dicas{display:none}
+.celular .fim.mostra{display:block;padding:40px 20px;text-align:center;font-size:18px}
+.celular .fim button{width:100%;min-height:54px;margin-top:14px;font-size:18px}
+"""
+
+_JS_CELULAR = r"""
+(function () {
+"use strict";
+if (!window.matchMedia("(max-width:560px)").matches) { return; }
+var cartoes = Array.prototype.slice.call(document.querySelectorAll(".cartao"));
+var principal = document.querySelector("main"), atual = null, espera = null;
+function novo(tag, classe, texto) {
+  var e = document.createElement(tag);
+  e.className = classe;
+  if (tag === "button") { e.type = "button"; }
+  if (texto) { e.textContent = texto; }
+  return e;
+}
+document.body.classList.add("celular");
+var barra = novo("div", "barra"), antes = novo("button", "", "\u2039");
+var onde = novo("div", "onde"), depois = novo("button", "", "\u203a");
+var opcoes = novo("button", "", "Opções");
+antes.setAttribute("aria-label", "Mancha anterior");
+depois.setAttribute("aria-label", "Próxima mancha");
+opcoes.setAttribute("aria-expanded", "false");
+[antes, onde, depois, opcoes].forEach(function (e) { barra.appendChild(e); });
+var faixa = novo("div", "faixa");
+faixa.appendChild(document.getElementById("estado-servidor"));
+faixa.appendChild(document.getElementById("recado"));
+document.body.insertBefore(faixa, document.body.firstChild);
+document.body.insertBefore(barra, faixa);
+var fim = novo("div", "fim"), textoFim = novo("p", ""), mais = novo("button", "", "Pegar mais");
+fim.appendChild(textoFim);
+fim.appendChild(mais);
+principal.appendChild(fim);
+
+function mostrarEpoca(c, qual) {
+  c.classList.toggle("ver-antes", qual === "antes");
+  c.classList.toggle("ver-depois", qual === "depois");
+  c.querySelectorAll(".epocas button").forEach(function (b) {
+    var sim = b.dataset.epoca === qual;
+    b.classList.toggle("ligado", sim);
+    b.setAttribute("aria-pressed", String(sim));
+  });
+}
+cartoes.forEach(function (c) {
+  var linha = novo("div", "epocas");
+  [["antes", "Antes"], ["depois", "Depois"]].forEach(function (x) {
+    var b = novo("button", "", x[1]);
+    b.dataset.epoca = x[0];
+    b.addEventListener("click", function () { mostrarEpoca(c, x[0]); });
+    linha.appendChild(b);
+  });
+  var corpo = c.querySelector(".corpo");
+  corpo.insertBefore(linha, corpo.firstChild);
+  c.querySelector(".imagens").addEventListener("click", function () {
+    mostrarEpoca(c, c.classList.contains("ver-antes") ? "depois" : "antes");
+  });
+  var cancelar = novo("button", "cancelar", "Cancelar");
+  cancelar.addEventListener("click", function () {
+    c.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+  });
+  c.querySelector(".motivos").appendChild(cancelar);
+  mostrarEpoca(c, "depois");                  // a pergunta é sobre a imagem mais recente
+});
+function lista() { return cartoes.filter(function (c) { return !c.hidden; }); }
+function pendente(c) { return c.dataset.situacao === "pendente"; }
+function contar() {
+  var v = lista(), i = v.indexOf(atual), faltam = v.filter(pendente).length;
+  onde.textContent = atual ? (i + 1) + " de " + v.length : "Fim do lote";
+  onde.appendChild(novo("small", "", faltam === 1 ? "falta 1" : "faltam " + faltam));
+  antes.disabled = atual ? i <= 0 : !v.length;
+  depois.disabled = !atual;
+}
+function mostrar(c) {
+  atual = c;
+  cartoes.forEach(function (x) { x.classList.toggle("fora", x !== c); });
+  fim.classList.toggle("mostra", !c);
+  if (!c) {
+    var faltam = lista().filter(pendente).length;
+    textoFim.textContent = faltam ? "Fim da lista. Ainda há " + faltam + " sem decisão."
+      : "Nenhuma mancha pendente aqui.";
+  } else {
+    c.focus({preventScroll: true});
+  }
+  contar();
+  window.scrollTo(0, 0);
+}
+function proximaPendente() {
+  var v = lista(), i = v.indexOf(atual);
+  mostrar(v.slice(i + 1).filter(pendente)[0] || v.filter(pendente)[0] || null);
+}
+antes.addEventListener("click", function () {
+  var v = lista();
+  mostrar(atual ? v[Math.max(0, v.indexOf(atual) - 1)] : v[v.length - 1]);
+});
+depois.addEventListener("click", function () {
+  var v = lista();
+  mostrar(v[v.indexOf(atual) + 1] || null);
+});
+opcoes.addEventListener("click", function () {
+  var aberto = document.body.classList.toggle("opcoes");
+  opcoes.setAttribute("aria-expanded", String(aberto));
+  opcoes.textContent = aberto ? "Fechar" : "Opções";
+  window.scrollTo(0, 0);
+});
+mais.addEventListener("click", function () { document.getElementById("mais").click(); });
+["f-fonte", "f-situacao"].forEach(function (id) {
+  document.getElementById(id).addEventListener("change", function () {
+    mostrar(lista()[0] || null);
+  });
+});
+document.addEventListener("inovacar-decidida", function (ev) {
+  contar();
+  window.clearTimeout(espera);
+  if (pendente(ev.target)) { return; }        // "Limpar" fica na mesma mancha
+  espera = window.setTimeout(proximaPendente, 450);  // dá tempo de ver a cor da decisão
+});
+document.addEventListener("inovacar-estado", function (ev) {  // o servidor não gravou
+  window.clearTimeout(espera);
+  mostrar(ev.target);
+});
+mostrar(lista().filter(pendente)[0] || lista()[0] || null);
+})();
+"""
+
+
 # --- rede -------------------------------------------------------------------------------
 
 
@@ -726,7 +916,8 @@ class Site:
         with self._desenho:
             return pr.montar_pagina(
                 self.cfg, r.pasta, proposta, sel, ponte=self.ponte,
-                servidor={"analista": nome, "nota": nota, "script": _JS_REVISAO},
+                servidor={"analista": nome, "nota": nota, "css": _CSS_CELULAR,
+                          "script": _JS_REVISAO + _JS_CELULAR},
             )  # fmt: skip
 
 
