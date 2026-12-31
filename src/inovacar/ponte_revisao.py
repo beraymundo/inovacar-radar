@@ -207,6 +207,7 @@ def importar_decisoes(pasta: Path, csv: Path, reabrir: bool = False) -> dict:  #
     nova = proposta.copy()
     agora = pe.agora_iso()
     registro, reabertas = [], []
+    antigas_em_lote = 0  # a pagina nao deixa; um CSV feito a mao deixa
 
     def _atual(n: int, coluna: str) -> str:
         v = proposta[coluna].iat[n]
@@ -238,6 +239,11 @@ def importar_decisoes(pasta: Path, csv: Path, reabrir: bool = False) -> dict:  #
                 "motivo": motivo or None,
                 "modo_decisao": c["modo_decisao"] or "individual",
             }
+            antigas_em_lote += (
+                c["situacao"] == pe.ACEITA
+                and valores["modo_decisao"] == "lote"
+                and "pode_ter_voltado" in _atual(n, "a_conferir")
+            )
         for coluna, valor in valores.items():
             nova.iat[n, nova.columns.get_loc(coluna)] = valor
         registro.append(
@@ -277,6 +283,7 @@ def importar_decisoes(pasta: Path, csv: Path, reabrir: bool = False) -> dict:  #
         "linhas": len(linhas),
         "alteradas": len(registro),
         "reabertas": len(reabertas),
+        "antigas_em_lote": antigas_em_lote,
         "aceitas": int(contagem.get(pe.ACEITA, 0)),
         "recusadas": int(contagem.get(pe.RECUSADA, 0)),
         "pendentes": int(contagem.get(pe.PENDENTE, 0)),

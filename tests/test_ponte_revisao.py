@@ -571,3 +571,17 @@ def test_sem_as_duas_imagens_recusa_direto(projeto, tmp_path):
         'ver(0); c[0].focus(); tecla("r"); tecla("1"); passos.push(c[0].dataset.situacao);',
     )
     assert passos == ["recusada"]
+
+
+def test_importacao_conta_perda_antiga_aceita_em_lote(projeto):
+    a, b, c, *_ = _ids(projeto)
+    proposta = pe.ler_proposta(projeto["pasta"])
+    proposta["a_conferir"] = proposta["a_conferir"].astype(object)
+    antigas = proposta["id_mancha"].isin([a, b])
+    proposta["a_conferir"] = None
+    proposta.loc[antigas, "a_conferir"] = "pode_ter_voltado"
+    pe.gravar_proposta(proposta, projeto["pasta"])
+    linhas = [(a, "aceita", "", "", "", "lote"), (b, "aceita", "", "", "", "individual"),
+              (c, "aceita", "", "", "", "lote")]  # fmt: skip
+    r = pr.importar_decisoes(projeto["pasta"], _csv(projeto, linhas))
+    assert (r["aceitas"], r["antigas_em_lote"]) == (3, 1)

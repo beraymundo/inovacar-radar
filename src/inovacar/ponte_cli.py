@@ -119,6 +119,9 @@ def _revisar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
               f"Pendentes: {r['pendentes']}")  # fmt: skip
         if r["reabertas"]:
             print(f"Voltaram a pendente: {r['reabertas']}")
+        if r["antigas_em_lote"]:
+            print(f"Aviso: {r['antigas_em_lote']} de perda antiga vieram aceitas em lote. A "
+                  "vegetação pode ter voltado: confira uma a uma antes de aplicar.")  # fmt: skip
         return "revisar_importar" if r["alteradas"] else None
     nomes = ("limite", "fonte", "situacao", "ids", "titulo")
     opcoes = {n: getattr(args, n) for n in nomes if getattr(args, n) is not None}

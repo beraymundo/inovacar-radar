@@ -6,6 +6,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+- Importar decisões avisa quantas perdas antigas vieram aceitas em lote num CSV feito à mão.
 - `scripts/tamanho_fila.py`: mede a fila de revisão de um estado. No Maranhão, 2% das manchas somam metade da área, e 78% são de perda antiga (`docs/estado_inteiro.md`).
 - Documentos: "tempo de revisão não medido" passa a dizer "de uma analista", porque o autor já revisou 60 manchas; estados e anos dos mapas atualizados no README, `docs/escala.md` e `docs/decisoes.md`.
 
