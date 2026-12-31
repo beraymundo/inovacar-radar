@@ -77,3 +77,22 @@ def test_sem_manchas_nao_muda_nada():
     g = ce.sem_manchas(31983)
     v = ce.el.variantes(g.prodes_ano, g.a_conferir, 2024)
     assert all(len(x) == 0 for x in v.values())
+
+
+def test_dentro_das_manchas_e_o_minimo_para_o_f1_subir():
+    def f1(p):
+        return 2 * p[3] / (2 * p[3] + p[1] + p[2])
+
+    def caso(depois):
+        antes = [0, 200, 200, 800]  # F1 0,8: o minimo e 60%
+        v = {"original": {"f1": f1(antes), "pixels": antes}, "todas": {"pixels": depois}}
+        return {"reguas": {"mapbiomas_2024": {"variantes": v}}}, f1(depois) > f1(antes)
+
+    acima, sobe = caso([70, 230, 130, 770])  # retira 100, 70 sem vegetacao na regua
+    abaixo, desce = caso([50, 250, 150, 750])  # 50 de 100
+    assert sobe and not desce
+    d = ce.dentro_das_manchas([acima, abaixo], "mapbiomas_2024")
+    assert (d["municipios"], d["retirado_ha"], d["pct_sem_vegetacao_na_regua"]) == (2, 2, 60.0)
+    assert d["mediana_do_minimo_para_o_f1_subir_pct"] == 60.0
+    assert d["municipios_acima_do_minimo"] == 1
+    assert ce.dentro_das_manchas([], "mapbiomas_2024") == {"municipios": 0}

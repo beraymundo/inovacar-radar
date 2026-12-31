@@ -226,6 +226,39 @@ def contar_exatidao(resultados: list[dict], regua: str) -> dict:
     return saida
 
 
+def dentro_das_manchas(resultados: list[dict], regua: str) -> dict:
+    """So na area retirada por `todas`: em quanto dela a regua tambem nao ve vegetacao.
+
+    O F1 sobe quando essa parte passa de 1 - F1/2 (F1 antes de retirar). E conta parcialmente
+    circular: MapBiomas e PRODES olham as mesmas imagens Landsat. Pixels de 10 m, 100 por ha.
+    """
+    from statistics import median
+
+    linhas = []
+    for r in resultados:
+        v = r["reguas"][regua]["variantes"]
+        antes, depois = v["original"].get("pixels"), v["todas"].get("pixels")
+        if not antes or v["original"]["f1"] is None:
+            continue
+        sem, com = antes[2] - depois[2], antes[3] - depois[3]
+        if sem + com:
+            linhas.append((sem, sem + com, 100 * (1 - v["original"]["f1"] / 2), antes))
+    if not linhas:
+        return {"municipios": 0}
+    sem, total = sum(x[0] for x in linhas), sum(x[1] for x in linhas)
+    mapa_sem = sum(x[3][2] for x in linhas)
+    mapa = mapa_sem + sum(x[3][3] for x in linhas)
+    return {
+        "municipios": len(linhas),
+        "retirado_ha": round(total / 100),
+        "pct_sem_vegetacao_na_regua": round(100 * sem / total, 1),
+        "pct_sem_vegetacao_no_resto_do_mapa": round(100 * (mapa_sem - sem) / (mapa - total), 1),
+        "mediana_por_municipio_pct": round(median(100 * x[0] / x[1] for x in linhas), 1),
+        "mediana_do_minimo_para_o_f1_subir_pct": round(median(x[2] for x in linhas), 1),
+        "municipios_acima_do_minimo": sum(100 * x[0] / x[1] > x[2] for x in linhas),
+    }
+
+
 def resumo(uf: str) -> dict:
     """Totais sem nome nem codigo de municipio; tambem em saidas/conferencia_<uf>/resumo.json."""
     p = pastas(uf)
@@ -250,7 +283,11 @@ def resumo(uf: str) -> dict:
     for r in bons:
         grupos.setdefault(f"mapa_{todos[r['codigo']].get('ano_imagem')}", []).append(r)
     saida["exatidao"] = {"falhas": len(lidos["exatidao"]) - len(bons)} | {
-        g: {regua: contar_exatidao(rs, regua) for regua in el.REGUAS} for g, rs in grupos.items()
+        g: {
+            regua: contar_exatidao(rs, regua) | {"dentro": dentro_das_manchas(rs, regua)}
+            for regua in el.REGUAS
+        }
+        for g, rs in grupos.items()
     }
     lote.gravar_json(p["saida"] / "resumo.json", saida)
     print(json.dumps(saida, indent=2, ensure_ascii=False))
