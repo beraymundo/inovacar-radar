@@ -60,11 +60,27 @@ Todas, sem revisão, contra o MapBiomas 2024, pelo ano do mapa de partida:
 | 2013 | 105 | 44 | 47 | 14 | 85 / 16 / 4 | 0,0000 |
 | 2020 | 19 | 1 | 13 | 5 | 7 / 11 / 1 | -0,0020 |
 
+### Só dentro das manchas retiradas
+
+Conta acrescentada em 31/12/2026, depois de ver o resultado acima: não estava no método fixado antes. Usa os mesmos pixels. Pergunta: na área que a versão retira da vegetação, em quanto a régua também não vê vegetação?
+
+| Mapas | Régua | Municípios com área retirada | Área retirada (ha) | Régua sem vegetação, na área retirada | Régua sem vegetação, no resto da vegetação do mapa |
+|---|---|---|---|---|---|
+| **Todos** | MapBiomas 2024 | 119 | 1.531.486 | **68,3%** | **8,4%** |
+| De 2013 | MapBiomas 2024 | 101 | 1.480.888 | 68,7% | 7,4% |
+| De 2020 | MapBiomas 2024 | 18 | 50.598 | 55,1% | 14,0% |
+| Todos | WorldCover 2021 | 119 | 865.322 | 63,3% | 14,3% |
+
+- **As manchas caem onde a régua também não vê vegetação** muito mais do que o resto do mapa. Em cerca de um terço da área retirada, porém, o MapBiomas ainda vê vegetação: pode ter voltado, pode ser diferença de método ou pode ser alerta que não se sustenta. Esta conta não separa.
+- **Por que o F1 fica misto.** Por aritmética, retirar uma área só sobe o F1 se a parte dela sem vegetação na régua passar de `1 - F1/2`. Aqui, isso dá 60,7% na mediana, e a parte medida por município tem mediana de 61,8%: quase em cima da linha. Passa dela em 52 dos 119.
+- **Nos mapas de 2020**, a parte medida tem mediana de 38,0% por município, contra um mínimo de 62,9%. Isso explica a conta do F1, não o motivo de o MapBiomas ver vegetação ali, que não investigamos.
+- **Não é prova de exatidão.** MapBiomas e PRODES partem em boa parte das mesmas imagens Landsat, e nenhum dos dois é verdade de campo. A soma da área é puxada pelos municípios com mais perda.
+
 ### Leitura
 
 - **Misto, com mais descidas que subidas.** A mediana da mudança no F1 é perto de zero (-0,0004).
 - **O que melhora e o que piora.** Na mediana, a vegetação do mapa que o MapBiomas não vê (comissão) cai 4,9 pontos, e a que ele vê e o mapa não tem (omissão) sobe 2,7 pontos. É o esperado de uma ferramenta que só retira vegetação. A concordância sobe em 92 municípios (mediana de 1,1 ponto), mas ela não basta: o F1 pesa os dois lados e desce em mais municípios do que sobe.
-- **Nos mapas de 2020, o F1 só sobe em 1 de 19** e desce em 13. A causa não foi investigada.
+- **Nos mapas de 2020, o F1 só sobe em 1 de 19** e desce em 13. Ver "Só dentro das manchas retiradas".
 - **O aceite em lote quase não muda o mapa até 2024**, como nos nove municípios.
 - **O que isto não mede.** Aqui tudo foi aceito, inclusive perdas antigas em que a vegetação pode ter voltado. O efeito da revisão por uma pessoa continua sem medida.
 
