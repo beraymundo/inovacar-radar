@@ -1,6 +1,6 @@
 # A ponte no Maranhão inteiro
 
-A ponte rodou nos **217 municípios do Maranhão**, um a um, em quatro rodadas de 26 a 28/12/2026. Os números abaixo são da quarta, feita com o programa corrigido (ver "O que falhou e foi corrigido"). O documento traz também o **Tocantins** (139 municípios), **Goiás** (242) e o **Piauí** (107), os limites e como repetir.
+A ponte rodou nos **217 municípios do Maranhão**, um a um, em quatro rodadas de 26 a 28/12/2026. Os números abaixo são da quarta, feita com o programa corrigido (ver "O que falhou e foi corrigido"). O documento traz também o **Tocantins** (139 municípios), **Goiás** (242), o **Piauí** (223) e **Mato Grosso do Sul** (74), os limites e como repetir.
 
 **Não é um mapa revisado.** A etapa `aplicar` aceitou todas as manchas, como ensaio, só para medir se funciona, quanto tempo leva e quantos hectares mudariam.
 
@@ -122,31 +122,34 @@ Em 28/12/2026 a ponte rodou em **242 dos 246 municípios de Goiás**, também co
 - Em 13 municípios, mais de 1% da área está fora do Cerrado e da Amazônia. A perda nessa parte não é medida, e a vegetação dela entra na conta da porcentagem.
 - Em 62 municípios, o INPE não tinha alerta do DETER na área e no período consultados. Os demais limites são os do Maranhão.
 
-## Piauí: 107 municípios
+## Piauí: 223 municípios, com a Caatinga
 
-Em 28/12/2026 a ponte rodou em **107 municípios do Piauí**, também como **ensaio**, sem revisão humana. São 107 resultados separados. Dos 224 do estado, 116 ficaram de fora porque a maior parte da área deles não é Cerrado nem Amazônia (é Caatinga, que o programa ainda não trata), e 1 porque o arquivo da FBDS só traz a classe água.
+Em 31/12/2026 a ponte rodou em **223 dos 224 municípios do Piauí**, também como **ensaio**, sem revisão humana. São 223 resultados separados: 107 com a maior parte no Cerrado e 116 na Caatinga, que até 28/12 o programa não tratava. O que falta tem, na FBDS, um arquivo que só traz a classe água. Os 107 de Cerrado, já rodados em 28/12, deram os mesmos números.
 
 | | |
 |---|---|
-| Municípios | 107 de 108 com Cerrado ou Amazônia na maior parte |
-| Tempo de relógio | 56 min no servidor do GitHub |
-| `propor` + `aplicar`, por município | mediana de 8 s; máximo de 2 min 7 s |
+| Municípios | 223 de 224 |
+| Tempo de relógio | 2 h 2 min no servidor do GitHub |
+| `propor` + `aplicar`, por município | mediana de 6 s; máximo de 2 min 22 s |
 | Maior pico de memória de um processo | 1,6 GB |
-| Manchas propostas | 48.834, somando 0,79 milhão de ha |
-| Área aceita x área retirada do mapa | diferença de no máximo 0,0005% em cada município |
-| Mapas com imagens de 2013 / de 2019 | 32 / 75 (legenda lida nos 224) |
+| Manchas propostas | 71.854, somando 0,94 milhão de ha |
+| Área aceita x área retirada do mapa | diferença de no máximo 0,001% em cada município |
+| Mapas com imagens de 2013 / 2019 / 2021 | 40 / 169 / 14 (legenda lida nos 224) |
 
 | Recorte | Municípios | 1º quartil | Mediana | 3º quartil | Máximo | Perda (ha) | Vegetação do mapa (ha) |
 |---|---|---|---|---|---|---|---|
-| Todos (Cerrado) | 107 | 2,00% | 3,40% | 6,20% | 35,59% | 713.952 | 9.831.196 |
+| Todos | 223 | 0,89% | 1,98% | 3,90% | 35,59% | 860.348 | 18.143.428 |
+| Cerrado | 107 | 2,00% | 3,40% | 6,20% | 35,59% | 713.952 | 9.831.196 |
+| Caatinga | 116 | 0,43% | 1,20% | 2,12% | 8,05% | 146.395 | 8.312.231 |
 
-- **Um município foi barrado por falso alarme** e refeito num notebook, depois da correção. A conferência via uma lasca de 0,4 m² que não existe, inventada pela biblioteca geométrica.
-- Em 21 municípios, mais de 1% da área está fora do Cerrado e da Amazônia. A perda nessa parte não é medida, e a vegetação dela entra na conta da porcentagem.
-- Os mapas são de 2013 ou de 2019: os períodos somados não são iguais. Os demais limites são os do Maranhão.
+- **Na primeira rodada, um município foi barrado por falso alarme** e refeito num notebook, depois da correção. A conferência via uma lasca de 0,4 m² que não existe, inventada pela biblioteca geométrica. Na de 31/12, ele rodou direto.
+- Em 48 municípios, outro bioma ocupa 1% ou mais da área. A tabela conta só o PRODES do bioma maior; somar o do outro acrescentaria 48.462 ha.
+- Na Caatinga não há DETER aberto: a proposta usa só o PRODES.
+- Os mapas são de 2013, 2019 ou 2021: os períodos somados não são iguais. Os biomas não se comparam nesta medida. Os demais limites são os do Maranhão.
 
 ## Mato Grosso do Sul: 74 municípios, com Mata Atlântica e Pantanal
 
-Em 31/12/2026 a ponte rodou em **74 dos 79 municípios de Mato Grosso do Sul**, também como **ensaio**, sem revisão humana. São 74 resultados separados. É o primeiro estado fora do Cerrado e da Amazônia: 50 municípios têm a maior parte no Cerrado, 21 na Mata Atlântica e 3 no Pantanal. Dos outros 5, 2 não têm mapa na FBDS e 3 ficaram por rodar: em 2 o site da FBDS não respondeu durante a rodada, e em 1 não conseguimos baixar a legenda que diz o ano.
+Em 31/12/2026 a ponte rodou em **74 dos 79 municípios de Mato Grosso do Sul**, também como **ensaio**, sem revisão humana. São 74 resultados separados. São 50 municípios com a maior parte no Cerrado, 21 na Mata Atlântica e 3 no Pantanal. Dos outros 5, 2 não têm mapa na FBDS e 3 ficaram por rodar: em 2 o site da FBDS não respondeu durante a rodada, e em 1 não conseguimos baixar a legenda que diz o ano.
 
 | | |
 |---|---|
@@ -166,12 +169,13 @@ Em 31/12/2026 a ponte rodou em **74 dos 79 municípios de Mato Grosso do Sul**, 
 
 - O Pantanal tem só 3 municípios rodados, e recorte com menos de 10 não é mostrado. Os hectares dos outros dois também não, porque a conta de subtração daria o valor dele.
 - **O que foi testado é a ponte, não o radar.** Os limiares do radar foram ajustados no Cerrado e não valem para esses biomas.
-- Em 28 municípios a proposta saiu sem DETER, quase todos na Mata Atlântica e no Pantanal: o programa só baixa o DETER do Cerrado e o da Amazônia.
+- Em 28 municípios a proposta saiu sem DETER, quase todos na Mata Atlântica e no Pantanal: no servidor aberto do INPE (TerraBrasilis), consultado em 31/12/2026, só há camada do DETER para o Cerrado e para a Amazônia.
+- Em 28 municípios, outro bioma ocupa 1% ou mais da área. A tabela conta só o PRODES do bioma maior; somar o do outro acrescentaria 64.680 ha.
 - Os biomas não se comparam nesta medida, e não conferimos ainda se os mapas daqui cobrem o município inteiro. Os demais limites são os do Maranhão.
 
 ## Mapas que não cobrem o município inteiro
 
-Em 28/12/2026 comparamos os mapas da FBDS dos 705 municípios rodados nos quatro estados com o limite atual do IBGE. Em **21 deles** (15 do Maranhão, 5 do Piauí e 1 do Tocantins), o mapa cobre menos de 95% do limite; no pior caso, 36%. Não verificamos o motivo; uma hipótese é a mudança de divisas depois do mapa.
+Em 28/12/2026 comparamos os mapas da FBDS dos 705 municípios rodados até então, em quatro estados, com o limite atual do IBGE. Em **21 deles** (15 do Maranhão, 5 do Piauí e 1 do Tocantins), o mapa cobre menos de 95% do limite; no pior caso, 36%. Não verificamos o motivo; uma hipótese é a mudança de divisas depois do mapa.
 
 Nesses municípios, a perda registrada e a porcentagem valem só para a parte mapeada. O programa agora avisa quando isso acontece.
 
@@ -193,7 +197,7 @@ A opção `--uf` roda o mesmo lote em outro estado com mapa na FBDS (`--uf TO`, 
 - **Tocantins:** as legendas dos 139 mapas foram lidas em 26/12/2026. A regra, com a exceção dos mapas refeitos em março de 2023 (são de 2020), deu o ano da legenda nos 138 em que o metadado permite ler: 97 de 2013 e 41 de 2020. O que sobra é de 2013 pela legenda e está na tabela.
 - **Goiás:** as legendas dos 246 mapas foram lidas em 28/12/2026, e todas dizem 2013. A regra lê o ano em 234; os outros 12 estão na tabela.
 - **Piauí:** as legendas dos 224 mapas foram lidas em 28/12/2026: 40 de 2013, 170 de 2019 e 14 de 2021. Todos estão na tabela, porque a regra do Maranhão erraria 16.
-- Os seis biomas do PRODES rodam desde 31/12/2026. O município entra pelo bioma que ocupa a maior parte dele, e o segundo maior também é medido.
+- Os seis biomas do PRODES rodam desde 31/12/2026. O município entra pelo bioma que ocupa a maior parte dele, e **a proposta usa só o PRODES desse bioma**. A perda no segundo bioma é medida à parte e não entra nas tabelas: somaria 12.700 ha no Maranhão, 9.253 no Tocantins, 48.462 no Piauí e 64.680 em Mato Grosso do Sul. Para usar os dois num município de divisa, junte os arquivos do PRODES e passe com `--prodes`.
 - No GitHub não há `anos.csv`: lá, só roda o município com ano na tabela ou lido pela regra.
 - Se o segredo `ESTADO_SOMENTE` estiver preenchido com códigos de outro estado, apague-o antes.
 

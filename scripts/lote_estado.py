@@ -305,6 +305,16 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
     if poucos:  # com poucos municipios, minimo e maximo seriam os valores de cada um
         linhas += ["", f"Recorte com menos de {MINIMO_PUBLICAVEL} municípios não é mostrado, "
                    "nem os hectares dos demais, que o revelariam por subtração."]
+    dois = [e for e in ok if e.get("perda_2biomas_ha") is not None]
+    if dois and uf != "MA":  # o resumo do Maranhao fica como foi publicado
+        a_mais = sum(e["perda_2biomas_ha"] - e["perda_ha"] for e in dois)
+        linhas += [
+            "",
+            f"A tabela conta só o PRODES do bioma que ocupa a maior parte de cada município. Em "
+            f"{len(dois)} deles, outro bioma ocupa 1% ou mais da área"
+            + (f": somar o PRODES desse bioma acrescentaria {a_mais:.0f} ha."
+               if len(dois) >= MINIMO_PUBLICAVEL else "."),
+        ]  # fmt: skip
     if parciais:
         linhas += [
             "",
