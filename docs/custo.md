@@ -12,7 +12,7 @@ Convenção: número com fonte e data é consultado; `[ESTIMATIVA]` é suposiç�
 - **Dados: R$ 0.** Sentinel-2, base de vegetação (MapBiomas Coleção 10, 2024, lida de espelho público não oficial; ESA WorldCover 2021 como teste de sensibilidade; na implantação, a base oficial do estado), PRODES, WFS do Sicar e malhas do IBGE são públicos e gratuitos.
 - **Computação do radar (opcional): centenas de reais por estado por passada, não milhões (estimativa a partir de tempo medido).** Com as medições de 21/12 (fim da seção 4.1), uma passada do produto (três mosaicos) no Maranhão inteiro custaria de **R$ 190 a R$ 380** em nuvem pública (us-west-2 sob demanda), ou zero de nuvem em servidor que o estado já tem. As medições de 20/12, com o código anterior e rodadas em paralelo, davam de R$ 800 a R$ 1.300 e ficam como teto. O tempo é do notebook do projeto, e o preço, o da tabela pública.
 - **O maior custo é gente:** implantar e manter uma ferramenta Python, não pagar infraestrutura.
-- **Custo total anual por estado, com pessoa (`[ESTIMATIVA]`):** para um estado do porte do Maranhão, com o radar mensal e uma pessoa técnica em um quarto do tempo, cerca de **R$ 40 mil por ano** (faixa de R$ 38 mil a R$ 43 mil), dos quais cerca de 90% é a pessoa. Não inclui as horas das analistas na revisão, ainda não medidas. O teto, com as medições de 20/12, é de R$ 46 mil a R$ 52 mil; a conta detalhada da seção 5 usa esse teto.
+- **Custo total anual por estado, com pessoa (`[ESTIMATIVA]`):** para um estado do porte do Maranhão, com o radar mensal e uma pessoa técnica em um quarto do tempo, cerca de **R$ 70 mil por ano** (faixa de R$ 69 mil a R$ 72 mil), dos quais cerca de 95% é a pessoa. O valor da pessoa vem da nota técnica federal de 2026 para contratação de desenvolvimento de software (seção 5). Até 30/12/2026 este documento usava uma suposição nossa, menor, que dava cerca de R$ 40 mil. Não inclui as horas das analistas na revisão, ainda não medidas.
 - **Prêmio da Fase 2 (até R$ 50 mil):** desenvolvimento para um estado inteiro, amostra de pontos para medir acurácia sem depender do PRODES, e computação de um piloto. Seção 6.
 - Comparação: o Briefing do Desafio 2 diz "Milhões de reais gastos na elaboração de bases de referência que podem levar mais de 2 anos para estarem prontas e disponíveis para uso no sistema" (Briefing dos Desafios, caixa "Em Números" do Desafio 2, página 9 do PDF `docs\edital\61b61be7-bdfd-4ab6-b982-3c6661319b30.pdf`, conferido em 20/12/2026).
 
@@ -73,7 +73,7 @@ Ressalvas (valem para tudo que vem depois):
 - Etapas depois dos mosaicos (detecção, cruzamento, mapa, relatório): segundos (`execucao.json` do produto: mapa 5,0 s, relatório 0,02 s); desprezíveis.
 - O custo de um estado em operação mensal talvez possa reaproveitar o mosaico base entre passadas; **não considerado** (só aumentaria a economia).
 
-**Atualização de 21/12/2026:** os cenários abaixo usam o tempo do código anterior e ficam como teto. Com o código atual, uma quadrícula inteira (12.056 km²) levou 2 h 07 por mosaico, rodando sozinha: 0,175 h por 1.000 km², ou 0,53 h para os três mosaicos do produto (`docs\escala.md`, seção 9.5). Com os mesmos preços da seção 4.3, uma passada no Maranhão seria de cerca de 173 h de máquina. O retângulo de Lagoa do Mato, também sozinho, rendeu metade disso (3.507 s, 0,35 h por 1.000 km² por mosaico). Com a faixa entre as duas medições: Maranhão de 173 a 346 h de máquina, R$ 190 a R$ 380 por passada em us-west-2 ou R$ 300 a R$ 600 em sa-east-1; com a pessoa da seção 5 (R$ 36 mil por ano), cerca de R$ 40 mil por ano (R$ 38 mil a R$ 43 mil). Estimativa linear. **Por município:** o retângulo de Lagoa do Mato (2.782 km²) levaria de 1,5 a 2,9 h de máquina para os três mosaicos, ou de R$ 1,59 a R$ 5,08 conforme a velocidade e a região da nuvem: cerca de **R$ 2 a R$ 5**.
+**Atualização de 21/12/2026:** os cenários abaixo usam o tempo do código anterior e ficam como teto. Com o código atual, uma quadrícula inteira (12.056 km²) levou 2 h 07 por mosaico, rodando sozinha: 0,175 h por 1.000 km², ou 0,53 h para os três mosaicos do produto (`docs\escala.md`, seção 9.5). Com os mesmos preços da seção 4.3, uma passada no Maranhão seria de cerca de 173 h de máquina. O retângulo de Lagoa do Mato, também sozinho, rendeu metade disso (3.507 s, 0,35 h por 1.000 km² por mosaico). Com a faixa entre as duas medições: Maranhão de 173 a 346 h de máquina, R$ 190 a R$ 380 por passada em us-west-2 ou R$ 300 a R$ 600 em sa-east-1; com a pessoa da seção 5 (R$ 67 mil por ano, referência federal), cerca de R$ 70 mil por ano (R$ 69 mil a R$ 72 mil). Estimativa linear. **Por município:** o retângulo de Lagoa do Mato (2.782 km²) levaria de 1,5 a 2,9 h de máquina para os três mosaicos, ou de R$ 1,59 a R$ 5,08 conforme a velocidade e a região da nuvem: cerca de **R$ 2 a R$ 5**.
 
 ### 4.2 Disco e memória (medidos)
 
@@ -105,7 +105,20 @@ Leitura: uma passada no país inteiro em São Paulo, no maior tempo medido, fica
 
 Os esforços acima são suposição do projeto, para dar ordem de grandeza; não entram no vídeo como número medido. Se entrarem no formulário, vão com "estimativa".
 
-### Custo total anual de um estado, com pessoa (`[ESTIMATIVA]`, 19/12/2026)
+### Valor da pessoa técnica com fonte pública (31/12/2026)
+
+| Item | Valor |
+|---|---|
+| Desenvolvedor de software pleno, salário de referência | R$ 11.023,35 por mês |
+| Fator-k (encargos e demais custos de quem contrata) | 2,03 |
+| Custo mensal em tempo integral | R$ 22.377 |
+| Um quarto do tempo, por ano | R$ 67.132 |
+| Computação do radar mensal (R$ 190 a R$ 380 por passada, seção 4.1) | R$ 2.280 a R$ 4.560 |
+| **Total por ano** | **R$ 69 mil a R$ 72 mil** |
+
+Fonte: [Nota Técnica SEI nº 15960/2026/MGI](https://www.gov.br/governodigital/pt-br/contratacoes-de-tic/legislacao/modelo-de-contratacao-de-servicos-de-desenvolvimento-manutencao-e-sustentacao-de-software/documentos-relacionados/sei_60048130_nota_tecnica_15960.pdf), da Secretaria de Governo Digital, quadros de salário e de fator-k, lida em 31/12/2026. A nota propõe os valores para a atualização do Anexo II da Portaria SGD/MGI nº 750/2023; não conferimos o texto final da portaria. São preços de referência para contratar uma empresa: com servidor do próprio estado, o custo é outro. O quarto do tempo continua hipótese nossa. Na mesma conta, a implantação de 2 a 4 semanas custa de R$ 10 mil a R$ 21 mil, uma vez.
+
+### Custo total anual de um estado, com pessoa (conta anterior) (`[ESTIMATIVA]`, 19/12/2026)
 
 Hipóteses: estado do porte do Maranhão (329.651 km²); execução mensal (12 passadas por ano) em us-west-2 sob demanda (seção 4); uma pessoa técnica que programe em Python, com custo total para o empregador (salário mais encargos) de R$ 12 mil por mês em tempo integral `[ESTIMATIVA]`, dedicando um quarto do tempo à operação e manutenção (R$ 3 mil por mês). O valor de R$ 12 mil é ordem de grandeza de profissional de TI pleno no setor público ou terceirizado, não vem de tabela consultada; (a conferir) com uma tabela salarial pública antes de citar o número exato.
 
@@ -115,7 +128,7 @@ Hipóteses: estado do porte do Maranhão (329.651 km²); execução mensal (12 p
 | Central, Lagoa do Mato produto (2,86 h) | R$ 12.340 | R$ 36.000 | R$ 48.340 | 74% |
 | Maior medido (3,63 h) | R$ 15.643 | R$ 36.000 | R$ 51.643 | 70% |
 
-Contas: computação = custo da passada no Maranhão (seção 4.3: R$ 797, R$ 1.028, R$ 1.304) x 12; pessoa = R$ 3.000 x 12. Sem disco e armazenamento (centavos por GB por mês, irrelevante nesta ordem de grandeza). Em servidor que o estado já tem, a computação cai para perto de zero e o custo é quase só a pessoa. A implantação inicial soma, uma vez, 2 a 4 semanas de uma pessoa (R$ 6 mil a R$ 12 mil na mesma hipótese) mais 1 a 2 dias de treinamento. Este total, de cerca de R$ 48 mil por ano, é o teto. O valor adotado é o de 21/12, de cerca de R$ 40 mil por ano (fim da seção 4.1), com o tempo do código atual; a pessoa (R$ 12 mil por mês de custo total) continua suposição sem tabela consultada.
+Contas: computação = custo da passada no Maranhão (seção 4.3: R$ 797, R$ 1.028, R$ 1.304) x 12; pessoa = R$ 3.000 x 12. Sem disco e armazenamento (centavos por GB por mês, irrelevante nesta ordem de grandeza). Em servidor que o estado já tem, a computação cai para perto de zero e o custo é quase só a pessoa. A implantação inicial soma, uma vez, 2 a 4 semanas de uma pessoa (R$ 6 mil a R$ 12 mil na mesma hipótese) mais 1 a 2 dias de treinamento. Este total, de cerca de R$ 48 mil por ano, é o teto. O valor adotado desde 31/12 é o da tabela acima, com a pessoa pela nota técnica federal: cerca de R$ 70 mil por ano.
 
 ## 6. Uso do prêmio da Fase 2
 
@@ -144,5 +157,4 @@ Feito em 20/12/2026: tempo por mosaico e por 1.000 km² a partir dos `mosaico_*.
 Falta:
 - Rodada isolada (sem outras em paralelo), idealmente numa máquina de nuvem, para trocar o teto por tempo real; `execucao.json` com as etapas de mosaico (a etapa `mosaico` ainda não gravou nele).
 - Conferir a página de preços do S3 (transferência na mesma região) e o preço de disco (EBS gp3); não reconsultados nesta rodada, disco fora do custo.
-- Conferir o custo mensal de pessoa técnica com fonte pública (a hipótese de R$ 12 mil por mês é do projeto).
 - Rodar o produto em Santa Maria de Jetibá (hoje só estimado) e medir um segundo estado de bioma diferente.
