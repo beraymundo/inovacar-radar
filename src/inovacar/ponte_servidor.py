@@ -451,6 +451,7 @@ h1{font-size:21px;margin:6px 0}
 h2{font-size:17px;margin:20px 0 6px}
 table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}
 th,td{border:1px solid #c3c9c2;padding:5px 8px;text-align:left;vertical-align:top}
+@media(max-width:480px){table{font-size:12px}th,td{padding:4px}}
 .rolar{overflow-x:auto}
 input{font:inherit;width:100%;padding:12px;border:1px solid #737b75;border-radius:6px}
 button{font:inherit;font-weight:600;width:100%;min-height:48px;margin-top:10px;border:0;
