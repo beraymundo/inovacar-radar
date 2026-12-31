@@ -6,6 +6,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+- **`inovacar ponte servir`: a revisão como site interno, para várias pessoas** (`docs/ponte.md`). Lotes reservados por analista, cada decisão gravada na hora, painel de andamento com taxa de recusa por fonte, idade e tamanho, e ordem opcional por aprendizado (muda só a ordem). Padrão em `127.0.0.1`. Não tem login nem permissões, não foi testado em uso real e não tem ligação com o Sicar. O mapa continua saindo só de `ponte aplicar`.
+- **Página de revisão: a pergunta do cartão agora é sobre a imagem mais recente** ("a vegetação natural sumiu dentro do contorno?"). Num teste com uma pessoa, perdas antigas com a área já aberta nas duas imagens foram recusadas como "sem mudança visível". Nesses casos o cartão avisa e pede uma confirmação antes de recusar. Os motivos e o CSV não mudaram.
+- Página de revisão no celular: sem as dicas de tecla, botões maiores e imagens uma abaixo da outra.
 - `scripts/conferir_estado.py`: roda o validador da Dataprev e a comparação com o MapBiomas em todos os municípios de um lote.
 - Validador da Dataprev no Maranhão inteiro: as duas camadas passam nos 217 municípios (`docs/exatidao_estado.md`).
 - Exatidão nos 124 municípios do Maranhão em que o Cerrado predomina, com todas as propostas até 2024 e sem revisão: resultado misto contra o MapBiomas 2024 (F1 sobe em 45, desce em 60, sem efeito em 19). O ganho de exatidão continua sem prova.

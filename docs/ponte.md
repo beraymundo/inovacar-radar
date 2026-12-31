@@ -71,6 +71,8 @@ O `epsg` precisa ser uma projeção em metros. Ao terminar, o `propor` mostra o 
 
 ## O que a analista decide
 
+A pergunta de cada cartão é sobre o estado de hoje: **na imagem mais recente, a vegetação natural sumiu dentro do contorno?** Não é "mudou entre as duas imagens?". O mapa de referência é mais antigo que as imagens: numa perda antiga, as duas podem já mostrar a área aberta, e isso confirma a perda. Quando as duas imagens podem ser posteriores à perda, o cartão avisa, e escolher o motivo "sem mudança visível" abre uma confirmação: "A área está aberta nas duas" (a mancha fica aceita) ou "Há vegetação nas duas" (recusada, com o motivo `sem_mudanca_visivel`). Os códigos de motivo e o CSV não mudaram.
+
 Para cada mancha: **aceitar**, **recusar** (com motivo: sem mudança visível, a vegetação voltou, fogo sem corte, limite errado, outro) ou deixar pendente. Nada é aplicado sem decisão. Importar um CSV que devolveria manchas já decididas a pendente é recusado, a não ser com `--reabrir`. Não há "aceitar tudo" na linha de comando.
 
 Avisos que acompanham as manchas:
@@ -82,6 +84,41 @@ Avisos que acompanham as manchas:
 
 No campo de responsável e de motivo, use apelido ou setor. Não escreva nome, CPF ou código de imóvel. Uma mancha decidida pode ser reaberta importando o CSV com `situacao=pendente`.
 
+## Site interno para várias pessoas (`ponte servir`)
+
+A mesma página de revisão, servida por um computador do órgão, para vários analistas ao mesmo tempo. Usa o servidor da biblioteca padrão do Python.
+
+```bash
+inovacar ponte servir --config config/lagoa_do_mato.yaml
+```
+
+```text
+opções: --pasta ...  --endereco 127.0.0.1  --porta 8765  --lote 20  --reserva-horas 2  --ordem area|aprendizado
+```
+
+O comando mostra dois links, cada um com um código aleatório novo a cada vez que ele é iniciado:
+
+- **Analistas:** a pessoa entra com um apelido ou setor (2 a 30 caracteres) e recebe um lote das maiores manchas pendentes.
+- **Quem coordena:** o painel, com o botão de importar. Não repasse este link.
+
+**Não há senha.** Quem tem o link entra, com o apelido que quiser. O padrão é `127.0.0.1`, que só atende o próprio computador. Com outro endereço (o IP do computador na rede, ou `0.0.0.0`), qualquer pessoa da rede com o link entra e decide, e a conexão é HTTP, sem cifra. Em produção, o acesso precisa ficar atrás do login do órgão.
+
+Como o trabalho é dividido:
+
+- Cada mancha do lote fica reservada para quem a recebeu, para duas pessoas não revisarem a mesma. A reserva expira depois de `--reserva-horas` sem a pessoa decidir ou recarregar a página.
+- "Pegar mais" traz outro lote e tira da tela as já decididas. Para com três lotes pendentes.
+- Mancha sem imagem continua podendo ser decidida, com o aviso no cartão.
+
+**Onde as decisões ficam.** Cada uma é gravada na hora em `decisoes_servidor.csv`, na pasta da ponte, no mesmo formato que `ponte revisar --decisoes` aceita, com a data do servidor. Elas chegam à proposta quando quem coordena usa "Importar as decisões agora" ou quando o comando é encerrado com Ctrl+C; a importação é a mesma do CSV, e o arquivo usado é guardado como `decisoes_servidor_importado_<data>.csv`. Se a janela for fechada de outro jeito, o arquivo continua lá: o próximo `servir` o retoma, ou importe-o com `revisar --decisoes`. **O site nunca altera o mapa:** a versão nova só sai de `ponte aplicar`.
+
+Depois de importada, uma decisão só muda com `ponte revisar --decisoes ... --reabrir`. Se uma mancha for decidida por fora (CSV ou página local) depois de decidida no site e antes da importação, vale a mais nova. Não rode `propor --atualizar` ou `--refazer` com o servidor no ar: importe e encerre antes.
+
+**Painel** (`/painel`, depois do código): manchas pendentes, aceitas e recusadas, com hectares; decisões por analista; tempo mediano por mancha (intervalo entre duas decisões seguidas da mesma pessoa, sem o aceite em lote e sem pausas de mais de 10 minutos); e a taxa de recusa por fonte, idade da perda e tamanho, além dos motivos. Com menos de 10 decisões, aparece só a contagem. O aceite em lote fica fora das taxas, porque ninguém olhou mancha por mancha.
+
+**`--ordem aprendizado`** entrega primeiro as manchas dos grupos (fonte principal e idade da perda) com menor taxa de recusa, entre os que já têm 10 decisões ou mais; as demais seguem por área. Muda só a ordem: nada é aceito nem recusado sozinho. A taxa de recusa diz onde as pessoas discordaram do indício nesta revisão, e não mede a qualidade da fonte.
+
+O que ele **não** faz: não tem login, usuários nem permissões; não foi testado em uso real por uma equipe, nem em produção; não tem HTTPS; e não tem ligação com o Sicar.
+
 ## Formato de saída
 
 Tudo fica em `saidas/<area>/ponte/`:
@@ -92,6 +129,7 @@ Tudo fica em `saidas/<area>/ponte/`:
 | `proposta.json` | parâmetros, arquivos de entrada (com sha256) e descartes |
 | `revisao.html`, `decisoes_modelo.csv` | revisão pela página ou por planilha |
 | `decisoes_log.csv` | todas as decisões importadas |
+| `decisoes_servidor*.csv` | decisões tomadas pelo `ponte servir` (a importar e já importadas) |
 | `versoes/vNNNN/base.gpkg` | o mapa de cada versão, em SIRGAS 2000 (EPSG:4674); `v0000` é a base de entrada normalizada |
 | `versoes/vNNNN/manifesto.json` | manchas aplicadas, áreas, conferências e hashes |
 | `historico.json` | o que foi aplicado e desfeito, em ordem |

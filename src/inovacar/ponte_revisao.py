@@ -400,12 +400,8 @@ def _tem(v) -> bool:
     return v is not None and not pd.isna(v) and str(v) != ""
 
 
-def _posterior(p, fim: date) -> bool:
-    """A primeira evidencia da perda e de depois do fim da imagem?
-
-    Vale a data mais antiga entre a imagem do PRODES e o primeiro alerta do DETER; so com
-    radar, o fim da janela de deteccao.
-    """
+def _datas_evidencia(p) -> list[date]:
+    """Datas das fontes oficiais; sem elas, o fim da janela do radar."""
 
     def _datas(*valores):
         saida = []
@@ -416,8 +412,48 @@ def _posterior(p, fim: date) -> bool:
                 continue
         return saida
 
-    datas = _datas(p.prodes_data_imagem, p.deter_data_inicio) or _datas(p.radar_fim)
+    return _datas(p.prodes_data_imagem, p.deter_data_inicio) or _datas(p.radar_fim)
+
+
+def _posterior(p, fim: date) -> bool:
+    """A primeira evidencia da perda e de depois do fim da imagem?
+
+    Vale a data mais antiga entre a imagem do PRODES e o primeiro alerta do DETER; so com
+    radar, o fim da janela de deteccao.
+    """
+
+    datas = _datas_evidencia(p)
     return min(datas) > fim if datas else int(p.ano) > pe.ano_ciclo(fim)
+
+
+def _antes_posterior(p, fim: date) -> bool:
+    """A imagem "antes" (que termina em `fim`) pode ser posterior à perda?
+
+    Vale a primeira evidência da perda (imagem do PRODES, alerta do DETER ou, só com radar,
+    o fim da janela); sem data nenhuma, o ano da perda.
+    """
+    datas = _datas_evidencia(p)
+    return min(datas) <= fim if datas else int(p.ano) < pe.ano_ciclo(fim)
+
+
+def _pergunta_html(tem_antes: bool, tem_depois: bool, duas: bool) -> str:
+    """A pergunta do cartão: o que há hoje dentro do contorno, e não "mudou?"."""
+    if tem_depois:
+        pergunta = "Na imagem mais recente, a vegetação natural sumiu dentro do contorno?"
+    else:
+        falta = "Falta a imagem mais recente." if tem_antes else "Sem imagem aqui."
+        pergunta = (
+            f"{falta} A vegetação natural sumiu dentro do contorno? "
+            "Confira em outra fonte antes de decidir."
+        )
+    nota = ""
+    if duas:
+        nota = (
+            '<span class="duas">As duas imagens podem ser posteriores à perda. Se a área está '
+            "aberta nas duas, a perda se confirma.</span>"
+        )
+    como = "<span>Sim: aceitar. Não: recusar.</span>"
+    return f'<p class="pergunta"><b>{pergunta}</b> {como}{nota}</p>'
 
 
 def _fontes_html(p) -> str:
@@ -460,8 +496,12 @@ def _figura(rotulo: str, periodo: str, uri: str | None, caminho: str, nota: str)
     )
 
 
-def _cartao(p, n: int, total: int, figuras: str, escala: str) -> str:
+def _cartao(
+    p, n: int, total: int, figuras: str, escala: str, tem: tuple, antes_posterior: bool
+) -> str:
     avisos = pe.lista_avisos(p.a_conferir)
+    # a confirmação da recusa só faz sentido quando há as duas imagens para olhar
+    duas = all(tem) and (antes_posterior or "pode_ter_voltado" in avisos)
     lista = "".join(f"<li>{escape(pe.AVISOS.get(a, a))}</li>" for a in avisos)
     bloco_avisos = f'<ul class="avisos">{lista}</ul>' if lista else ""
     motivo = p.motivo if _tem(p.motivo) else ""
@@ -475,11 +515,13 @@ def _cartao(p, n: int, total: int, figuras: str, escala: str) -> str:
     ident = escape(p.id_mancha)
     return f"""<article class="cartao" tabindex="-1" data-id="{ident}" data-ha="{p.area_ha:.4f}"
  data-fonte="{escape(p.fonte_principal)}" data-voltou="{int("pode_ter_voltado" in avisos)}"
+ data-duas="{int(duas)}"
  data-situacao="{escape(p.situacao)}" data-motivo="{escape(motivo)}"
  data-quando="{escape(quando)}" data-modo="{escape(modo)}" aria-label="Mancha {ident}">
 <header><span class="ordem">{n} de {total}</span><span class="ha">{_numero(p.area_ha)} ha</span>
 <span class="fontes">{escape(str(p.fontes).replace("RADAR", "Radar").replace("+", " + "))}</span>
 <code>{ident}</code><span class="selo"></span></header>
+{_pergunta_html(*tem, duas)}
 <div class="corpo"><div class="imagens">{figuras}</div>
 <div class="painel">{_fontes_html(p)}{bloco_avisos}
 <div class="acoes"><button type="button" class="aceitar">Aceitar <kbd>A</kbd></button>
@@ -489,6 +531,10 @@ def _cartao(p, n: int, total: int, figuras: str, escala: str) -> str:
 <span class="outro" hidden><input type="text" maxlength="{MAX_TEXTO - 7}"
  placeholder="Descreva em poucas palavras" aria-label="Outro motivo">
 <button type="button" class="confirmar">Confirmar</button></span></div>
+<div class="confirma" hidden><p>Antes de recusar: o que há dentro do contorno nas imagens?</p>
+<button type="button" class="aberta">A área está aberta nas duas (aceitar) <kbd>A</kbd></button>
+<button type="button" class="com-vegetacao">Há vegetação nas duas (recusar) <kbd>V</kbd></button>
+<button type="button" class="voltar">Voltar <kbd>Esc</kbd></button></div>
 <p class="decisao" aria-live="polite"></p><p class="escala">{escape(escala)}</p>
 </div></div></article>"""
 
@@ -556,8 +602,31 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
         opcoes.get("ids"),
         opcoes.get("limite"),
     )
-    ponte = _config_ponte(cfg, opcoes.get("ponte"))
-    imagens = _achar_imagens(Path(opcoes.get("imagens") or cfg.saida("atual")))
+    pagina = montar_pagina(
+        cfg, pasta, proposta, sel, ponte=opcoes.get("ponte"), titulo=opcoes.get("titulo"),
+        imagens=opcoes.get("imagens"),
+    )  # fmt: skip
+    modelo = _texto_csv(
+        pe.CABECALHO_CSV,
+        [[getattr(p, c) for c in pe.CABECALHO_CSV] for p in sel.itertuples()],
+        ";",  # abre em colunas na planilha em portugues
+    )
+    pe.gravar_texto_atomico(pasta / pe.ARQ_DECISOES_MODELO, "\ufeff" + modelo)
+    return pe.gravar_texto_atomico(pasta / pe.ARQ_REVISAO, pagina)
+
+
+def montar_pagina(
+    cfg, pasta: Path, proposta, sel, *, ponte=None, titulo=None, imagens=None, servidor=None
+) -> str:
+    """HTML da revisão com as manchas de `sel`, na ordem recebida; não grava nada.
+
+    `proposta` é a proposta inteira (para os totais). `servidor` é None na página local; com
+    `inovacar ponte servir`, um dicionário {analista, nota, script}: as decisões vão para o
+    servidor em vez de ficar no navegador, e não há exportação.
+    """
+    pasta = Path(pasta)
+    ponte = _config_ponte(cfg, ponte)
+    imagens = _achar_imagens(Path(imagens or cfg.saida("atual")))
     periodos = {}
     recortes = None if imagens else pasta / DIR_RECORTES  # mosaico, se houver, vale mais
     anos_recortes: set[int] = set()
@@ -571,7 +640,7 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
         for k, src in abertos.items():
             geoms[k] = list(sel.geometry.to_crs(src.crs))
         for n, p in enumerate(sel.itertuples(), start=1):
-            figuras, escala = [], ""
+            figuras, escala, tem, antes_posterior = [], "", [], False
             for k, rotulo in (("antes", "Antes"), ("depois", "Depois")):
                 uri, caminho, periodo, nota = None, "", "sem imagem", ""
                 if abertos:
@@ -601,8 +670,13 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
                             nota = "A perda pode ser posterior a esta imagem."
                         if feito["nuvem"] > 10:
                             nota = f"{nota} Parte da imagem tem nuvem.".strip()
+                tem.append(bool(uri))
+                if k == "antes" and uri and fim:
+                    antes_posterior = _antes_posterior(p, fim)
                 figuras.append(_figura(rotulo, periodo, uri, caminho, nota))
-            cartoes.append(_cartao(p, n, len(sel), "".join(figuras), escala))
+            cartoes.append(
+                _cartao(p, n, len(sel), "".join(figuras), escala, tuple(tem), antes_posterior)
+            )
     finally:
         for src in abertos.values():
             src.close()
@@ -622,7 +696,7 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
     # a chave depende so da pasta: paginas diferentes e a pagina gerada apos importar a mantem
     chave = hashlib.sha256(str(pasta.resolve()).lower().encode()).hexdigest()[:20]
 
-    titulo = opcoes.get("titulo") or f"Indícios de perda de vegetação: {cfg.nome}"
+    titulo = titulo or f"Indícios de perda de vegetação: {cfg.nome}"
     anos = sorted({fim.year for _, fim in periodos.values() if fim} | anos_recortes)
     recorte = ""
     if len(sel) < len(proposta):
@@ -630,6 +704,8 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
             f"Esta página traz {len(sel)} das {len(proposta)} manchas (as maiores primeiro). "
             "Os totais e a exportação valem para a proposta inteira."
         )
+    if servidor:
+        recorte = servidor["nota"]
     if imagens and imagens["falsa_cor"]:
         recorte += " Imagens em falsa cor."
     contadores = "".join(
@@ -648,15 +724,39 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
     opcoes_situacao = "".join(
         f'<option value="{s}">{NOMES_SITUACAO[s]}</option>' for s in pe.SITUACOES
     )
-    corpo = "".join(cartoes) or '<p class="vazio">Nenhuma mancha neste recorte.</p>'
+    vazio = "Nenhuma mancha neste recorte."
+    if servidor:
+        vazio = "Você não tem manchas reservadas agora. Use o botão Pegar mais."
+    corpo = "".join(cartoes) or f'<p class="vazio">{vazio}</p>'
     rodape = _rodape(ponte, anos, bool(imagens or anos_recortes))
-    pagina = f"""<!DOCTYPE html>
+    csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    atributos, script = "", ""
+    responsavel = (
+        f'<label class="resp">Responsável <input id="responsavel" type="text" '
+        f'maxlength="{MAX_TEXTO}"\n placeholder="apelido ou setor (sem nome nem CPF)"></label>'
+    )
+    saida_dados = '<button type="button" id="exportar">Exportar decisões (CSV)</button>'
+    if servidor:
+        csp += "; connect-src 'self'"
+        nome = escape(servidor["analista"])
+        atributos = f' data-servidor="1" data-analista="{nome}"'
+        responsavel = (
+            f'<span class="quem">Analista: <b>{nome}</b></span>'
+            f'<input id="responsavel" type="hidden" value="{nome}">'
+        )
+        saida_dados = (
+            '<button type="button" id="mais">Pegar mais</button>'
+            '<a href="painel">Painel</a> <a href="./">Trocar de analista</a>'
+            '<span id="estado-servidor" role="status">Cada decisão é gravada no servidor.</span>'
+        )
+        script = f"<script>{servidor['script']}</script>"
+    return f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy"
- content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+ content="{csp}">
 <title>{escape(titulo)}</title><style>{_CSS}</style></head>
-<body data-chave="{chave}">
+<body data-chave="{chave}"{atributos}>
 <div class="topo">
 <div class="linha1"><div class="titulo"><h1>{escape(titulo)}</h1>
 <p>Proposta de atualização do mapa de vegetação, para conferência. {escape(recorte)}</p></div>
@@ -666,30 +766,23 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
 <option value="">Todas</option>{opcoes_fonte}</select></label>
 <label>Situação <select id="f-situacao">
 <option value="">Todas</option>{opcoes_situacao}</select></label>
-<label class="resp">Responsável <input id="responsavel" type="text" maxlength="{MAX_TEXTO}"
- placeholder="apelido ou setor (sem nome nem CPF)"></label>
+{responsavel}
 <label class="marca"><input id="ver-contorno" type="checkbox" checked> Contorno <kbd>C</kbd></label>
 <button type="button" id="lote">Aceitar as pendentes deste filtro</button>
-<button type="button" id="exportar">Exportar decisões (CSV)</button>
+{saida_dados}
 </div>
-<p class="ajuda"><kbd>J</kbd>/<kbd>K</kbd> próxima e anterior, <kbd>A</kbd> aceitar,
-<kbd>R</kbd> recusar e <kbd>1</kbd> a <kbd>{len(pe.MOTIVOS)}</kbd> para o motivo,
-<kbd>L</kbd> limpar. As teclas valem para o cartão destacado.<span id="pendencias"></span>
+<p class="ajuda"><span class="dicas"><kbd>J</kbd>/<kbd>K</kbd> próxima e anterior,
+<kbd>A</kbd> aceitar, <kbd>R</kbd> recusar e <kbd>1</kbd> a <kbd>{len(pe.MOTIVOS)}</kbd> para o
+motivo, <kbd>L</kbd> limpar. As teclas valem para o cartão destacado.</span><span
+ id="pendencias"></span>
 <span id="recado" role="status"></span></p>
 </div>
 <div id="proposta" hidden data-todas="{escape(json.dumps(todas, separators=(",", ":")))}"></div>
 <main>{corpo}</main>
 <footer><p><b>{escape(RODAPE)}</b></p><p>{rodape}</p></footer>
-<script>{_JS}</script>
+<script>{_JS}</script>{script}
 </body></html>
 """
-    modelo = _texto_csv(
-        pe.CABECALHO_CSV,
-        [[getattr(p, c) for c in pe.CABECALHO_CSV] for p in sel.itertuples()],
-        ";",  # abre em colunas na planilha em portugues
-    )
-    pe.gravar_texto_atomico(pasta / pe.ARQ_DECISOES_MODELO, "\ufeff" + modelo)
-    return pe.gravar_texto_atomico(pasta / pe.ARQ_REVISAO, pagina)
 
 
 _CSS = """
@@ -724,6 +817,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
  outline-offset:2px}
 #exportar{background:#1d3527;color:#fff}
 .ajuda{margin:5px 0 0;font-size:13px;color:#444c46}
+.quem{font-size:14px}
+#estado-servidor{font-size:14px;font-weight:700;color:#14522c}
+#estado-servidor.ruim{color:#9b2c2c}
 #recado,#pendencias{margin-left:14px;font-weight:700;color:#8a3b00}
 #pendencias{color:#0a4a9e}
 kbd{font:600 12px Consolas,monospace;border:1px solid currentColor;border-radius:4px;
@@ -778,6 +874,16 @@ dd{margin:0}
 .motivo.escolhido{background:#9b2c2c;color:#fff;border-color:#9b2c2c}
 .outro{display:flex;gap:6px}
 .outro input{flex:1;min-width:0}
+.pergunta{margin:0 0 8px;font-size:17px}
+.pergunta span{font-size:14px;color:#444c46}
+.pergunta .duas{display:block;margin-top:4px;padding:6px 10px;background:#dceaff;
+ border:1px solid #0a4a9e;border-radius:6px;color:#08336b;font-weight:600}
+.confirma{margin-top:8px;display:flex;flex-direction:column;gap:6px;padding:8px 10px;
+ border:2px solid #0a4a9e;border-radius:6px;background:#dceaff}
+.confirma p{margin:0;font-weight:700;font-size:14px}
+.confirma .aberta{border-color:#1b6b3a;color:#14522c}
+.confirma .com-vegetacao{border-color:#9b2c2c;color:#852424}
+.confirma .voltar{border-width:1px;border-color:#8b938d;color:#333;font-weight:500}
 .decisao{margin:8px 0 0;font-size:14px;font-weight:600}
 .escala{margin:6px 0 0;font-size:13px;color:#444c46}
 footer{max-width:1560px;margin:0 auto;padding:6px 24px 30px;font-size:14px;color:#333}
@@ -790,7 +896,21 @@ footer{max-width:1560px;margin:0 auto;padding:6px 24px 30px;font-size:14px;color
 @media (max-width:1000px){.corpo{grid-template-columns:1fr}.topo{position:static}}
 @media (max-width:560px){.totais{width:100%;gap:6px}
  .total{flex:1 1 0;min-width:0;padding:3px 8px;grid-template-columns:minmax(0,1fr)}
- .total span{grid-column:auto}}
+ .total span{grid-column:auto}
+ .topo{padding:6px 10px 4px}main{padding:8px}footer{padding:6px 10px 24px}
+ .cartao{padding:8px 8px 12px;border-left-width:6px}
+ .linha2{gap:8px}.linha2 label{flex:1 1 100%;min-width:0}
+ .linha2 select{flex:1;min-width:0;min-height:44px}
+ .resp input{min-height:44px}
+ .linha2 button{flex:1 1 100%;min-height:48px}
+ .linha2 .marca{min-height:44px}.marca input{width:24px;height:24px}
+ kbd,.dicas{display:none}
+ .imagens{flex-direction:column;align-items:center}
+ figure{flex:none;width:100%;max-width:520px}
+ .acoes button{min-height:56px;font-size:19px}
+ .acoes .limpar{min-height:44px}
+ .motivo,.confirma button,.outro button,.outro input{min-height:48px;font-size:16px}
+ code{overflow-wrap:anywhere}}
 """
 
 # Sem nenhum dado aqui: a pagina le tudo dos atributos data-* (ja escapados no HTML).
@@ -798,6 +918,7 @@ _JS = r"""
 (function () {
 "use strict";
 var cartoes = Array.prototype.slice.call(document.querySelectorAll(".cartao"));
+var SERVIDOR = document.body.dataset.servidor === "1";  // entao quem guarda e o servidor
 var chave = "inovacar-ponte-" + document.body.dataset.chave;
 var resp = document.getElementById("responsavel");
 var recado = document.getElementById("recado");
@@ -820,6 +941,7 @@ cartoes.forEach(function (c) { naPagina[c.dataset.id] = true; });
 var itens = {};
 
 function ler() {
+  if (SERVIDOR) { return null; }
   try {
     var d = JSON.parse(localStorage.getItem(chave) || "null");
     if (d && d.itens) { itens = d.itens; }
@@ -827,6 +949,7 @@ function ler() {
   } catch (e) { return null; /* armazenamento bloqueado ou estragado */ }
 }
 function gravar() {
+  if (SERVIDOR) { return; }
   try {
     localStorage.setItem(chave, JSON.stringify({resp: resp.value, itens: itens}));
   } catch (e) { /* segue sem guardar */ }
@@ -855,6 +978,7 @@ function recuperar() {
   });
 }
 function pendencias() {
+  if (SERVIDOR) { return; }
   var ids = Object.keys(itens);
   var fora = ids.filter(function (i) { return !naPagina[i]; }).length;
   var texto = "";
@@ -887,7 +1011,8 @@ function pintar(c) {
   var s = c.dataset.situacao, m = c.dataset.motivo;
   c.querySelector(".selo").textContent = NOMES[s];
   var painel = c.querySelector(".motivos");
-  painel.hidden = !(s === "recusada" || c.dataset.pedindo);
+  painel.hidden = !(s === "recusada" || c.dataset.pedindo) || !!c.dataset.confirmando;
+  c.querySelector(".confirma").hidden = !c.dataset.confirmando;
   painel.querySelectorAll(".motivo").forEach(function (b) {
     var k = b.dataset.motivo;
     b.classList.toggle("escolhido", s === "recusada" && (m === k || m.indexOf(k + ":") === 0));
@@ -898,6 +1023,7 @@ function pintar(c) {
     texto = c.dataset.modo === "lote" ? "Aceita em lote." : "Aceita.";
   }
   if (c.dataset.pedindo) { texto = "Escolha o motivo para registrar a recusa."; }
+  if (c.dataset.confirmando) { texto = "Nada foi mudado ainda: escolha uma das opções."; }
   c.querySelector(".decisao").textContent = texto;
 }
 function agora() {
@@ -914,6 +1040,7 @@ function decidir(c, situacao, motivo, modo) {
   c.dataset.quando = situacao === "pendente" ? "" : agora();
   c.dataset.modo = situacao === "pendente" ? "" : (modo || "individual");
   delete c.dataset.pedindo;
+  delete c.dataset.confirmando;
   c.querySelector(".outro").hidden = true;
   recado.textContent = "";
   var id = c.dataset.id, p = PROP[id];
@@ -926,8 +1053,18 @@ function decidir(c, situacao, motivo, modo) {
   }
   gravar();
   pintar(c); totais(); pendencias();
+  if (SERVIDOR) { c.dispatchEvent(new CustomEvent("inovacar-decidida", {bubbles: true})); }
+}
+// desiste do motivo ou da confirmacao, sem decidir nada
+function desistir(c) {
+  delete c.dataset.pedindo;
+  delete c.dataset.confirmando;
+  c.querySelector(".outro").hidden = true;
+  pintar(c);
+  marcar(c, false);
 }
 function pedirMotivo(c) {
+  delete c.dataset.confirmando;
   c.dataset.pedindo = "1";
   pintar(c);
   marcar(c, false);
@@ -939,6 +1076,16 @@ function escolherMotivo(c, k) {
     pintar(c);
     c.querySelector(".outro").hidden = false;
     c.querySelector(".outro input").focus();
+    return false;
+  }
+  if (k === "sem_mudanca_visivel" && c.dataset.duas === "1") {
+    // as duas imagens podem ser posteriores a perda: "nao mudou" nao basta para recusar
+    c.dataset.pedindo = "1";
+    c.dataset.confirmando = "1";
+    c.querySelector(".outro").hidden = true;
+    pintar(c);
+    marcar(c, false);
+    c.querySelector(".confirma").scrollIntoView({block: "nearest"});
     return false;
   }
   decidir(c, "recusada", k);
@@ -1063,6 +1210,10 @@ cartoes.forEach(function (c) {
     else if (b.classList.contains("limpar")) { decidir(c, "pendente"); }
     else if (b.classList.contains("motivo")) { escolherMotivo(c, b.dataset.motivo); }
     else if (b.classList.contains("confirmar")) { confirmarOutro(c); }
+    else if (b.classList.contains("aberta")) { decidir(c, "aceita"); marcar(c, false); }
+    else if (b.classList.contains("com-vegetacao")) {
+      decidir(c, "recusada", "sem_mudanca_visivel"); marcar(c, false);
+    } else if (b.classList.contains("voltar")) { desistir(c); }
   });
   c.querySelector(".outro input").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter") { ev.preventDefault(); confirmarOutro(c); }
@@ -1079,10 +1230,11 @@ document.addEventListener("keydown", function (ev) {
   else if (k === "k" || k === "arrowleft") { ev.preventDefault(); mover(-1); }
   else if (k === "c") { document.getElementById("ver-contorno").click(); }
   else if (!atual || atual.hidden) { return; }
-  else if (k === "escape") { delete atual.dataset.pedindo; pintar(atual); marcar(atual, false); }
+  else if (k === "escape") { desistir(atual); }
   else {
     var numero = /^[1-9]$/.test(k) && !atual.querySelector(".motivos").hidden;
-    if (!numero && k !== "a" && k !== "r" && k !== "l") { return; }
+    var vegetacao = k === "v" && !!atual.dataset.confirmando;
+    if (!numero && !vegetacao && k !== "a" && k !== "r" && k !== "l") { return; }
     ev.preventDefault();
     if (ev.repeat) { return; }              // tecla presa nao decide em serie
     if (!visto(atual)) {                    // fora da tela: so mostra, sem decidir
@@ -1099,6 +1251,7 @@ function tecla(k) {
   if (k === "a") { decidir(atual, "aceita"); mover(1); }
   else if (k === "r") { pedirMotivo(atual); }
   else if (k === "l") { decidir(atual, "pendente"); }
+  else if (k === "v") { decidir(atual, "recusada", "sem_mudanca_visivel"); mover(1); }
   else {
     var b = atual.querySelectorAll(".motivo")[Number(k) - 1];
     if (b && escolherMotivo(atual, b.dataset.motivo)) { marcar(atual, false); mover(1); }
@@ -1112,7 +1265,9 @@ document.getElementById("ver-contorno").addEventListener("change", function (ev)
 });
 // clique de mouse nos botoes do topo nao deixa o foco preso neles (os atalhos seguem valendo)
 [["lote", lote], ["exportar", exportar]].forEach(function (par) {
-  document.getElementById(par[0]).addEventListener("click", function (ev) {
+  var botao = document.getElementById(par[0]);
+  if (!botao) { return; }
+  botao.addEventListener("click", function (ev) {
     if (ev.detail) { this.blur(); }
     par[1]();
   });
@@ -1122,6 +1277,13 @@ function medirTopo() {
   var h = getComputedStyle(t).position === "sticky" ? t.offsetHeight : 0;
   document.documentElement.style.setProperty("--topo", (h + 8) + "px");
 }
+// o servidor recusou uma decisao: o cartao volta a mostrar o que ele tem
+document.addEventListener("inovacar-estado", function (ev) {
+  var c = ev.target, d = ev.detail;
+  c.dataset.situacao = d.situacao; c.dataset.motivo = d.motivo;
+  itens[c.dataset.id] = {s: d.situacao, m: d.motivo};
+  pintar(c); totais();
+});
 window.addEventListener("resize", function () { medirTopo(); acompanhar(); });
 window.addEventListener("scroll", acompanhar, {passive: true});
 
