@@ -45,7 +45,7 @@ ANO_IMAGEM = 2013
 ANO_FINAL = 2025  # ultimo PRODES consolidado que entra na medida
 DETER_DESDE = "2024-08-01"
 CONTROLE = "2105922"  # Lagoa do Mato: fora do sorteio
-BIOMAS = ("cerrado", "amazonia")  # os do preparar_ponte que existem no Maranhao
+BIOMAS = ("cerrado", "amazonia", "caatinga", "mata_atlantica", "pampa", "pantanal")
 FRACAO_SEGUNDO_BIOMA = 0.01
 LIMITE_DOWNLOAD_BYTES = 2 * 1024**3
 PAUSA_S = 15
@@ -73,6 +73,10 @@ URL_FBDS_UF = "https://geo.fbds.org.br/{}/"
 CAMADA_BIOMA = {
     "cerrado": ("prodes-cerrado-nb", "prodes-cerrado-nb:biome_border"),
     "amazonia": ("prodes-amazon-nb", "prodes-amazon-nb:amazon_biome_border"),
+    "caatinga": ("prodes-caatinga-nb", "prodes-caatinga-nb:biome_border"),
+    "mata_atlantica": ("prodes-mata-atlantica-nb", "prodes-mata-atlantica-nb:biome_border"),
+    "pampa": ("prodes-pampa-nb", "prodes-pampa-nb:biome_border"),
+    "pantanal": ("prodes-pantanal-nb", "prodes-pantanal-nb:biome_border"),
 }
 
 
@@ -106,10 +110,17 @@ def pastas_fbds_na_listagem(listagem: str, uf: str) -> set[str]:
 
 
 def bioma_predominante(fracoes: dict[str, float]) -> str | None:
-    """Bioma tratado com a maior parte da area; None se o resto ("outro") for maior."""
+    """Bioma do PRODES com a maior parte da area; None se o resto (sem bioma) for maior."""
     outro = max(0.0, 1.0 - sum(fracoes.values()))
     nome = max(BIOMAS, key=lambda b: fracoes.get(b, 0.0))
     return nome if fracoes.get(nome, 0.0) > outro else None
+
+
+def segundo_bioma(info: dict) -> tuple[str, float]:
+    """(bioma, fracao) do maior bioma do municipio depois do predominante."""
+    outros = [b for b in BIOMAS if b != info["bioma"]]
+    nome = max(outros, key=lambda b: info.get(f"fracao_{b}") or 0.0)
+    return nome, info.get(f"fracao_{nome}") or 0.0
 
 
 def universo(municipios: list[dict]) -> list[str]:
@@ -286,8 +297,7 @@ def montar_universo(uf: str = "MA") -> list[dict]:
         saida.append({
             "codigo": codigo, "uf": uf, "nome": nomes[codigo],
             "epsg": epsg_utm_sul(centros.iloc[i].x),
-            "bioma": bioma_predominante(f), "fracao_cerrado": f["cerrado"],
-            "fracao_amazonia": f["amazonia"],
+            "bioma": bioma_predominante(f), **{f"fracao_{b}": v for b, v in f.items()},
             "na_fbds": tem_pasta(codigo, prep.pasta_fbds(nomes[codigo]), pastas),
             "nome_pasta_confere": prep.pasta_fbds(nomes[codigo]) in pastas,
         })  # fmt: skip
@@ -446,7 +456,7 @@ def dois_biomas(info: dict, config: Path, pasta: Path, logs: Path) -> dict:
 
     slug = f"m{info['codigo']}"
     dados = TRABALHO / "dados" / slug
-    outro = "amazonia" if info["bioma"] == "cerrado" else "cerrado"
+    outro, _ = segundo_bioma(info)
     arq_outro = dados / f"prodes_{outro}.gpkg"
     if not arq_outro.exists():
         fontes.baixar_prodes(
@@ -533,8 +543,7 @@ def municipio(info: dict, rotulo: str, preparo: dict | None = None) -> dict:
             estado.update(ensaio_aplicar(config, ponte, pasta / "ensaio_NAO_REVISADO", pasta))
         except (ValueError, OSError, KeyError, TypeError) as erro:
             falhou("ensaio_aplicar", str(erro))
-    outro = 1 if info["bioma"] == "cerrado" else 0
-    fracao = info.get("fracao_amazonia" if outro else "fracao_cerrado", 0.0)
+    _, fracao = segundo_bioma(info)
     if fracao >= FRACAO_SEGUNDO_BIOMA:
         try:
             estado.update(dois_biomas(info, config, pasta / "ponte_2biomas", pasta))

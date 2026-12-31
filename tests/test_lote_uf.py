@@ -216,7 +216,7 @@ def test_texto_do_resumo_por_uf(monkeypatch):
     to = est.texto_publicavel([], 3, {"1": est.BIOMA_FORA, "2": "sem pasta na FBDS"}, 0.0, "TO", 2)
     assert "municípios do Tocantins" in to and "em 5 mapas do Tocantins" in to
     assert "| Sem mapa disponível | 1 |" in to
-    assert "| Fora do Cerrado e da Amazônia (não rodam) | 1 |" in to
+    assert "| Fora dos biomas do PRODES (não rodam) | 1 |" in to
     assert "Em 2 municípios rodados" in to
     pi = est.texto_publicavel([], 1, {}, 0.0, "PI")
     assert "do Piauí" in pi and "NÃO conferida" in pi
@@ -224,12 +224,13 @@ def test_texto_do_resumo_por_uf(monkeypatch):
 
 def test_executar_outra_uf_grava_na_pasta_dela_e_avisa_o_bioma(raiz, capsys):
     _, saida = est.pastas("PI")
-    muns = [municipio("2200001", "PI"), municipio("2200002", "PI", bioma=None, cerrado=0.2)]
+    sem_bioma = {**municipio("2200002", "PI", bioma=None, cerrado=0.2), "fracao_caatinga": 0.1}
+    muns = [municipio("2200001", "PI"), sem_bioma]
     est.lote.gravar_json(saida / "universo.json", {m["codigo"]: m for m in muns})
     assert est.executar(argumentos(uf="PI")) == 0
     tela = capsys.readouterr().out
     assert "Piauí: 2 municípios" in tela
-    assert "m2200002 não roda: bioma predominante não tratado" in tela
+    assert "m2200002 não roda: sem bioma predominante" in tela
     assert est.SAIDA == saida and est.TRABALHO == raiz / "dados" / "estado_pi"
     assert not (raiz / "saidas" / "estado_ma").exists()
 
@@ -239,3 +240,15 @@ def test_uf_so_com_estado_e_sigla_valida(capsys):
         with pytest.raises(SystemExit) as erro:
             est.lote.main(argv)
         assert erro.value.code == 2
+
+
+def test_lista_antiga_com_municipio_sem_bioma_e_refeita(raiz, monkeypatch):
+    monkeypatch.setattr(est, "SAIDA", raiz / "s")
+    com = municipio("2200001", "PI")
+    sem = municipio("2200002", "PI", bioma=None, cerrado=0.2)
+    refeito = {**sem, "bioma": "caatinga", "fracao_caatinga": 0.8}
+    monkeypatch.setattr(est.lote, "montar_universo", lambda uf: [com, refeito])
+    est.lote.gravar_json(raiz / "s" / "universo.json", {"2200001": com})
+    assert list(est.universo("PI")) == ["2200001"]  # completa: nao refaz
+    est.lote.gravar_json(raiz / "s" / "universo.json", {"2200001": com, "2200002": sem})
+    assert est.universo("PI")["2200002"]["bioma"] == "caatinga"

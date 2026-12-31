@@ -63,6 +63,11 @@ MAXIMO_PROCESSOS = 6
 MINIMO_PUBLICAVEL = 10  # recorte menor que isto nao mostra a distribuicao
 FALHAS_SEGUIDAS = 5  # no preparo: provavel problema de rede ou do servidor
 
+OUTROS_BIOMAS = {
+    "caatinga": "Caatinga", "mata_atlantica": "Mata Atlântica", "pampa": "Pampa",
+    "pantanal": "Pantanal",
+}  # fmt: skip
+
 FINAIS = ("ok", "falha", "sem_dado")
 REDE = re.compile(
     r"ConnectionError|ConnectTimeout|ReadTimeout|Max retries|timed out|NameResolution|"
@@ -77,7 +82,7 @@ class Interrompido(BaseException):
 
 SEM_ANO = "ano das imagens não conferido: leia a legenda do mapa e informe-o em anos.csv"
 BIOMA_FORA = (
-    "bioma predominante não tratado: a maior parte da área está fora do Cerrado e da Amazônia"
+    "sem bioma predominante: a maior parte da área está fora dos biomas mapeados pelo PRODES"
 )
 
 # --- funcoes puras (testadas sem rede) --------------------------------------------------
@@ -212,7 +217,7 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
                      uf: str = "MA", parciais: int = 0) -> str:  # fmt: skip
     """Resumo sem nome nem codigo de municipio.
 
-    `parciais`: municipios rodados com parte da area fora do Cerrado e da Amazonia.
+    `parciais`: municipios rodados com parte da area fora dos dois maiores biomas dele.
     """
     _, de, nome_uf = lote.UFS[uf]
     sem_bioma = sum(m == BIOMA_FORA for m in fora.values())
@@ -240,7 +245,7 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
         f"| Ainda por rodar (inclui {len(rede)} parados por rede) | {pend} |",
     ]
     if sem_bioma:
-        linhas.insert(-1, f"| Fora do Cerrado e da Amazônia (não rodam) | {sem_bioma} |")
+        linhas.insert(-1, f"| Fora dos biomas do PRODES (não rodam) | {sem_bioma} |")
     if sem_ano:
         linhas.insert(-1, f"| Sem ano das imagens conferido (não rodam) | {sem_ano} |")
     if falhas:
@@ -281,6 +286,10 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
         ("Cerrado, ano lido", [e for e in lidos if e.get("bioma") == "cerrado"]),
         ("Amazônia, ano lido", [e for e in lidos if e.get("bioma") == "amazonia"]),
     ]
+    for bioma, nome in OUTROS_BIOMAS.items():
+        grupo = [e for e in lidos if e.get("bioma") == bioma]
+        if grupo:
+            recortes.append((f"{nome}, ano lido", grupo))
     poucos = False
     for nome, grupo in recortes:
         d = _distribuicao(grupo)
@@ -296,9 +305,9 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
     if parciais:
         linhas += [
             "",
-            f"Em {parciais} municípios rodados, mais de 1% da área está fora do Cerrado e da "
-            "Amazônia: a perda nessa parte não é medida, e a vegetação dela entra no "
-            "denominador.",
+            f"Em {parciais} municípios rodados, mais de 1% da área está fora dos dois "
+            "maiores biomas do município: a perda nessa parte não é medida, e a vegetação dela "
+            "entra no denominador.",
         ]
     linhas += [
         "",
@@ -363,7 +372,8 @@ def gravar_resumos(estados: dict, municipios: dict, fora: dict, horas: float) ->
     parciais = 0
     if uf != "MA":  # o resumo do Maranhao fica como foi publicado
         parciais = sum(
-            m.get("fracao_cerrado", 0) + m.get("fracao_amazonia", 0) < 1 - lote.FRACAO_SEGUNDO_BIOMA
+            (m.get(f"fracao_{m['bioma']}") or 0) + lote.segundo_bioma(m)[1]
+            < 1 - lote.FRACAO_SEGUNDO_BIOMA
             for c, m in municipios.items()
             if c not in fora and estados.get(c, {}).get("status") == "ok"
         )  # fmt: skip
@@ -579,7 +589,7 @@ def refazer_se_mudou_o_ano(codigo: str, ano: int) -> None:
 
 
 def outro_bioma(info: dict) -> tuple[str, str]:
-    outro = "amazonia" if info["bioma"] == "cerrado" else "cerrado"
+    outro, _ = lote.segundo_bioma(info)
     return outro, f"fracao_{outro}"
 
 
@@ -832,7 +842,9 @@ def universo(uf: str = "MA") -> dict:
     """Municipios do estado (IBGE, FBDS e biomas do INPE), gravados na primeira execucao."""
     caminho = SAIDA / "universo.json"
     pronto = lote.ler_json(caminho)
-    if pronto:
+    # lista gravada quando so o Cerrado e a Amazonia rodavam: quem ficou sem bioma e conferido
+    antiga = any(not m.get("bioma") and "fracao_caatinga" not in m for m in (pronto or {}).values())
+    if pronto and not antiga:
         return pronto
     print("Montando a lista de municípios (IBGE, FBDS, biomas do INPE)...", flush=True)
     dados = {m["codigo"]: m for m in lote.montar_universo(uf)}

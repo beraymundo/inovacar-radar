@@ -160,3 +160,20 @@ def test_tem_pasta_ignora_pontuacao_e_nome_anterior():
     assert lote.tem_pasta("2100832", "APICUM-ACU", pastas)
     assert lote.tem_pasta("2104552", "RIBEIRAOZINHO_DO_MARANHAO", pastas)
     assert not lote.tem_pasta("2100000", "OUTRO", pastas)
+
+
+def test_seis_biomas_com_camada_do_prodes_e_do_limite():
+    from inovacar import fontes
+
+    assert set(lote.BIOMAS) == set(lote.CAMADA_BIOMA) == set(fontes.BIOMA_PRODES)
+    for bioma, (ws, camada) in lote.CAMADA_BIOMA.items():
+        assert fontes.BIOMA_PRODES[bioma] == ws and camada.startswith(f"{ws}:")
+
+
+def test_segundo_bioma():
+    info = {"bioma": "caatinga", "fracao_caatinga": 0.6, "fracao_cerrado": 0.3,
+            "fracao_mata_atlantica": 0.1}  # fmt: skip
+    assert lote.segundo_bioma(info) == ("cerrado", 0.3)
+    # lista gravada antes dos seis biomas: so as duas fracoes antigas
+    antigo = {"bioma": "cerrado", "fracao_cerrado": 0.98, "fracao_amazonia": 0.02}
+    assert lote.segundo_bioma(antigo) == ("amazonia", 0.02)

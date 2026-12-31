@@ -66,6 +66,9 @@ BIOMA_PRODES = {
     "cerrado": "prodes-cerrado-nb",
     "mata_atlantica": "prodes-mata-atlantica-nb",
     "amazonia": "prodes-amazon-nb",
+    "caatinga": "prodes-caatinga-nb",
+    "pampa": "prodes-pampa-nb",
+    "pantanal": "prodes-pantanal-nb",
 }
 # Nome da camada anual em cada workspace; o da Amazônia é diferente dos demais.
 CAMADA_PRODES_PADRAO = "yearly_deforestation"

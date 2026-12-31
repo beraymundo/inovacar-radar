@@ -17,7 +17,7 @@ codigo_ibge:
 # Fuso = parte inteira de (longitude + 180) / 6, mais 1. Exemplo: longitude -43,5 é o
 # fuso 23, epsg 31983. Não use 4674 nem 4326 (são em graus).
 epsg:
-# Um de: cerrado, amazonia, mata_atlantica.
+# Um de: cerrado, amazonia, caatinga, mata_atlantica, pampa, pantanal.
 bioma:
 
 base_referencia:
