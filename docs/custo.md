@@ -115,7 +115,7 @@ Hipóteses: estado do porte do Maranhão (329.651 km²); execução mensal (12 p
 | Central, Lagoa do Mato produto (2,86 h) | R$ 12.340 | R$ 36.000 | R$ 48.340 | 74% |
 | Maior medido (3,63 h) | R$ 15.643 | R$ 36.000 | R$ 51.643 | 70% |
 
-Contas: computação = custo da passada no Maranhão (seção 4.3: R$ 797, R$ 1.028, R$ 1.304) x 12; pessoa = R$ 3.000 x 12. Sem disco e armazenamento (centavos por GB por mês, irrelevante nesta ordem de grandeza). Em servidor que o estado já tem, a computação cai para perto de zero e o custo é quase só a pessoa. A implantação inicial soma, uma vez, 2 a 4 semanas de uma pessoa (R$ 6 mil a R$ 12 mil na mesma hipótese) mais 1 a 2 dias de treinamento. Este total vira o marcador `CUSTO_ANUAL_ESTADO` no formulário e no pitch: "cerca de R$ 48 mil por ano (estimativa)". Refeito em 20/12/2026 com o tempo medido (C2); a pessoa (R$ 12 mil por mês de custo total) continua suposição sem tabela consultada.
+Contas: computação = custo da passada no Maranhão (seção 4.3: R$ 797, R$ 1.028, R$ 1.304) x 12; pessoa = R$ 3.000 x 12. Sem disco e armazenamento (centavos por GB por mês, irrelevante nesta ordem de grandeza). Em servidor que o estado já tem, a computação cai para perto de zero e o custo é quase só a pessoa. A implantação inicial soma, uma vez, 2 a 4 semanas de uma pessoa (R$ 6 mil a R$ 12 mil na mesma hipótese) mais 1 a 2 dias de treinamento. Este total, de cerca de R$ 48 mil por ano, é o teto. O valor adotado é o de 21/12, de cerca de R$ 40 mil por ano (fim da seção 4.1), com o tempo do código atual; a pessoa (R$ 12 mil por mês de custo total) continua suposição sem tabela consultada.
 
 ## 6. Uso do prêmio da Fase 2
 

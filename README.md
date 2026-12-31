@@ -59,7 +59,7 @@ Resultado, limites e como repetir de graça: [docs/estado_inteiro.md](docs/estad
 
 ## Instalação
 
-Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar o radar numa janela de 5 km, cerca de 3 minutos. A ponte levou de segundos a 7 minutos por município; o radar, opcional, leva algumas horas no município inteiro.
+Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar o radar numa janela de 5 km, cerca de 3 minutos. A ponte levou de segundos a 11 minutos por município nos quatro estados; o radar, opcional, leva algumas horas no município inteiro.
 
 ```bash
 python -m venv .venv
