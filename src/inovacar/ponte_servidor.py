@@ -239,13 +239,15 @@ class Revisao:
             taxas = {}
             if self.ordem == "aprendizado":
                 taxas = self._taxas(lambda m: (m["fonte"], faixa_idade(m["ano"])))
+            decididas = sum(t for _, t in taxas.values())
+            geral = sum(r for r, _ in taxas.values()) / decididas if decididas else 0.0
 
             def _chave(ident: str):
                 m = self.manchas[ident]
                 recusadas, total = taxas.get((m["fonte"], faixa_idade(m["ano"])), (0, 0))
-                com_dados = total >= MIN_DECISOES
-                taxa = recusadas / total if com_dados else 0.0
-                return (not com_dados, taxa, -m["ha"], ident)
+                # grupo sem dados fica na taxa geral: antes dos mais recusados que a média
+                taxa = recusadas / total if total >= MIN_DECISOES else geral
+                return (taxa, -m["ha"], ident)
 
             return sorted(livres, key=_chave)
 

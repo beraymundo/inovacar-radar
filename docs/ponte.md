@@ -115,7 +115,7 @@ Depois de importada, uma decisão só muda com `ponte revisar --decisoes ... --r
 
 **Painel** (`/painel`, depois do código): manchas pendentes, aceitas e recusadas, com hectares; decisões por analista; tempo mediano por mancha (intervalo entre duas decisões seguidas da mesma pessoa, sem o aceite em lote e sem pausas de mais de 10 minutos); e a taxa de recusa por fonte, idade da perda e tamanho, além dos motivos. Com menos de 10 decisões, aparece só a contagem. O aceite em lote fica fora das taxas, porque ninguém olhou mancha por mancha.
 
-**`--ordem aprendizado`** entrega primeiro as manchas dos grupos (fonte principal e idade da perda) com menor taxa de recusa, entre os que já têm 10 decisões ou mais; as demais seguem por área. Muda só a ordem: nada é aceito nem recusado sozinho. A taxa de recusa diz onde as pessoas discordaram do indício nesta revisão, e não mede a qualidade da fonte.
+**`--ordem aprendizado`** entrega primeiro as manchas dos grupos (fonte principal e idade da perda) com menor taxa de recusa, entre os que já têm 10 decisões ou mais. Grupo com menos decisões que isso conta com a taxa geral, então fica antes dos que são recusados acima da média. No empate, vale a área. Muda só a ordem: nada é aceito nem recusado sozinho. A taxa de recusa diz onde as pessoas discordaram do indício nesta revisão, e não mede a qualidade da fonte.
 
 O que ele **não** faz: não tem login, usuários nem permissões; não foi testado em uso real por uma equipe, nem em produção; não tem HTTPS; e não tem ligação com o Sicar.
 

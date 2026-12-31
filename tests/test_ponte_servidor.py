@@ -409,3 +409,19 @@ def test_comando_avisa_e_importa_no_ctrl_c(projeto, monkeypatch, capsys, enderec
     g = pe.ler_proposta(projeto["pasta"]).set_index("id_mancha")
     assert g.loc[a, "situacao"] == "aceita"
     assert not (projeto["pasta"] / "versoes").exists()  # o site não mexe no mapa
+
+
+def test_grupo_sem_dados_vem_antes_do_mais_recusado_que_a_media(tmp_path):
+    proj = _projeto(tmp_path, _grupos(12))
+    p = pe.ler_proposta(proj["pasta"])
+    fonte = dict(zip(p["id_mancha"], p["fonte_principal"], strict=True))
+    r = ps.Revisao(proj["pasta"], ordem="aprendizado")
+    try:
+        deter = sorted(i for i in fonte if fonte[i] == "DETER")
+        prodes = sorted(i for i in fonte if fonte[i] == "PRODES")
+        r.decidir("ana", deter[0], "aceita")
+        for ident in prodes[:10]:
+            r.decidir("ana", ident, "recusada", "sem_mudanca_visivel")
+        assert r.fila() == deter[1:] + prodes[10:]
+    finally:
+        r.fechar()
