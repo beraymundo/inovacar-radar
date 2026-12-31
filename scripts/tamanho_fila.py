@@ -41,8 +41,7 @@ def medir(propostas: list[Path]) -> dict:
     v = np.concatenate(antigas) if antigas else np.array([], dtype=bool)
     maiores = {f"{p:.0%}": para_somar(a, p) for p in PARTES}
     return {
-        "municipios": len(propostas),
-        "com_mancha": sum(n > 0 for n in por_municipio),
+        "municipios_com_proposta": len(propostas),
         "manchas": len(a),
         "area_ha": round(float(a.sum())),
         "mediana_por_municipio": statistics.median(por_municipio) if por_municipio else 0,

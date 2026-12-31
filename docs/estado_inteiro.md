@@ -64,7 +64,7 @@ A repetição mostra que o programa dá o mesmo resultado em outra máquina. Nã
 ### Limites
 
 - São 217 resultados separados, não um mapa único do estado. Alerta cortado por divisa perde os pedaços menores que 1 ha (`docs/regiao_contigua.md`).
-- Nenhuma mancha foi conferida em imagem, e o tempo de revisão humana não foi medido.
+- Nenhuma mancha foi conferida em imagem, e o tempo de revisão de uma analista não foi medido.
 - Na Amazônia o PRODES só registra o primeiro corte de floresta: zero não quer dizer que não houve perda. E 112 mapas são de 2020, com menos anos de perda acumulada. Por isso Cerrado e Amazônia não se comparam.
 - Em 51 municípios (11 de Cerrado e 40 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados. Isso não muda a perda registrada, que usa só o PRODES consolidado.
 - O PRODES não informa se houve autorização nem se a vegetação voltou.
@@ -172,6 +172,28 @@ Em 31/12/2026 a ponte rodou em **74 dos 79 municípios de Mato Grosso do Sul**, 
 - Em 28 municípios a proposta saiu sem DETER, quase todos na Mata Atlântica e no Pantanal: no servidor aberto do INPE (TerraBrasilis), consultado em 31/12/2026, só há camada do DETER para o Cerrado e para a Amazônia.
 - Em 28 municípios, outro bioma ocupa 1% ou mais da área. A tabela conta só o PRODES do bioma maior; somar o do outro acrescentaria 64.680 ha.
 - Os biomas não se comparam nesta medida, e não conferimos ainda se os mapas daqui cobrem o município inteiro. Os demais limites são os do Maranhão.
+
+## Tamanho da fila de revisão no Maranhão
+
+A máquina termina em horas; a revisão é que pesa. Medido em 31/12/2026 nas propostas do ensaio, com `scripts/tamanho_fila.py`:
+
+| | Manchas | Área (ha) |
+|---|---|---|
+| Todas, em 179 municípios (nos outros 38 não há proposta) | 197.413 | 1.932.715 |
+| Com aviso de perda antiga: uma a uma, fora do aceite em lote | 153.636 (78%) | 1.569.655 |
+| Sem esse aviso: podem ir no aceite em lote | 43.777 (22%) | 363.060 |
+
+A área é concentrada: as **4.016 maiores manchas (2%) somam metade da área**, as 39.143 maiores (20%) somam 80%, e as 84.576 maiores (43%), 90%.
+
+**Horas de revisão: hipótese, não medida.** O tempo de uma analista ainda não foi medido, e isto só mostra a ordem de grandeza:
+
+| Tempo por mancha (hipótese) | As que somam metade da área | As que somam 80% | Todas |
+|---|---|---|---|
+| 1 minuto | 67 h | 652 h | 3.290 h |
+| 3 minutos | 201 h | 1.957 h | 9.871 h |
+| 5 minutos | 335 h | 3.262 h | 16.451 h |
+
+Essa é a fila acumulada desde a data de cada mapa, de 2013 ou de 2020. Depois da primeira atualização, entra só o que for registrado de novo; não medimos quanto é por ano. As outras quatro filas estaduais não foram medidas.
 
 ## Mapas que não cobrem o município inteiro
 

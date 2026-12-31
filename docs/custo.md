@@ -130,6 +130,10 @@ Hipóteses: estado do porte do Maranhão (329.651 km²); execução mensal (12 p
 
 Contas: computação = custo da passada no Maranhão (seção 4.3: R$ 797, R$ 1.028, R$ 1.304) x 12; pessoa = R$ 3.000 x 12. Sem disco e armazenamento (centavos por GB por mês, irrelevante nesta ordem de grandeza). Em servidor que o estado já tem, a computação cai para perto de zero e o custo é quase só a pessoa. A implantação inicial soma, uma vez, 2 a 4 semanas de uma pessoa (R$ 6 mil a R$ 12 mil na mesma hipótese) mais 1 a 2 dias de treinamento. Este total, de cerca de R$ 48 mil por ano, é o teto. O valor adotado desde 31/12 é o da tabela acima, com a pessoa pela nota técnica federal: cerca de R$ 70 mil por ano.
 
+### Horas de revisão (hipótese)
+
+Não entram no total acima. A fila do Maranhão tem 197.413 manchas; as 4.016 maiores somam metade da área e pediriam de 67 a 335 horas, a 1 e a 5 minutos cada uma. Tabela e ressalvas em `docs/estado_inteiro.md`, seção "Tamanho da fila de revisão no Maranhão". O tempo por mancha é hipótese: medi-lo é a primeira tarefa do piloto.
+
 ## 6. Uso do prêmio da Fase 2
 
 O edital prevê até R$ 50 mil por solução acelerada, pagos conforme presença e entregas (Manual v3, `docs\formulario.md`); o valor pode ser menor. Plano `[ESTIMATIVA]`, em ordem de prioridade, ligado às entregas de `docs\escala.md` seção 3:

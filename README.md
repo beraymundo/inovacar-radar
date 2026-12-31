@@ -27,7 +27,7 @@ A ponte (`inovacar ponte`) faz esse caminho em quatro passos:
 - **Não decide sozinha.** Nada entra no mapa sem uma pessoa aceitar.
 - **Não detecta regeneração.** Só retira vegetação. Como o PRODES não retira uma área quando a vegetação volta, perdas sem registro nos últimos 2 anos recebem aviso e ficam fora do aceite em lote da página.
 - **Não sabemos se o Sicar usa os mapas dos exemplos.** São mapas públicos, para demonstrar o caminho com dados reais; o estado pode usar o seu.
-- **O ganho de exatidão não está provado, e o tempo de revisão humana não foi medido.** Num teste em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 não aproximou o mapa do MapBiomas 2024 (F1 de 0,843 para 0,841). Nos 124 municípios do Maranhão em que o Cerrado predomina, o resultado foi misto: o F1 subiu em 45, desceu em 60 e não teve efeito em 19 ([docs/exatidao_estado.md](docs/exatidao_estado.md)). Aplicar só o que o aceite em lote permite até 2024 quase não mudou o mapa ([docs/exatidao_lote.md](docs/exatidao_lote.md)).
+- **O ganho de exatidão não está provado, e o tempo de revisão de uma analista não foi medido.** Num teste em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 não aproximou o mapa do MapBiomas 2024 (F1 de 0,843 para 0,841). Nos 124 municípios do Maranhão em que o Cerrado predomina, o resultado foi misto: o F1 subiu em 45, desceu em 60 e não teve efeito em 19 ([docs/exatidao_estado.md](docs/exatidao_estado.md)). Aplicar só o que o aceite em lote permite até 2024 quase não mudou o mapa ([docs/exatidao_lote.md](docs/exatidao_lote.md)).
 
 ## Exemplo: Lagoa do Mato (MA)
 
@@ -55,13 +55,14 @@ De 26 a 28/12/2026, a ponte rodou nos **217 municípios do Maranhão**, um a um,
 - **Fora do Cerrado e da Amazônia** (31/12/2026): no Piauí rodaram 223 dos 224 municípios, 116 deles na Caatinga (mediana de 1,2% nesses e de 3,4% nos 107 de Cerrado). Em Mato Grosso do Sul, 74 dos 79: 50 no Cerrado, 21 na Mata Atlântica e 3 no Pantanal. São 895 municípios em cinco estados.
 - Em cada município conta só o PRODES do bioma que ocupa a maior parte dele. Nos de divisa entre biomas, a perda no outro fica de fora e está medida à parte no documento.
 - Em 21 dos 705 municípios rodados até 28/12, o mapa cobre menos de 95% do limite atual; ali, a perda vale só para a parte mapeada.
+- **O gargalo é a revisão, não o computador.** No Maranhão são 197.413 manchas, e 78% são de perda antiga, que pede conferência uma a uma. Mas 4.016 delas (2%) somam metade da área: dá para começar pelas maiores.
 - Foi um **ensaio**: o programa aceitou todas as propostas, sem revisão humana, só para medir. Nenhum mapa dos cinco estados foi revisado, e são resultados separados por município, não um mapa único.
 
 Resultado, limites e como repetir de graça: [docs/estado_inteiro.md](docs/estado_inteiro.md).
 
 ## Instalação
 
-Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar o radar numa janela de 5 km, cerca de 3 minutos. A ponte levou de segundos a 11 minutos por município nos quatro estados; o radar, opcional, leva algumas horas no município inteiro.
+Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar o radar numa janela de 5 km, cerca de 3 minutos. A ponte levou de segundos a 11 minutos por município nos cinco estados; o radar, opcional, leva algumas horas no município inteiro.
 
 ```bash
 python -m venv .venv
@@ -256,7 +257,7 @@ O **código** deste repositório é Apache 2.0. Os **dados não são redistribu�
 | Copernicus Sentinel-2 L2A, via Earth Search (AWS / Element 84) | mosaicos | Aviso legal do Copernicus Sentinel (o STAC rotula como "proprietary"; o registro da AWS diz acesso "free, full and open"). O PDF do aviso não foi lido | "Contains modified Copernicus Sentinel data [ano]"; acesso via Earth Search (earth-search.aws.element84.com) |
 | MapBiomas Brasil, Coleção 10 (2024), via espelho público no Source Cooperative / WRI | base de vegetação nativa | O espelho declara CC BY-SA 4.0; o catálogo do Earth Engine lista o asset oficial como CC BY-4.0. Adotamos a mais restritiva. O espelho é de terceiros, não o canal oficial | "MapBiomas Project - Collection 10 of the Annual Land Use Land Cover Maps of Brazil" (mapbiomas.org) |
 | PRODES e DETER (INPE / TerraBrasilis) | alertas da ponte; concordância do radar (PRODES) | CC BY-SA 4.0 (terrabrasilis.dpi.inpe.br/?p=1216) | Assis, L. F. F. G. et al. (2019). TerraBrasilis: A Spatial Data Analytics Infrastructure for Large-Scale Thematic Mapping. ISPRS Int. J. Geo-Inf. 8(11):513. doi:10.3390/ijgi8110513 |
-| FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros (imagens de 2013, 2019 ou 2020, conforme o município) | mapa de referência da ponte (MA, TO, GO e PI) | Sem licença nomeada; os metadados dizem "Restrições Legais: Irrestrito" | "FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros" (geo.fbds.org.br) |
+| FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros (imagens de 2013, 2019, 2020 ou 2021, conforme o município) | mapa de referência da ponte (MA, TO, GO, PI e MS) | Sem licença nomeada; os metadados dizem "Restrições Legais: Irrestrito" | "FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros" (geo.fbds.org.br) |
 | IJSN, uso do solo do ES 2019-2020, via Geobases | mapa de referência do exemplo da ponte (ES) | "Public Domain (PD)" no metadado | "IJSN e Geobases" |
 | ESA WorldCover 10 m 2021 v200 | base alternativa, para comparação | CC BY 4.0 | (c) ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Zanaga, D. et al. ESA WorldCover 10 m 2021 v200. doi:10.5281/zenodo.7254221 |
 | IBGE, Malha Municipal (API de malhas v3) | limite do município | Licença aberta explícita **não encontrada**; vale o "Leia-me" da malha (limite estatístico, não demarcação legal) | "IBGE, Malha Municipal". O limite é de referência estatística |

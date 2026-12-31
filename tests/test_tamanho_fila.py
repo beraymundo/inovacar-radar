@@ -26,7 +26,7 @@ def test_medir_separa_perda_antiga(tmp_path):
         ).to_file(arq, layer="proposta")  # fmt: skip
         arquivos.append(arq)
     r = tf.medir(arquivos)
-    assert (r["municipios"], r["manchas"], r["area_ha"]) == (2, 3, 10)
+    assert (r["municipios_com_proposta"], r["manchas"], r["area_ha"]) == (2, 3, 10)
     assert r["perda_antiga"] == {"n": 1, "area_ha": 5}
     assert r["aceitaveis_em_lote"] == {"n": 2, "area_ha": 5}
     assert r["manchas_que_somam"]["80%"] == 2

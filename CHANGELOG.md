@@ -6,6 +6,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+- `scripts/tamanho_fila.py`: mede a fila de revisão de um estado. No Maranhão, 2% das manchas somam metade da área, e 78% são de perda antiga (`docs/estado_inteiro.md`).
+- Documentos: "tempo de revisão não medido" passa a dizer "de uma analista", porque o autor já revisou 60 manchas; estados e anos dos mapas atualizados no README, `docs/escala.md` e `docs/decisoes.md`.
+
 ## [1.6.0] - 2026-12-31
 
 - **`inovacar ponte servir`: a revisão como site interno, para várias pessoas** (`docs/ponte.md`). Lotes reservados por analista, cada decisão gravada na hora, painel de andamento com taxa de recusa por fonte, idade e tamanho, e ordem opcional por aprendizado (muda só a ordem). Padrão em `127.0.0.1`. Não tem login nem permissões, não foi testado em uso real e não tem ligação com o Sicar. O mapa continua saindo só de `ponte aplicar`.
