@@ -149,7 +149,7 @@ Em 31/12/2026 a ponte rodou em **223 dos 224 municípios do Piauí**, também co
 
 ## Mato Grosso do Sul: 74 municípios, com Mata Atlântica e Pantanal
 
-Em 31/12/2026 a ponte rodou em **74 dos 79 municípios de Mato Grosso do Sul**, também como **ensaio**, sem revisão humana. São 74 resultados separados. São 50 municípios com a maior parte no Cerrado, 21 na Mata Atlântica e 3 no Pantanal. Dos outros 5, 2 não têm mapa na FBDS e 3 ficaram por rodar: em 2 o site da FBDS não respondeu durante a rodada, e em 1 não conseguimos baixar a legenda que diz o ano.
+Em 31/12/2026 a ponte rodou em **74 dos 79 municípios de Mato Grosso do Sul**, também como **ensaio**, sem revisão humana. São 74 resultados separados: 50 municípios com a maior parte no Cerrado, 21 na Mata Atlântica e 3 no Pantanal. Dos outros 5, 2 não têm mapa na FBDS e 3 ficaram por rodar: em 2 o site da FBDS não respondeu durante a rodada, e em 1 não conseguimos baixar a legenda que diz o ano.
 
 | | |
 |---|---|
