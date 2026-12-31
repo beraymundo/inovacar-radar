@@ -273,7 +273,7 @@ Uma pessoa revisou as 60 manchas de uma amostra sorteada em 24/12/2026, em Lagoa
 | Motivos das recusas | sem mudança visível: 30; a vegetação voltou: 12; limite errado: 2 |
 | Por fonte principal (aceitas / recusadas) | PRODES 15 / 29; DETER 1 / 6; radar 0 / 9 |
 
-**O que o teste mostrou.** Várias perdas antigas foram recusadas como "sem mudança visível" embora o terreno apareça aberto nas duas imagens. Nesses casos as duas imagens são posteriores à perda, e o mapa de referência é anterior a elas: a falta de mudança entre as imagens não desmente a perda. A página perguntava pela mudança, quando devia perguntar se ainda há vegetação natural ali. Parte das recusas é, portanto, efeito da página, e **a taxa de recusa deste teste não deve ser usada**. A pergunta da página será corrigida.
+**O que o teste mostrou.** Várias perdas antigas foram recusadas como "sem mudança visível" embora o terreno apareça aberto nas duas imagens. Nesses casos as duas imagens são posteriores à perda, e o mapa de referência é anterior a elas: a falta de mudança entre as imagens não desmente a perda. A página perguntava pela mudança, quando devia perguntar se ainda há vegetação natural ali. Parte das recusas é, portanto, efeito da página, e **a taxa de recusa deste teste não deve ser usada**. A pergunta da página foi corrigida no mesmo dia.
 
 O tempo também é otimista: três segundos bastam para olhar, não para uma decisão técnica com consequência. O tempo de uma analista continua sem medida.
 

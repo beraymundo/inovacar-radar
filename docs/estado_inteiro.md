@@ -144,6 +144,31 @@ Em 28/12/2026 a ponte rodou em **107 municípios do Piauí**, também como **ens
 - Em 21 municípios, mais de 1% da área está fora do Cerrado e da Amazônia. A perda nessa parte não é medida, e a vegetação dela entra na conta da porcentagem.
 - Os mapas são de 2013 ou de 2019: os períodos somados não são iguais. Os demais limites são os do Maranhão.
 
+## Mato Grosso do Sul: 74 municípios, com Mata Atlântica e Pantanal
+
+Em 31/12/2026 a ponte rodou em **74 dos 79 municípios de Mato Grosso do Sul**, também como **ensaio**, sem revisão humana. São 74 resultados separados. É o primeiro estado fora do Cerrado e da Amazônia: 50 municípios têm a maior parte no Cerrado, 21 na Mata Atlântica e 3 no Pantanal. Dos outros 5, 2 não têm mapa na FBDS e 3 ficaram por rodar: em 2 o site da FBDS não respondeu durante a rodada, e em 1 não conseguimos baixar a legenda que diz o ano.
+
+| | |
+|---|---|
+| Municípios | 74 de 77 com mapa |
+| Tempo de relógio | 1 h 37 min no servidor do GitHub |
+| `propor` + `aplicar`, por município | mediana de 22 s; máximo de 8 min 26 s |
+| Maior pico de memória de um processo | 5,4 GB |
+| Manchas propostas | 20.061, somando 0,41 milhão de ha |
+| Área aceita x área retirada do mapa | diferença de no máximo 0,0004% em cada município |
+| Mapas com imagens de 2013 | todos os 74 (legenda lida em cada um) |
+
+| Recorte | Municípios | 1º quartil | Mediana | 3º quartil | Máximo | Perda (ha) | Vegetação do mapa (ha) |
+|---|---|---|---|---|---|---|---|
+| Todos | 74 | 0,68% | 3,21% | 5,24% | 11,90% | 385.973 | 8.020.933 |
+| Cerrado | 50 | 1,77% | 4,37% | 5,68% | 11,90% | - | - |
+| Mata Atlântica | 21 | 0,30% | 0,53% | 0,92% | 5,74% | - | - |
+
+- O Pantanal tem só 3 municípios rodados, e recorte com menos de 10 não é mostrado. Os hectares dos outros dois também não, porque a conta de subtração daria o valor dele.
+- **O que foi testado é a ponte, não o radar.** Os limiares do radar foram ajustados no Cerrado e não valem para esses biomas.
+- Em 28 municípios a proposta saiu sem DETER, quase todos na Mata Atlântica e no Pantanal: o programa só baixa o DETER do Cerrado e o da Amazônia.
+- Os biomas não se comparam nesta medida, e não conferimos ainda se os mapas daqui cobrem o município inteiro. Os demais limites são os do Maranhão.
+
 ## Mapas que não cobrem o município inteiro
 
 Em 28/12/2026 comparamos os mapas da FBDS dos 705 municípios rodados nos quatro estados com o limite atual do IBGE. Em **21 deles** (15 do Maranhão, 5 do Piauí e 1 do Tocantins), o mapa cobre menos de 95% do limite; no pior caso, 36%. Não verificamos o motivo; uma hipótese é a mudança de divisas depois do mapa.
@@ -168,7 +193,7 @@ A opção `--uf` roda o mesmo lote em outro estado com mapa na FBDS (`--uf TO`, 
 - **Tocantins:** as legendas dos 139 mapas foram lidas em 26/12/2026. A regra, com a exceção dos mapas refeitos em março de 2023 (são de 2020), deu o ano da legenda nos 138 em que o metadado permite ler: 97 de 2013 e 41 de 2020. O que sobra é de 2013 pela legenda e está na tabela.
 - **Goiás:** as legendas dos 246 mapas foram lidas em 28/12/2026, e todas dizem 2013. A regra lê o ano em 234; os outros 12 estão na tabela.
 - **Piauí:** as legendas dos 224 mapas foram lidas em 28/12/2026: 40 de 2013, 170 de 2019 e 14 de 2021. Todos estão na tabela, porque a regra do Maranhão erraria 16.
-- Só o Cerrado e a Amazônia rodam. Município com a maior parte em outro bioma é listado como não rodado, com o motivo.
+- Os seis biomas do PRODES rodam desde 31/12/2026. O município entra pelo bioma que ocupa a maior parte dele, e o segundo maior também é medido.
 - No GitHub não há `anos.csv`: lá, só roda o município com ano na tabela ou lido pela regra.
 - Se o segredo `ESTADO_SOMENTE` estiver preenchido com códigos de outro estado, apague-o antes.
 

@@ -290,18 +290,21 @@ def texto_publicavel(estados: list[dict], n_estado: int, fora: dict, horas: floa
         grupo = [e for e in lidos if e.get("bioma") == bioma]
         if grupo:
             recortes.append((f"{nome}, ano lido", grupo))
-    poucos = False
-    for nome, grupo in recortes:
-        d = _distribuicao(grupo)
-        poucos = poucos or bool(d and d["n"] < MINIMO_PUBLICAVEL)
+    contas = [(nome, _distribuicao(grupo)) for nome, grupo in recortes]
+    poucos = any(d and d["n"] < MINIMO_PUBLICAVEL for _, d in contas)
+    for i, (nome, d) in enumerate(contas):
         if d and d["n"] >= MINIMO_PUBLICAVEL:
+            # com um recorte escondido, total menos os outros daria os hectares dele
+            hectares = f"{d['perda_ha']:.0f} | {d['vegetacao_ha']:.0f}"
+            if poucos and i:
+                hectares = "- | -"
             linhas.append(
                 f"| {nome} | {d['n']} | {d['min']:.2f} | {d['q1']:.2f} | {d['mediana']:.2f} | "
-                f"{d['q3']:.2f} | {d['max']:.2f} | {d['perda_ha']:.0f} | "
-                f"{d['vegetacao_ha']:.0f} |"
+                f"{d['q3']:.2f} | {d['max']:.2f} | {hectares} |"
             )
     if poucos:  # com poucos municipios, minimo e maximo seriam os valores de cada um
-        linhas += ["", f"Recorte com menos de {MINIMO_PUBLICAVEL} municípios não é mostrado."]
+        linhas += ["", f"Recorte com menos de {MINIMO_PUBLICAVEL} municípios não é mostrado, "
+                   "nem os hectares dos demais, que o revelariam por subtração."]
     if parciais:
         linhas += [
             "",

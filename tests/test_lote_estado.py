@@ -272,3 +272,19 @@ def test_mudar_o_ano_refaz_o_prodes(pastas):
 def test_config_leva_o_ano_do_municipio():
     assert "ano_imagem: 2020\n" in est.lote.texto_yaml("A", "2100001", 31983, "cerrado", 2020)
     assert "ano_imagem: 2013\n" in est.lote.texto_yaml("A", "2100001", 31983, "cerrado")
+
+
+def test_resumo_com_bioma_escondido_nao_deixa_o_valor_sair_por_subtracao():
+    muns = municipios(12)
+    ok = [
+        {**calculo_ok(m, "m", None), "ano_imagem": 2013, "ano_fonte": "legenda", "status": "ok",
+         "preparar_s": 3.0, "preparar_pico_mb": 500.0, "bioma": "cerrado"}
+        for m in muns.values()
+    ]  # fmt: skip
+    linha = "| Cerrado, ano lido |"
+    todos = next(x for x in est.texto_publicavel(ok, 12, {}, 1.0).splitlines() if linha in x)
+    assert "- | -" not in todos
+    ok[0]["bioma"] = "pantanal"
+    texto = est.texto_publicavel(ok, 12, {}, 1.0)
+    assert "| Pantanal, ano lido |" not in texto and "por subtração" in texto
+    assert next(x for x in texto.splitlines() if linha in x).endswith("| - | - |")
