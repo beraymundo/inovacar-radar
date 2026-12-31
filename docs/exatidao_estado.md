@@ -1,6 +1,8 @@
 # Conferência do Maranhão inteiro: validador e exatidão
 
-Método escrito em 31/12/2026, antes dos resultados. Repete, nos municípios do ensaio do estado (`docs/estado_inteiro.md`), duas conferências que até aqui só cobriam uma parte deles.
+**Resultado, em 31/12/2026.** As duas camadas passam no validador da Dataprev nos 217 municípios. A exatidão deu misto: contra o MapBiomas 2024, aplicar tudo sem revisão fez o F1 subir em 45 dos 124 municípios, descer em 60 e ficar sem efeito em 19. **O ganho de exatidão continua sem prova.**
+
+O método abaixo (seções 1 e 2) foi escrito em 31/12/2026, antes dos resultados (seção 3). Repete, nos municípios do ensaio do estado (`docs/estado_inteiro.md`), duas conferências que até aqui só cobriam uma parte deles.
 
 ## 1. Validador da Dataprev
 
@@ -25,6 +27,50 @@ O resultado será publicado qualquer que seja.
 **O que já se sabia.** O resultado dos nove municípios e o de Lagoa do Mato. No teste do script, foi visto também o de mais um município do Cerrado: sem efeito no F1.
 
 **Limites.** O MapBiomas não é verdade de campo e usa o PRODES no treinamento: concordar nas perdas recentes é em parte circular. Os mapas têm legendas, resoluções e datas diferentes. Nenhuma mancha foi conferida em imagem.
+
+## 3. Resultados
+
+Rodada em 31/12/2026, num computador com Windows 11, sem falha em nenhum município.
+
+### Validador
+
+| | Municípios | Aprovados |
+|---|---|---|
+| Mapa de partida | 217 | 217 |
+| Versão gerada | 179 | 179 |
+| Sem mancha proposta, sem versão gerada | 38 | não se aplica |
+
+A área retirada foi a mesma do ensaio do estado em todos (folga de 0,05 ha). Como previsto, o conjunto completo reprova na regra 2.1.
+
+### Exatidão, nos 124 municípios
+
+Limiar de 0,001 no F1. Na concordância, conta o sinal.
+
+| Manchas aplicadas, até a data da régua | Régua | F1 sobe | F1 desce | Sem efeito | Concordância sobe / desce / igual | Mediana da mudança de F1 |
+|---|---|---|---|---|---|---|
+| **Todas, sem revisão (principal)** | MapBiomas 2024 | **45** | **60** | **19** | 92 / 27 / 5 | -0,0004 |
+| Só as que o lote aceita | MapBiomas 2024 | 3 | 0 | 121 | 37 / 70 / 17 | -0,0001 |
+| Todas, sem revisão | WorldCover 2021 | 31 | 63 | 30 | 76 / 43 / 5 | -0,0012 |
+| Só as que o lote aceita | WorldCover 2021 | 0 | 0 | 124 | 20 / 70 / 34 | -0,00001 |
+
+Todas, sem revisão, contra o MapBiomas 2024, pelo ano do mapa de partida:
+
+| Mapa de partida | Municípios | F1 sobe | F1 desce | Sem efeito | Concordância sobe / desce / igual | Mediana da mudança de F1 |
+|---|---|---|---|---|---|---|
+| 2013 | 105 | 44 | 47 | 14 | 85 / 16 / 4 | 0,0000 |
+| 2020 | 19 | 1 | 13 | 5 | 7 / 11 / 1 | -0,0020 |
+
+### Leitura
+
+- **Misto, com mais descidas que subidas.** A mediana da mudança no F1 é perto de zero (-0,0004).
+- **O que melhora e o que piora.** Na mediana, a vegetação do mapa que o MapBiomas não vê (comissão) cai 4,9 pontos, e a que ele vê e o mapa não tem (omissão) sobe 2,7 pontos. É o esperado de uma ferramenta que só retira vegetação. A concordância sobe em 92 municípios (mediana de 1,1 ponto), mas ela não basta: o F1 pesa os dois lados e desce em mais municípios do que sobe.
+- **Nos mapas de 2020, o F1 só sobe em 1 de 19** e desce em 13. A causa não foi investigada.
+- **O aceite em lote quase não muda o mapa até 2024**, como nos nove municípios.
+- **O que isto não mede.** Aqui tudo foi aceito, inclusive perdas antigas em que a vegetação pode ter voltado. O efeito da revisão por uma pessoa continua sem medida.
+
+**Controle.** Nos nove municípios já medidos, as contagens de pixels de "original" e "todas até 2024" contra o MapBiomas são idênticas às da medida anterior (`docs/exatidao_lote.md`).
+
+**Tempo.** A exatidão levou 37 minutos com 6 processos (pico de 2,7 GB por processo). O validador levou cerca de 52 minutos: começou com 6 processos e terminou com 3, porque a memória livre caiu para 4 GB; os interrompidos foram refeitos do zero.
 
 ## Como refazer
 

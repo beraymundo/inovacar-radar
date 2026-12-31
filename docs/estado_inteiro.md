@@ -69,7 +69,7 @@ A repetição mostra que o programa dá o mesmo resultado em outra máquina. Nã
 - Em 51 municípios (11 de Cerrado e 40 da Amazônia), o INPE não tinha alerta do DETER na área e no período consultados. Isso não muda a perda registrada, que usa só o PRODES consolidado.
 - O PRODES não informa se houve autorização nem se a vegetação voltou.
 - Em 8 municípios, mais de 1% da área está fora do Cerrado e da Amazônia. A perda nessa parte não é medida, e a vegetação dela entra na conta da porcentagem.
-- O validador da Dataprev foi rodado só em parte dos municípios (ver [abaixo](#validador-da-dataprev)).
+- O validador da Dataprev aprovou as duas camadas nos 217 municípios (ver [abaixo](#validador-da-dataprev)).
 
 ## Tocantins: 139 municípios
 
@@ -154,7 +154,11 @@ A triagem olhou a extensão de cada mapa e mediu a área onde a folga passava de
 
 ## Validador da Dataprev
 
-Em 30/12/2026, o validador rodou em 16 dos 705 municípios: 5 do Maranhão, 4 de Goiás, 4 do Tocantins e 3 do Piauí. Nos 16, as duas camadas passam, tanto no mapa de partida quanto na versão gerada. Não é sorteio: são os que foram refeitos no notebook, quase todos porque a ponte tinha parado neles alguma vez. O conjunto completo reprova na regra 2.1, porque a base é parcial. O validador confere o formato do arquivo, não se o mapa está certo.
+No Maranhão, o validador rodou nos 217 municípios em 31/12/2026, em outro computador. As duas camadas passam em todos: nos 217 mapas de partida e nas 179 versões geradas (os outros 38 não têm mancha proposta, então não há versão nova). Detalhes em [exatidao_estado.md](exatidao_estado.md).
+
+Nos outros três estados, ele rodou em 11 municípios, em 30/12/2026: 4 de Goiás, 4 do Tocantins e 3 do Piauí. Também passam, no mapa de partida e na versão gerada. Não é sorteio: são os que foram refeitos no notebook, quase todos porque a ponte tinha parado neles alguma vez.
+
+Em todos, o conjunto completo reprova na regra 2.1, porque a base é parcial. O validador confere o formato do arquivo, não se o mapa está certo.
 
 ## Outro estado
 

@@ -1,5 +1,7 @@
 # O aceite em lote aproxima o mapa do MapBiomas?
 
+Em 31/12/2026, a mesma medida foi repetida nos 124 municípios do Maranhão em que o Cerrado predomina: `docs/exatidao_estado.md`.
+
 ## Método (escrito em 24/12/2026, antes de qualquer resultado)
 
 **Pergunta.** Aplicando ao mapa da FBDS só as manchas que a página de revisão deixa aceitar em lote, o mapa se aproxima do MapBiomas 2024?

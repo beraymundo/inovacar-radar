@@ -27,7 +27,7 @@ A ponte (`inovacar ponte`) faz esse caminho em quatro passos:
 - **Não decide sozinha.** Nada entra no mapa sem uma pessoa aceitar.
 - **Não detecta regeneração.** Só retira vegetação. Como o PRODES não retira uma área quando a vegetação volta, perdas sem registro nos últimos 2 anos recebem aviso e ficam fora do aceite em lote da página.
 - **Não sabemos se o Sicar usa os mapas dos exemplos.** São mapas públicos, para demonstrar o caminho com dados reais; o estado pode usar o seu.
-- **O ganho de exatidão não está provado, e o tempo de revisão humana não foi medido.** Num teste em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 não aproximou o mapa do MapBiomas 2024 (F1 de 0,843 para 0,841). Em nove municípios sorteados do Cerrado, o resultado foi misto, e aplicar só o que o aceite em lote permite até 2024 quase não mudou o mapa ([docs/exatidao_lote.md](docs/exatidao_lote.md)).
+- **O ganho de exatidão não está provado, e o tempo de revisão humana não foi medido.** Num teste em Lagoa do Mato, aplicar sem revisão todas as propostas do PRODES até 2024 não aproximou o mapa do MapBiomas 2024 (F1 de 0,843 para 0,841). Nos 124 municípios do Maranhão em que o Cerrado predomina, o resultado foi misto: o F1 subiu em 45, desceu em 60 e não teve efeito em 19 ([docs/exatidao_estado.md](docs/exatidao_estado.md)). Aplicar só o que o aceite em lote permite até 2024 quase não mudou o mapa ([docs/exatidao_lote.md](docs/exatidao_lote.md)).
 
 ## Exemplo: Lagoa do Mato (MA)
 
@@ -35,7 +35,7 @@ Município escolhido por ter muita mudança, portanto não é uma amostra típic
 
 As imagens da demonstração são de 2024 e 2026: nas perdas mais antigas, as duas mostram apenas o estado recente. Com `scripts/imagens_ponte.py`, a imagem "antes" passa a ser do ano anterior à perda, a partir de 2018.
 
-As duas camadas geradas passam no validador de bases publicado pela Dataprev. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração.
+As duas camadas geradas passam no validador de bases publicado pela Dataprev, conferido no Maranhão inteiro ([docs/exatidao_estado.md](docs/exatidao_estado.md)) e em 11 municípios de outros três estados. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração.
 
 ## Fora do exemplo: 12 municípios sorteados
 

@@ -249,6 +249,17 @@ Método, tabelas e limites em `docs/exatidao_lote.md`; script em `scripts/exatid
 
 O lote quase não muda o mapa até 2024, porque deixa fora as perdas sem registro nos últimos 2 anos. Aplicar todas reduz a comissão nos nove e aumenta a omissão nos nove. **O ganho de exatidão continua sem prova**, e o efeito da revisão uma a uma não foi medido.
 
+## Ponte: a exatidão no Maranhão inteiro (31/12/2026)
+
+A mesma medida, nos 124 municípios do Maranhão em que o Cerrado predomina, inclusive aqueles nove. Método escrito antes, tabelas e limites em `docs/exatidao_estado.md`; script em `scripts/conferir_estado.py`. Contra o MapBiomas 2024:
+
+| Manchas aplicadas, até 2024 | F1 sobe | F1 desce | Sem efeito |
+|---|---|---|---|
+| Só as que o lote aceita | 3 | 0 | 121 |
+| Todas, sem revisão | 45 | 60 | 19 |
+
+Continua misto. **O ganho de exatidão continua sem prova.** No mesmo dia, o validador da Dataprev aprovou as duas camadas nos 217 municípios do estado.
+
 ## Pendências e observações
 
 - Rodada atual com 41% menos hectares que a validação: investigado, ver parágrafo "Por que a atual detecta menos". Falta só decidir se entra a época intermediária 2025.

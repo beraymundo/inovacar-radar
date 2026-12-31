@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+- `scripts/conferir_estado.py`: roda o validador da Dataprev e a comparação com o MapBiomas em todos os municípios de um lote.
+- Validador da Dataprev no Maranhão inteiro: as duas camadas passam nos 217 municípios (`docs/exatidao_estado.md`).
+- Exatidão nos 124 municípios do Maranhão em que o Cerrado predomina, com todas as propostas até 2024 e sem revisão: resultado misto contra o MapBiomas 2024 (F1 sobe em 45, desce em 60, sem efeito em 19). O ganho de exatidão continua sem prova.
+
 ## [1.5.2] - 2026-12-30
 
 Os 705 municípios dos quatro estados foram refeitos com esta correção, e todos têm os mesmos números da 1.5.1.
