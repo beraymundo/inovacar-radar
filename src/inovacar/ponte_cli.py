@@ -7,6 +7,7 @@ ValueError. Codigos: 0 certo (inclusive "nada a aplicar"), 1 erro, 2 opcao errad
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import sys
 from pathlib import Path
@@ -56,6 +57,16 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--situacao", type=str.lower, choices=list(pe.SITUACOES))
     s.add_argument("--ids", nargs="+")
     s.add_argument("--titulo")
+
+    s = novo("servir", "revisão como site interno, para várias pessoas (sem senha)")
+    s.add_argument("--endereco", default="127.0.0.1",
+                   help="padrão 127.0.0.1 (só este computador)")
+    s.add_argument("--porta", type=int, default=8765)
+    s.add_argument("--lote", type=int, default=20, help="manchas por vez para cada analista")
+    s.add_argument("--reserva-horas", type=float, default=2.0,
+                   help="quanto tempo sem uso até a reserva expirar")
+    s.add_argument("--ordem", choices=["area", "aprendizado"], default="area",
+                   help="aprendizado: primeiro os grupos com menor taxa de recusa")
 
     s = novo("aplicar", "gera uma nova versão do mapa com as manchas aceitas")
     s.add_argument("--base", type=Path, help="o mesmo GeoPackage usado em 'propor'")
@@ -118,6 +129,64 @@ def _revisar(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
     return "revisar_pagina"
 
 
+def _so_local(endereco: str) -> bool:
+    if endereco.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(endereco).is_loopback
+    except ValueError:
+        return False
+
+
+def _importar_no_fim(revisao) -> None:
+    try:
+        r = revisao.importar()
+    except (ValueError, OSError) as erro:
+        print(f"Erro ao importar: {erro}")
+        print(f"As decisões continuam em {revisao.arquivo}.")
+        return
+    print(f"Importadas {r['linhas']} linhas; {r['alteradas']} decisões mudaram na proposta.")
+    if r["superadas"]:
+        print(f"Aviso: {r['superadas']} decididas por fora depois; ficou a da proposta.")
+    if r["guardado"]:
+        print(f"Cópia do que foi importado: {revisao.pasta / r['guardado']}")
+
+
+def _servir(cfg: Configuracao, ponte: dict, pasta: Path, args) -> None:
+    from inovacar.ponte_servidor import AVISO_ORDEM, Site
+
+    site = Site(
+        cfg, pasta, ponte, args.endereco, args.porta, lote=args.lote,
+        reserva_s=args.reserva_horas * 3600, ordem=args.ordem,
+    )  # fmt: skip
+    try:
+        local = _so_local(args.endereco)
+        host = args.endereco
+        if host == "0.0.0.0":  # noqa: S104
+            host = "<IP deste computador>"
+        base = f"http://{host}:{site.porta}"
+        print("Revisão no ar. Não há senha própria: quem tiver o link entra.")
+        if not local:
+            print(f"Aviso: com --endereco {args.endereco}, qualquer pessoa da rede que tenha o "
+                  "link entra e decide, e a conexão não é cifrada. Em produção, o acesso deve "
+                  "ficar atrás do login do órgão.")  # fmt: skip
+        if args.ordem == "aprendizado":
+            print(AVISO_ORDEM)
+        print(f"Analistas: {base}/{site.codigo}/")
+        print(f"Quem coordena (painel e importação; não repasse): "
+              f"{base}/{site.codigo_coordena}/painel")  # fmt: skip
+        print(f"Decisões gravadas em {site.revisao.arquivo}")
+        print("Ctrl+C encerra e importa as decisões. O mapa só muda com 'ponte aplicar'.",
+              flush=True)  # fmt: skip
+        try:
+            site.httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("Encerrando.")
+        _importar_no_fim(site.revisao)
+    finally:
+        site.fechar()
+
+
 def _mostrar_validador(r: dict) -> None:
     v = r["validador"]
     motivo = f" ({v['motivo']})" if v.get("motivo") else ""
@@ -171,7 +240,10 @@ def _desfazer(cfg: Configuracao, ponte: dict, pasta: Path, args) -> str | None:
     return "desfazer"
 
 
-ACOES = {"propor": _propor, "revisar": _revisar, "aplicar": _aplicar, "desfazer": _desfazer}
+ACOES = {
+    "propor": _propor, "revisar": _revisar, "servir": _servir, "aplicar": _aplicar,
+    "desfazer": _desfazer,
+}  # fmt: skip
 
 
 def _guardar_desempenho(pasta: Path, nome: str) -> None:

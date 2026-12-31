@@ -602,8 +602,31 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
         opcoes.get("ids"),
         opcoes.get("limite"),
     )
-    ponte = _config_ponte(cfg, opcoes.get("ponte"))
-    imagens = _achar_imagens(Path(opcoes.get("imagens") or cfg.saida("atual")))
+    pagina = montar_pagina(
+        cfg, pasta, proposta, sel, ponte=opcoes.get("ponte"), titulo=opcoes.get("titulo"),
+        imagens=opcoes.get("imagens"),
+    )  # fmt: skip
+    modelo = _texto_csv(
+        pe.CABECALHO_CSV,
+        [[getattr(p, c) for c in pe.CABECALHO_CSV] for p in sel.itertuples()],
+        ";",  # abre em colunas na planilha em portugues
+    )
+    pe.gravar_texto_atomico(pasta / pe.ARQ_DECISOES_MODELO, "\ufeff" + modelo)
+    return pe.gravar_texto_atomico(pasta / pe.ARQ_REVISAO, pagina)
+
+
+def montar_pagina(
+    cfg, pasta: Path, proposta, sel, *, ponte=None, titulo=None, imagens=None, servidor=None
+) -> str:
+    """HTML da revisão com as manchas de `sel`, na ordem recebida; não grava nada.
+
+    `proposta` é a proposta inteira (para os totais). `servidor` é None na página local; com
+    `inovacar ponte servir`, um dicionário {analista, nota, script}: as decisões vão para o
+    servidor em vez de ficar no navegador, e não há exportação.
+    """
+    pasta = Path(pasta)
+    ponte = _config_ponte(cfg, ponte)
+    imagens = _achar_imagens(Path(imagens or cfg.saida("atual")))
     periodos = {}
     recortes = None if imagens else pasta / DIR_RECORTES  # mosaico, se houver, vale mais
     anos_recortes: set[int] = set()
@@ -673,7 +696,7 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
     # a chave depende so da pasta: paginas diferentes e a pagina gerada apos importar a mantem
     chave = hashlib.sha256(str(pasta.resolve()).lower().encode()).hexdigest()[:20]
 
-    titulo = opcoes.get("titulo") or f"Indícios de perda de vegetação: {cfg.nome}"
+    titulo = titulo or f"Indícios de perda de vegetação: {cfg.nome}"
     anos = sorted({fim.year for _, fim in periodos.values() if fim} | anos_recortes)
     recorte = ""
     if len(sel) < len(proposta):
@@ -681,6 +704,8 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
             f"Esta página traz {len(sel)} das {len(proposta)} manchas (as maiores primeiro). "
             "Os totais e a exportação valem para a proposta inteira."
         )
+    if servidor:
+        recorte = servidor["nota"]
     if imagens and imagens["falsa_cor"]:
         recorte += " Imagens em falsa cor."
     contadores = "".join(
@@ -699,15 +724,39 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
     opcoes_situacao = "".join(
         f'<option value="{s}">{NOMES_SITUACAO[s]}</option>' for s in pe.SITUACOES
     )
-    corpo = "".join(cartoes) or '<p class="vazio">Nenhuma mancha neste recorte.</p>'
+    vazio = "Nenhuma mancha neste recorte."
+    if servidor:
+        vazio = "Você não tem manchas reservadas agora. Use o botão Pegar mais."
+    corpo = "".join(cartoes) or f'<p class="vazio">{vazio}</p>'
     rodape = _rodape(ponte, anos, bool(imagens or anos_recortes))
-    pagina = f"""<!DOCTYPE html>
+    csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    atributos, script = "", ""
+    responsavel = (
+        f'<label class="resp">Responsável <input id="responsavel" type="text" '
+        f'maxlength="{MAX_TEXTO}"\n placeholder="apelido ou setor (sem nome nem CPF)"></label>'
+    )
+    saida_dados = '<button type="button" id="exportar">Exportar decisões (CSV)</button>'
+    if servidor:
+        csp += "; connect-src 'self'"
+        nome = escape(servidor["analista"])
+        atributos = f' data-servidor="1" data-analista="{nome}"'
+        responsavel = (
+            f'<span class="quem">Analista: <b>{nome}</b></span>'
+            f'<input id="responsavel" type="hidden" value="{nome}">'
+        )
+        saida_dados = (
+            '<button type="button" id="mais">Pegar mais</button>'
+            '<a href="painel">Painel</a> <a href="./">Trocar de analista</a>'
+            '<span id="estado-servidor" role="status">Cada decisão é gravada no servidor.</span>'
+        )
+        script = f"<script>{servidor['script']}</script>"
+    return f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy"
- content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+ content="{csp}">
 <title>{escape(titulo)}</title><style>{_CSS}</style></head>
-<body data-chave="{chave}">
+<body data-chave="{chave}"{atributos}>
 <div class="topo">
 <div class="linha1"><div class="titulo"><h1>{escape(titulo)}</h1>
 <p>Proposta de atualização do mapa de vegetação, para conferência. {escape(recorte)}</p></div>
@@ -717,11 +766,10 @@ def gerar_pagina(cfg, pasta: Path, **opcoes) -> Path:
 <option value="">Todas</option>{opcoes_fonte}</select></label>
 <label>Situação <select id="f-situacao">
 <option value="">Todas</option>{opcoes_situacao}</select></label>
-<label class="resp">Responsável <input id="responsavel" type="text" maxlength="{MAX_TEXTO}"
- placeholder="apelido ou setor (sem nome nem CPF)"></label>
+{responsavel}
 <label class="marca"><input id="ver-contorno" type="checkbox" checked> Contorno <kbd>C</kbd></label>
 <button type="button" id="lote">Aceitar as pendentes deste filtro</button>
-<button type="button" id="exportar">Exportar decisões (CSV)</button>
+{saida_dados}
 </div>
 <p class="ajuda"><span class="dicas"><kbd>J</kbd>/<kbd>K</kbd> próxima e anterior,
 <kbd>A</kbd> aceitar, <kbd>R</kbd> recusar e <kbd>1</kbd> a <kbd>{len(pe.MOTIVOS)}</kbd> para o
@@ -732,16 +780,9 @@ motivo, <kbd>L</kbd> limpar. As teclas valem para o cartão destacado.</span><sp
 <div id="proposta" hidden data-todas="{escape(json.dumps(todas, separators=(",", ":")))}"></div>
 <main>{corpo}</main>
 <footer><p><b>{escape(RODAPE)}</b></p><p>{rodape}</p></footer>
-<script>{_JS}</script>
+<script>{_JS}</script>{script}
 </body></html>
 """
-    modelo = _texto_csv(
-        pe.CABECALHO_CSV,
-        [[getattr(p, c) for c in pe.CABECALHO_CSV] for p in sel.itertuples()],
-        ";",  # abre em colunas na planilha em portugues
-    )
-    pe.gravar_texto_atomico(pasta / pe.ARQ_DECISOES_MODELO, "\ufeff" + modelo)
-    return pe.gravar_texto_atomico(pasta / pe.ARQ_REVISAO, pagina)
 
 
 _CSS = """
@@ -776,6 +817,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
  outline-offset:2px}
 #exportar{background:#1d3527;color:#fff}
 .ajuda{margin:5px 0 0;font-size:13px;color:#444c46}
+.quem{font-size:14px}
+#estado-servidor{font-size:14px;font-weight:700;color:#14522c}
+#estado-servidor.ruim{color:#9b2c2c}
 #recado,#pendencias{margin-left:14px;font-weight:700;color:#8a3b00}
 #pendencias{color:#0a4a9e}
 kbd{font:600 12px Consolas,monospace;border:1px solid currentColor;border-radius:4px;
@@ -874,6 +918,7 @@ _JS = r"""
 (function () {
 "use strict";
 var cartoes = Array.prototype.slice.call(document.querySelectorAll(".cartao"));
+var SERVIDOR = document.body.dataset.servidor === "1";  // entao quem guarda e o servidor
 var chave = "inovacar-ponte-" + document.body.dataset.chave;
 var resp = document.getElementById("responsavel");
 var recado = document.getElementById("recado");
@@ -896,6 +941,7 @@ cartoes.forEach(function (c) { naPagina[c.dataset.id] = true; });
 var itens = {};
 
 function ler() {
+  if (SERVIDOR) { return null; }
   try {
     var d = JSON.parse(localStorage.getItem(chave) || "null");
     if (d && d.itens) { itens = d.itens; }
@@ -903,6 +949,7 @@ function ler() {
   } catch (e) { return null; /* armazenamento bloqueado ou estragado */ }
 }
 function gravar() {
+  if (SERVIDOR) { return; }
   try {
     localStorage.setItem(chave, JSON.stringify({resp: resp.value, itens: itens}));
   } catch (e) { /* segue sem guardar */ }
@@ -931,6 +978,7 @@ function recuperar() {
   });
 }
 function pendencias() {
+  if (SERVIDOR) { return; }
   var ids = Object.keys(itens);
   var fora = ids.filter(function (i) { return !naPagina[i]; }).length;
   var texto = "";
@@ -1005,6 +1053,7 @@ function decidir(c, situacao, motivo, modo) {
   }
   gravar();
   pintar(c); totais(); pendencias();
+  if (SERVIDOR) { c.dispatchEvent(new CustomEvent("inovacar-decidida", {bubbles: true})); }
 }
 // desiste do motivo ou da confirmacao, sem decidir nada
 function desistir(c) {
@@ -1216,7 +1265,9 @@ document.getElementById("ver-contorno").addEventListener("change", function (ev)
 });
 // clique de mouse nos botoes do topo nao deixa o foco preso neles (os atalhos seguem valendo)
 [["lote", lote], ["exportar", exportar]].forEach(function (par) {
-  document.getElementById(par[0]).addEventListener("click", function (ev) {
+  var botao = document.getElementById(par[0]);
+  if (!botao) { return; }
+  botao.addEventListener("click", function (ev) {
     if (ev.detail) { this.blur(); }
     par[1]();
   });
@@ -1226,6 +1277,13 @@ function medirTopo() {
   var h = getComputedStyle(t).position === "sticky" ? t.offsetHeight : 0;
   document.documentElement.style.setProperty("--topo", (h + 8) + "px");
 }
+// o servidor recusou uma decisao: o cartao volta a mostrar o que ele tem
+document.addEventListener("inovacar-estado", function (ev) {
+  var c = ev.target, d = ev.detail;
+  c.dataset.situacao = d.situacao; c.dataset.motivo = d.motivo;
+  itens[c.dataset.id] = {s: d.situacao, m: d.motivo};
+  pintar(c); totais();
+});
 window.addEventListener("resize", function () { medirTopo(); acompanhar(); });
 window.addEventListener("scroll", acompanhar, {passive: true});
 

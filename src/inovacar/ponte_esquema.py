@@ -33,6 +33,7 @@ ARQ_PROPOSTA_JSON = "proposta.json"
 ARQ_REVISAO = "revisao.html"
 ARQ_DECISOES_MODELO = "decisoes_modelo.csv"
 ARQ_DECISOES_LOG = "decisoes_log.csv"
+ARQ_DECISOES_SERVIDOR = "decisoes_servidor.csv"  # gravado por `ponte servir`
 ARQ_HISTORICO = "historico.json"
 ARQ_MEDIDAS = "medidas.json"
 ARQ_MANIFESTO = "manifesto.json"
