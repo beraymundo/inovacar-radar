@@ -67,6 +67,8 @@ def _parser() -> argparse.ArgumentParser:
                    help="quanto tempo sem uso até a reserva expirar")
     s.add_argument("--ordem", choices=["area", "aprendizado"], default="area",
                    help="aprendizado: primeiro os grupos com menor taxa de recusa")
+    s.add_argument("--links-simples", action="store_true",
+                   help="usa /analista e /painel, sem código: qualquer pessoa da rede entra")
 
     s = novo("aplicar", "gera uma nova versão do mapa com as manchas aceitas")
     s.add_argument("--base", type=Path, help="o mesmo GeoPackage usado em 'propor'")
@@ -161,6 +163,7 @@ def _servir(cfg: Configuracao, ponte: dict, pasta: Path, args) -> None:
     site = Site(
         cfg, pasta, ponte, args.endereco, args.porta, lote=args.lote,
         reserva_s=args.reserva_horas * 3600, ordem=args.ordem,
+        links_simples=args.links_simples,
     )  # fmt: skip
     try:
         local = _so_local(args.endereco)
@@ -169,15 +172,18 @@ def _servir(cfg: Configuracao, ponte: dict, pasta: Path, args) -> None:
             host = "<IP deste computador>"
         base = f"http://{host}:{site.porta}"
         print("Revisão no ar. Não há senha própria: quem tiver o link entra.")
+        if args.links_simples:
+            print("Aviso: com --links-simples o endereço não tem código. Quem alcançar este "
+                  "computador pela rede entra, decide e importa. Use só em teste.")  # fmt: skip
         if not local:
             print(f"Aviso: com --endereco {args.endereco}, qualquer pessoa da rede que tenha o "
                   "link entra e decide, e a conexão não é cifrada. Em produção, o acesso deve "
                   "ficar atrás do login do órgão.")  # fmt: skip
         if args.ordem == "aprendizado":
             print(AVISO_ORDEM)
-        print(f"Analistas: {base}/{site.codigo}/")
+        print(f"Analistas: {base}/{site.codigo}{'' if args.links_simples else '/'}")
         print(f"Quem coordena (painel e importação; não repasse): "
-              f"{base}/{site.codigo_coordena}/painel")  # fmt: skip
+              f"{base}/{site.codigo_coordena}{'' if args.links_simples else '/painel'}")
         print(f"Decisões gravadas em {site.revisao.arquivo}")
         print("Ctrl+C encerra e importa as decisões. O mapa só muda com 'ponte aplicar'.",
               flush=True)  # fmt: skip

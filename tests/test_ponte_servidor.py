@@ -336,6 +336,26 @@ def test_rotas_e_cabecalhos(site, projeto):
         assert _http(site, ruim)[0] == 404, ruim
 
 
+def test_links_simples(projeto):
+    s = ps.Site(projeto["cfg"], projeto["pasta"], None, "127.0.0.1", 0, links_simples=True)
+    t = threading.Thread(target=s.httpd.serve_forever, kwargs={"poll_interval": 0.05})
+    t.start()
+    try:
+        for de, para in (("/", "/analista/"), ("/analista", "/analista/"), ("/painel", "/painel/")):
+            status, cab, _ = _http(s, de)
+            assert (status, cab["Location"]) == (302, para)
+        assert 'id="entrar"' in _http(s, "/analista/")[2]
+        assert "Importar as decisões agora" in _http(s, "/painel/")[2]
+        assert "Importar as decisões agora" not in _http(s, "/analista/painel")[2]
+        assert _http(s, "/analista/api/importar", {})[0] == 404
+        assert _http(s, "/painel/api/importar", {})[0] == 200
+        assert _http(s, "/outro")[0] == 404
+    finally:
+        s.httpd.shutdown()
+        t.join()
+        s.fechar()
+
+
 def test_decisao_e_importacao_pela_rede(site, projeto):
     raiz = f"/{site.codigo}/"
     a = _por_area(projeto["pasta"])[0]

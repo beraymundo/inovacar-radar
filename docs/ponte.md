@@ -93,7 +93,7 @@ inovacar ponte servir --config config/lagoa_do_mato.yaml
 ```
 
 ```text
-opções: --pasta ...  --endereco 127.0.0.1  --porta 8765  --lote 20  --reserva-horas 2  --ordem area|aprendizado
+opções: --pasta ...  --endereco 127.0.0.1  --porta 8765  --lote 20  --reserva-horas 2  --ordem area|aprendizado  --links-simples
 ```
 
 O comando mostra dois links, cada um com um código aleatório novo a cada vez que ele é iniciado:
@@ -102,6 +102,8 @@ O comando mostra dois links, cada um com um código aleatório novo a cada vez q
 - **Quem coordena:** o painel, com o botão de importar. Não repasse este link.
 
 **Não há senha.** Quem tem o link entra, com o apelido que quiser. O padrão é `127.0.0.1`, que só atende o próprio computador. Com outro endereço (o IP do computador na rede, ou `0.0.0.0`), qualquer pessoa da rede com o link entra e decide, e a conexão é HTTP, sem cifra. Em produção, o acesso precisa ficar atrás do login do órgão.
+
+Para um teste, `--links-simples` troca os códigos por endereços fáceis de digitar: `/analista` e `/painel`. Sem o código, qualquer pessoa que alcance o computador pela rede entra, decide e importa.
 
 Como o trabalho é dividido:
 

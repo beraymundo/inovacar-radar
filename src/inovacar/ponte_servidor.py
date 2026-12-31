@@ -677,12 +677,13 @@ class Site:
 
     def __init__(
         self, cfg, pasta: Path, ponte: dict | None = None, endereco: str = "127.0.0.1",
-        porta: int = 8765, **opcoes,
+        porta: int = 8765, links_simples: bool = False, **opcoes,
     ):  # fmt: skip
         self.cfg, self.ponte = cfg, ponte
         self.revisao = Revisao(pasta, **opcoes)
-        self.codigo = secrets.token_urlsafe(12)
-        self.codigo_coordena = secrets.token_urlsafe(12)
+        self.links_simples = links_simples  # /analista e /painel: qualquer um na rede entra
+        self.codigo = "analista" if links_simples else secrets.token_urlsafe(12)
+        self.codigo_coordena = "painel" if links_simples else secrets.token_urlsafe(12)
         self._desenho = threading.Lock()  # uma página de imagens por vez (memória e GDAL)
         try:
             self.httpd = _Servidor((endereco, porta), _fabrica(self))
@@ -790,14 +791,18 @@ def _fabrica(site: Site):
         def _get(self):
             coordena, resto = self._rota()
             r = site.revisao
+            if site.links_simples and urlsplit(self.path).path == "/":
+                self._responder(302, b"", "text/plain", (("Location", "/analista/"),))
+                return
             if coordena is None:
                 raise Recusa("Endereço não encontrado. Peça o link a quem coordena.", 404)
             if resto is None:
                 codigo = site.codigo_coordena if coordena else site.codigo
-                destino = f"/{codigo}/painel" if coordena else f"/{codigo}/"
+                com_painel = coordena and not site.links_simples
+                destino = f"/{codigo}/painel" if com_painel else f"/{codigo}/"
                 self._responder(302, b"", "text/plain", (("Location", destino),))
                 return
-            if resto == "painel":
+            if resto == "painel" or (resto == "" and coordena and site.links_simples):
                 html = pagina_painel(site.cfg.nome, r.resumo(), r.ordem, coordena)
             elif resto == "" and not coordena:
                 html = pagina_entrada(site.cfg.nome, r.ordem)
