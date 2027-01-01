@@ -20,7 +20,7 @@ jobs:
       IMAGEM: ghcr.io/beraymundo/inovacar-radar
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Construir imagem de teste (sem publicar)
         uses: docker/build-push-action@v6
