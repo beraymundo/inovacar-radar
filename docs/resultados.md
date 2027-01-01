@@ -144,6 +144,10 @@ Nenhuma época cai em PRODES de 2020 a 2024 (a base já os tirou). Pergunta do i
 
 Ressalvas: (1) PRODES 2026 preliminar; (2) "só 2025" significa não detectado em 2024 x 2026, não prova de seca; (3) F1 por pixel contra PRODES mede concordância, não desmatamento real; (4) o PRODES 2025 tem dois polígonos que somam 42% da sua área (`docs\dados.md`), e esta medida não os removeu; (5) as metades em xadrez não são independentes do PRODES 2025 para o produto.
 
+## Santa Maria de Jetibá (ES), a ponte
+
+Rodada de 23/12/2026 (versão 1.0.0), com o mapa de uso do solo do estado (IJSN, 2019-2020), de origem diferente do mapa da FBDS usado nos outros estados. A proposta juntou o PRODES de 2021 a 2025 e o radar do projeto; não há camada aberta do DETER para a Mata Atlântica. Saíram **104 manchas de 1 ha ou mais, com 177,5 ha**, ou 0,55% dos 32.288 ha de vegetação do mapa: 100 do PRODES (171,6 ha) e 4 só do radar (5,9 ha). Os quatro comandos (propor, revisar, aplicar e desfazer) rodaram até o fim. Num teste do programa com 17 manchas aceitas, 28,16 ha saíram da vegetação e os mesmos 28,16 ha entraram na área antropizada. As decisões foram de teste, não de analista.
+
 ## Santa Maria de Jetibá (ES), produto (união 2025 e 2026) e teste temporal
 
 Origem: `saidas\santa_maria_de_jetiba\produto\resumo.json`, `uniao.json`, `perda.gpkg`, `imoveis_prioridade.gpkg` (gerados em 2026-12-20; épocas de origem: validação 2024 x 2025 e atual 2024 x 2026, limiares de Lagoa do Mato sem recalibrar). Números lidos dos arquivos; as somas por época são contas minhas sobre `perda.gpkg`.

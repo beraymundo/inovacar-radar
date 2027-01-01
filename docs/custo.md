@@ -93,7 +93,7 @@ Cenários de horas por 1.000 km² do produto (3 mosaicos): **menor medido** 2,22
 
 Contas (20/12/2026): horas = área / 1.000 x cenário; R$ = horas x preço por hora. Em municípios isolados o retângulo é maior que o município; em estado inteiro, por quadrícula, a sobra tende a zero (estimativa). Com máquinas spot (US$ 0,0687 por hora em us-west-2, R$ 0,39 por hora), o custo cai cerca de 64%, ao preço de o trabalho poder ser interrompido e retomado (Maranhão central: R$ 368). Tempo de relógio do Maranhão, central: 943 h / 4 processos = cerca de 236 h (10 dias); / 33 processos, um por quadrícula = cerca de 29 h, sem considerar o limite de rede.
 
-Leitura: uma passada no país inteiro em São Paulo, no maior tempo medido, fica em cerca de R$ 54 mil, enquanto um mapa novo custa milhões (Briefing). Com execução mensal num estado do tamanho do Maranhão, o cenário central dá cerca de R$ 1.030 por mês (R$ 12,3 mil por ano) em us-west-2, só de computação; com a pessoa, ver seção 5. A estimativa subiu em relação à versão 0 (R$ 719 por passada no cenário "médio" de 2 h) porque o produto usa três mosaicos e não dois, e porque as rodadas com 5 bandas demoraram mais (1,2 h por 1.000 km² por mosaico contra 0,74 a 0,91 na validação).
+Leitura: uma passada no país inteiro em São Paulo, no maior tempo medido, fica em cerca de R$ 54 mil, enquanto um mapa novo custa milhões (Briefing). Com execução mensal num estado do tamanho do Maranhão, o cenário central, com os tempos do código anterior, dá cerca de R$ 1.030 por mês (R$ 12,3 mil por ano) em us-west-2, só de computação, e fica como teto (com o código atual, de R$ 190 a R$ 380 por mês, seção 4.1); com a pessoa, ver seção 5. A estimativa subiu em relação à versão 0 (R$ 719 por passada no cenário "médio" de 2 h) porque o produto usa três mosaicos e não dois, e porque as rodadas com 5 bandas demoraram mais (1,2 h por 1.000 km² por mosaico contra 0,74 a 0,91 na validação).
 
 ## 5. Implantação, operação e manutenção
 
@@ -142,7 +142,7 @@ O edital prevê até R$ 50 mil por solução acelerada, pagos conforme presença
 |---|---|---|
 | Desenvolvimento | cerca de R$ 30 mil (60%) | horas do participante para processar um estado inteiro por quadrícula, execução mensal automática, publicação por serviço OGC e pacote de implantação |
 | Acurácia independente | cerca de R$ 10 mil (20%) | conferência de uma amostra de pontos em imagem de alta resolução, por pessoa contratada por horas, com protocolo de amostragem estratificada; mede a acurácia sem depender do PRODES |
-| Computação do piloto | cerca de R$ 5 mil (10%) | várias passadas no estado-piloto em nuvem pública (seção 4.3: cerca de R$ 1.030 por passada no cenário central; R$ 5 mil dão cerca de cinco passadas) e armazenamento |
+| Computação do piloto | cerca de R$ 5 mil (10%) | várias passadas no estado-piloto em nuvem pública (seção 4.1: de R$ 190 a R$ 380 por passada com o código atual; R$ 5 mil dão pelo menos 13 passadas, ou cerca de cinco no teto de R$ 1.030) e armazenamento |
 | Piloto com a equipe estadual | cerca de R$ 5 mil (10%) | treinamento, material para a analista e deslocamento, se houver |
 
 Se o prêmio vier menor, corta-se nesta ordem: piloto presencial, computação (usar máquina própria), acurácia independente; o desenvolvimento fica. (a conferir) tributação do prêmio para pessoa física antes de fechar os valores.

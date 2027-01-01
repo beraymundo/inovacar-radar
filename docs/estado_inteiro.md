@@ -101,7 +101,7 @@ Os limites são os mesmos do Maranhão. Em 7 municípios (1 de Cerrado e 6 da Am
 
 ## Goiás: 242 municípios
 
-Em 28/12/2026 a ponte rodou em **242 dos 246 municípios de Goiás**, também como **ensaio**, sem revisão humana. São 242 resultados separados. Os outros 4 ficaram de fora porque a maior parte da área deles não é Cerrado nem Amazônia.
+Em 28/12/2026 a ponte rodou em **242 dos 246 municípios de Goiás**, também como **ensaio**, sem revisão humana. São 242 resultados separados. Os outros 4 são de Mata Atlântica na maior parte e ficaram de fora porque, naquela data, o programa só aceitava Cerrado e Amazônia. Desde a versão 1.6.0 ele aceita os seis biomas; esses 4 ainda não foram rodados.
 
 | | |
 |---|---|
@@ -207,7 +207,7 @@ A triagem olhou a extensão de cada mapa e mediu a área onde a folga passava de
 
 No Maranhão, o validador rodou nos 217 municípios em 31/12/2026, em outro computador. As duas camadas passam em todos: nos 217 mapas de partida e nas 179 versões geradas (os outros 38 não têm mancha proposta, então não há versão nova). Detalhes em [exatidao_estado.md](exatidao_estado.md).
 
-Nos outros três estados, ele rodou em 11 municípios, em 30/12/2026: 4 de Goiás, 4 do Tocantins e 3 do Piauí. Também passam, no mapa de partida e na versão gerada. Não é sorteio: são os que foram refeitos no notebook, quase todos porque a ponte tinha parado neles alguma vez.
+Fora do Maranhão, ele rodou em 11 municípios, em 30/12/2026: 4 de Goiás, 4 do Tocantins e 3 do Piauí. Em Mato Grosso do Sul ainda não foi usado. Também passam, no mapa de partida e na versão gerada. Não é sorteio: são os que foram refeitos no notebook, quase todos porque a ponte tinha parado neles alguma vez.
 
 Em todos, o conjunto completo reprova na regra 2.1, porque a base é parcial. O validador confere o formato do arquivo, não se o mapa está certo.
 
