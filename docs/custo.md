@@ -1,5 +1,7 @@
 # Custo de implantação, operação e manutenção (versão 0.1)
 
+> Este documento cita arquivos de trabalho que não são publicados (como `numeros.md`, `plano.md`, `formulario.md`, `respostas_formulario.md`, `backlog.md`, `log.md` e a pasta `saidas`).
+
 Escrito em 19/12/2026 e revisto em 20, 21 e 24/12/2026. O tempo vem dos arquivos `mosaico_*.json` (campo `tempo_s`) de Lagoa do Mato e Santa Maria de Jetibá e, desde 21/12, de uma quadrícula inteira medida com o notebook (Ryzen 5 5500U) sem outras rodadas. Os cenários da seção 4 usam as medições de 20/12, feitas em paralelo e com o código anterior, e por isso valem como **teto**. Nada foi medido em máquina de nuvem. Estes custos são do radar, que é opcional: a ponte, sozinha, processa um município em minutos.
 
 Responde ao critério 5 do edital (7.10), "Viabilidade financeira": custo-benefício sustentável, clareza e razoabilidade nos custos de implantação, operação e manutenção, compatível com o orçamento público e sem custos recorrentes abusivos.

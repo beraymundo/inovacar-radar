@@ -1,5 +1,7 @@
 # Metodologia do radar de mapa desatualizado (versão 0.2)
 
+> Este documento cita arquivos de trabalho que não são publicados (como `numeros.md`, `plano.md`, `formulario.md`, `respostas_formulario.md`, `backlog.md`, `log.md` e a pasta `saidas`).
+
 Estado: versão 0, escrita em 2026-12-19 a partir de `docs\decisoes.md` e do código em `src\inovacar\`; versão 0.1, no mesmo dia, corrigida conforme `docs\revisao_R0.md`; versão 0.2, em 2026-12-20, conforme `docs\revisao_R1.md` (item 2): descreve a regra que de fato rodou, com os números conferidos nos relatórios JSON das rodadas (resumidos em `docs\resultados.md`), e inclui o teste temporal contra o PRODES 2026 preliminar. Seção 9A (cruzamento opcional com autorizações de supressão) acrescentada em 2026-12-20; versão anterior em `docs\copias\metodologia_2026-12-20h.md`. Versões anteriores em `docs\copias\metodologia_2026-12-19_antes_R0.md` e `docs\copias\metodologia_2026-12-20b.md`. Cada afirmação técnica indica o arquivo de código que a implementa ou o documento de onde vem. O que não foi medido está dito como "não medido".
 
 ## 1. Pergunta que o radar responde

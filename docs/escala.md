@@ -1,5 +1,7 @@
 # Plano de escala (versão 0.1)
 
+> Este documento cita arquivos de trabalho que não são publicados (como `numeros.md`, `plano.md`, `formulario.md`, `respostas_formulario.md`, `backlog.md`, `log.md` e a pasta `saidas`).
+
 Escrito em 19/12/2026 e revisto em 20 e 21/12/2026. As contas por estado das primeiras seções usam o tempo de 20/12 (`docs/custo.md`, seção 4), medido com rodadas em paralelo no notebook do projeto: valem como teto, e a extrapolação é estimativa. A medição mais nova está na seção 9.5.
 
 **Este plano é do radar, que é opcional, e a tabela da seção 1 é de 19/12/2026.** A ponte, parte principal do projeto, já rodou nos 217 municípios do Maranhão, em menos de 3 horas de relógio, com 3 cálculos ao mesmo tempo, nos 139 do Tocantins, nos 246 de Goiás, em 223 do Piauí, em 77 de Mato Grosso do Sul e em 10 do Rio Grande do Sul (`docs/estado_inteiro.md`), num do Espírito Santo e em seis vizinhos como uma área só (`docs/regiao_contigua.md`).

@@ -1,5 +1,7 @@
 # Dados obtidos
 
+> Este documento cita arquivos de trabalho que não são publicados (como `numeros.md`, `plano.md`, `formulario.md`, `respostas_formulario.md`, `backlog.md`, `log.md` e a pasta `saidas`).
+
 Acessos em 2026-12-19. Código: `src\inovacar\fontes.py` (reexecutar: `python -m inovacar.fontes --codigo-ibge 2105922 --uf MA --bioma cerrado --saida dados\lagoa_do_mato`). Configuração por área em `config\*.yaml`. Todos os dados ficam em `dados\<município>\` (cerca de 10 MB no total; a pasta não vai para o Git). Sistema de coordenadas dos vetores: SIRGAS 2000 (EPSG:4674); da cobertura: WGS 84 (EPSG:4326), 10 m (cerca de 0,0000833 grau).
 
 Legenda: **oficial** = número devolvido pela fonte; **cálculo meu** = derivado por mim dos dados oficiais.

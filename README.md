@@ -62,7 +62,7 @@ Resultado, limites e como repetir de graça: [docs/estado_inteiro.md](docs/estad
 
 ## Instalação
 
-Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar o radar numa janela de 5 km, cerca de 3 minutos. A ponte levou de segundos a 11 minutos por município nos cinco estados; o radar, opcional, leva algumas horas no município inteiro.
+Requer **Python 3.13 ou mais novo** e internet (os dados e as imagens vêm de fontes abertas). Tempos medidos em clone limpo (20/12/2026): instalar, 3 a 4 minutos; baixar os dados de Lagoa do Mato, cerca de 2 minutos; rodar o radar numa janela de 5 km, cerca de 3 minutos. A ponte levou de segundos a 11 minutos por município nos cinco primeiros estados; o radar, opcional, leva algumas horas no município inteiro.
 
 ```bash
 python -m venv .venv
@@ -257,7 +257,7 @@ O **código** deste repositório é Apache 2.0. Os **dados não são redistribu�
 | Copernicus Sentinel-2 L2A, via Earth Search (AWS / Element 84) | mosaicos | Aviso legal do Copernicus Sentinel (o STAC rotula como "proprietary"; o registro da AWS diz acesso "free, full and open"). O PDF do aviso não foi lido | "Contains modified Copernicus Sentinel data [ano]"; acesso via Earth Search (earth-search.aws.element84.com) |
 | MapBiomas Brasil, Coleção 10 (2024), via espelho público no Source Cooperative / WRI | base de vegetação nativa | O espelho declara CC BY-SA 4.0; o catálogo do Earth Engine lista o asset oficial como CC BY-4.0. Adotamos a mais restritiva. O espelho é de terceiros, não o canal oficial | "MapBiomas Project - Collection 10 of the Annual Land Use Land Cover Maps of Brazil" (mapbiomas.org) |
 | PRODES e DETER (INPE / TerraBrasilis) | alertas da ponte; concordância do radar (PRODES) | CC BY-SA 4.0 (terrabrasilis.dpi.inpe.br/?p=1216) | Assis, L. F. F. G. et al. (2019). TerraBrasilis: A Spatial Data Analytics Infrastructure for Large-Scale Thematic Mapping. ISPRS Int. J. Geo-Inf. 8(11):513. doi:10.3390/ijgi8110513 |
-| FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros (imagens de 2013, 2019, 2020 ou 2021, conforme o município) | mapa de referência da ponte (MA, TO, GO, PI e MS) | Sem licença nomeada; os metadados dizem "Restrições Legais: Irrestrito" | "FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros" (geo.fbds.org.br) |
+| FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros (imagens de 2013, 2019, 2020 ou 2021, conforme o município) | mapa de referência da ponte (MA, TO, GO, PI, MS e RS) | Sem licença nomeada; os metadados dizem "Restrições Legais: Irrestrito" | "FBDS, Mapeamento em Alta Resolução dos Biomas Brasileiros" (geo.fbds.org.br) |
 | IJSN, uso do solo do ES 2019-2020, via Geobases | mapa de referência do exemplo da ponte (ES) | "Public Domain (PD)" no metadado | "IJSN e Geobases" |
 | ESA WorldCover 10 m 2021 v200 | base alternativa, para comparação | CC BY 4.0 | (c) ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Zanaga, D. et al. ESA WorldCover 10 m 2021 v200. doi:10.5281/zenodo.7254221 |
 | IBGE, Malha Municipal (API de malhas v3) | limite do município | Licença aberta explícita **não encontrada**; vale o "Leia-me" da malha (limite estatístico, não demarcação legal) | "IBGE, Malha Municipal". O limite é de referência estatística |

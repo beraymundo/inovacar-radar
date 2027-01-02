@@ -1,5 +1,7 @@
 # Decisões técnicas vigentes
 
+> Este documento cita arquivos de trabalho que não são publicados (como `numeros.md`, `plano.md`, `formulario.md`, `respostas_formulario.md`, `backlog.md`, `log.md` e a pasta `saidas`).
+
 Tomadas em 2026-12-19. Mudança de decisão: registrar aqui com data e motivo.
 
 ## Produto
