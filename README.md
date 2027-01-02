@@ -35,7 +35,7 @@ Município escolhido por ter muita mudança, portanto não é uma amostra típic
 
 As imagens da demonstração são de 2024 e 2026: nas perdas mais antigas, as duas mostram apenas o estado recente. Com `scripts/imagens_ponte.py`, a imagem "antes" passa a ser do ano anterior à perda, a partir de 2018.
 
-As duas camadas geradas passam no validador de bases publicado pela Dataprev, conferido no Maranhão inteiro ([docs/exatidao_estado.md](docs/exatidao_estado.md)) e em 11 municípios de outros três estados. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração.
+As duas camadas geradas passam no validador de bases publicado pela Dataprev, conferido no Maranhão inteiro ([docs/exatidao_estado.md](docs/exatidao_estado.md)) e em 28 municípios de outros cinco estados. A base é parcial: uma base completa depende das demais camadas do estado, que são copiadas sem alteração.
 
 ## Fora do exemplo: 12 municípios sorteados
 

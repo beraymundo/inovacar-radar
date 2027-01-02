@@ -219,7 +219,7 @@ A triagem olhou a extensão de cada mapa e mediu a área onde a folga passava de
 
 No Maranhão, o validador rodou nos 217 municípios em 31/12/2026, em outro computador. As duas camadas passam em todos: nos 217 mapas de partida e nas 179 versões geradas (os outros 38 não têm mancha proposta, então não há versão nova). Detalhes em [exatidao_estado.md](exatidao_estado.md).
 
-Fora do Maranhão, ele rodou em 11 municípios, em 30/12/2026: 4 de Goiás, 4 do Tocantins e 3 do Piauí. Em Mato Grosso do Sul e no Rio Grande do Sul ainda não foi usado. Também passam, no mapa de partida e na versão gerada. Não é sorteio: são os que foram refeitos no notebook, quase todos porque a ponte tinha parado neles alguma vez.
+Fora do Maranhão, ele rodou em 11 municípios, em 30/12/2026: 4 de Goiás, 4 do Tocantins e 3 do Piauí. Também passam, no mapa de partida e na versão gerada. Não é sorteio: são os que foram refeitos no notebook, quase todos porque a ponte tinha parado neles alguma vez. Em 01/01/2027 rodou em mais 17: os 10 sorteados do Pampa, os 4 de Mata Atlântica de Goiás e os 3 últimos de Mato Grosso do Sul. As duas camadas passam nos 17 mapas de partida e nas 13 versões geradas (os outros 4 não têm mancha proposta). São 28 municípios fora do Maranhão; nos demais ele não rodou.
 
 Em todos, o conjunto completo reprova na regra 2.1, porque a base é parcial. O validador confere o formato do arquivo, não se o mapa está certo.
 
