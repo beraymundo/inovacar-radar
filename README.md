@@ -45,18 +45,18 @@ Depois, a ponte rodou em **seis municípios vizinhos**: Lagoa do Mato e os cinco
 
 Num notebook, `propor` e `aplicar` somados levaram de segundos a 7 minutos por município, e cerca de 18 minutos na área unida, sem contar os downloads e a revisão humana. Na Amazônia, o PRODES só registra o primeiro corte: zero ali não quer dizer que não houve perda.
 
-## Estados inteiros: Maranhão, Tocantins, Goiás, Piauí e Mato Grosso do Sul
+## Estados inteiros: Maranhão, Tocantins, Goiás, Piauí e Mato Grosso do Sul; e uma amostra do Pampa
 
 De 26 a 28/12/2026, a ponte rodou nos **217 municípios do Maranhão**, um a um, em menos de 3 horas num servidor gratuito do GitHub (4 núcleos), com os downloads. As rodadas acharam defeitos no programa, corrigidos e contados no documento. O estado foi refeito com o programa corrigido, e os números abaixo são dessa última rodada.
 
 - A perda registrada no PRODES depois da data de cada mapa soma cerca de **1,7 milhão de hectares, em 19,4 milhões de hectares de vegetação dos mapas**. Por município, vai de 0% a 29,3%, com mediana de 2,2% (10,3% no Cerrado e 0,1% na Amazônia, onde o PRODES só registra o primeiro corte). Os mapas são de 2013 ou de 2020, então os períodos somados não são iguais, e o PRODES não retira a área onde a vegetação voltou.
 - **No Tocantins, os 139 municípios também rodaram** (27/12/2026): cerca de 1,5 milhão de hectares com perda registrada, em 16,9 milhões de hectares de vegetação dos mapas, com mediana de 8,9% por município.
-- **Em Goiás rodaram 242 dos 246 municípios** (28/12/2026), com mediana de 3,2%.
-- **Fora do Cerrado e da Amazônia** (31/12/2026): no Piauí rodaram 223 dos 224 municípios, 116 deles na Caatinga (mediana de 1,2% nesses e de 3,4% nos 107 de Cerrado). Em Mato Grosso do Sul, 74 dos 79: 50 no Cerrado, 21 na Mata Atlântica e 3 no Pantanal. São 895 municípios em cinco estados.
+- **Em Goiás rodaram os 246 municípios**: 242 em 28/12/2026, com mediana de 3,2%, e os 4 de Mata Atlântica em 01/01/2027.
+- **Fora do Cerrado e da Amazônia** (31/12/2026): no Piauí rodaram 223 dos 224 municípios, 116 deles na Caatinga (mediana de 1,2% nesses e de 3,4% nos 107 de Cerrado). Em Mato Grosso do Sul, 77 dos 79: 51 no Cerrado, 23 na Mata Atlântica e 3 no Pantanal; os outros 2 não têm mapa. No Rio Grande do Sul, 10 municípios do Pampa, sorteados (01/01/2027). São **912 municípios em seis estados, nos seis biomas**.
 - Em cada município conta só o PRODES do bioma que ocupa a maior parte dele. Nos de divisa entre biomas, a perda no outro fica de fora e está medida à parte no documento.
 - Em 21 dos 705 municípios rodados até 28/12, o mapa cobre menos de 95% do limite atual; ali, a perda vale só para a parte mapeada.
 - **O gargalo é a revisão, não o computador.** No Maranhão são 197.413 manchas, e 78% são de perda antiga, que pede conferência uma a uma. Mas 4.016 delas (2%) somam metade da área: dá para começar pelas maiores.
-- Foi um **ensaio**: o programa aceitou todas as propostas, sem revisão humana, só para medir. Nenhum mapa dos cinco estados foi revisado, e são resultados separados por município, não um mapa único.
+- Foi um **ensaio**: o programa aceitou todas as propostas, sem revisão humana, só para medir. Nenhum mapa dos seis estados foi revisado, e são resultados separados por município, não um mapa único.
 
 Resultado, limites e como repetir de graça: [docs/estado_inteiro.md](docs/estado_inteiro.md).
 

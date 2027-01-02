@@ -6,6 +6,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+- **A ponte passou pelos seis biomas.** Rodou em 10 municípios do Pampa, sorteados, e nos 7 que faltavam em Goiás e Mato Grosso do Sul: são 912 municípios em seis estados, sempre como ensaio (`docs/estado_inteiro.md`).
 - `scripts/amostra_pontos_ponte.py`: conferência cega de pontos do mapa em imagem, por uma pessoa, num município ou num estado (`docs/amostra_pontos.md`, método escrito antes dos resultados).
 - Município de divisa: `segundo_bioma` no arquivo de configuração faz o `preparar_ponte.py` juntar o PRODES dos dois biomas. Os ensaios por estado continuam contando só o bioma maior.
 - `ponte servir` no celular: uma mancha por vez, a imagem alterna entre antes e depois com um toque, os botões ficam presos embaixo e a próxima pendente aparece sozinha. No computador nada muda.
