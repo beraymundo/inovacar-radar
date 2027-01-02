@@ -27,6 +27,7 @@ docs/*
 !docs/estado_inteiro.md
 !docs/exatidao_lote.md
 !docs/exatidao_estado.md
+!docs/amostra_pontos.md
 
 # Video: saidas geradas e ferramentas baixadas
 video/saida/

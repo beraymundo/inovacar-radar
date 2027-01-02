@@ -6,6 +6,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+- `scripts/amostra_pontos_ponte.py`: conferência cega de pontos do mapa em imagem, por uma pessoa, num município ou num estado (`docs/amostra_pontos.md`, método escrito antes dos resultados).
 - Município de divisa: `segundo_bioma` no arquivo de configuração faz o `preparar_ponte.py` juntar o PRODES dos dois biomas. Os ensaios por estado continuam contando só o bioma maior.
 - `ponte servir` no celular: uma mancha por vez, a imagem alterna entre antes e depois com um toque, os botões ficam presos embaixo e a próxima pendente aparece sozinha. No computador nada muda.
 - `ponte servir --links-simples`: endereços `/analista` e `/painel`, sem código, para testes numa rede de confiança. O padrão continua com código no link.
