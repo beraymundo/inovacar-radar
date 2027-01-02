@@ -219,7 +219,7 @@ A opção `--uf` roda o mesmo lote em outro estado com mapa na FBDS (`--uf TO`, 
 - **Tocantins:** as legendas dos 139 mapas foram lidas em 26/12/2026. A regra, com a exceção dos mapas refeitos em março de 2023 (são de 2020), deu o ano da legenda nos 138 em que o metadado permite ler: 97 de 2013 e 41 de 2020. O que sobra é de 2013 pela legenda e está na tabela.
 - **Goiás:** as legendas dos 246 mapas foram lidas em 28/12/2026, e todas dizem 2013. A regra lê o ano em 234; os outros 12 estão na tabela.
 - **Piauí:** as legendas dos 224 mapas foram lidas em 28/12/2026: 40 de 2013, 170 de 2019 e 14 de 2021. Todos estão na tabela, porque a regra do Maranhão erraria 16.
-- Os seis biomas do PRODES rodam desde 31/12/2026. O município entra pelo bioma que ocupa a maior parte dele, e **a proposta usa só o PRODES desse bioma**. A perda no segundo bioma é medida à parte e não entra nas tabelas: somaria 12.700 ha no Maranhão, 9.253 no Tocantins, 48.462 no Piauí e 64.680 em Mato Grosso do Sul. Para usar os dois num município de divisa, junte os arquivos do PRODES e passe com `--prodes`.
+- Os seis biomas do PRODES rodam desde 31/12/2026. O município entra pelo bioma que ocupa a maior parte dele, e **a proposta usa só o PRODES desse bioma**. A perda no segundo bioma é medida à parte e não entra nas tabelas: somaria 12.700 ha no Maranhão, 9.253 no Tocantins, 48.462 no Piauí e 64.680 em Mato Grosso do Sul. Ao preparar um município de divisa fora do lote, `segundo_bioma` no arquivo de configuração junta os dois.
 - No GitHub não há `anos.csv`: lá, só roda o município com ano na tabela ou lido pela regra.
 - Se o segredo `ESTADO_SOMENTE` estiver preenchido com códigos de outro estado, apague-o antes.
 

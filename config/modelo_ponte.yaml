@@ -19,6 +19,8 @@ codigo_ibge:
 epsg:
 # Um de: cerrado, amazonia, caatinga, mata_atlantica, pampa, pantanal.
 bioma:
+# Só em município de divisa: o outro bioma, para somar também a perda de lá (apague o #).
+# segundo_bioma: caatinga
 
 base_referencia:
   # Mapa baixado pelo preparar_ponte.py: fbds (FBDS) ou ijsn (somente Espírito Santo).

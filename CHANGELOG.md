@@ -6,6 +6,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+- Município de divisa: `segundo_bioma` no arquivo de configuração faz o `preparar_ponte.py` juntar o PRODES dos dois biomas. Os ensaios por estado continuam contando só o bioma maior.
 - `ponte servir` no celular: uma mancha por vez, a imagem alterna entre antes e depois com um toque, os botões ficam presos embaixo e a próxima pendente aparece sozinha. No computador nada muda.
 - `ponte servir --links-simples`: endereços `/analista` e `/painel`, sem código, para testes numa rede de confiança. O padrão continua com código no link.
 - Importar decisões avisa quantas perdas antigas vieram aceitas em lote num CSV feito à mão.

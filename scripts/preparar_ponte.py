@@ -16,10 +16,12 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 
 import geopandas as gpd
+import pandas as pd
 import requests
 import shapely
 import yaml
@@ -199,6 +201,27 @@ def baixar_deter(limite: Path, desde: str, destino: Path, epsg: int, sessao=None
     return len(gdf)
 
 
+def baixar_prodes_dos_biomas(biomas: list[str], limites, destino: Path, sessao,
+                             desde: int) -> int:  # fmt: skip
+    """PRODES de um ou mais biomas num arquivo so. Devolve quantas feicoes gravou.
+
+    Se um dos downloads falhar, nada e gravado: arquivo pela metade pareceria completo. A area
+    repetida entre biomas nao conta duas vezes, porque a proposta une as fontes.
+    """
+    partes = []
+    with tempfile.TemporaryDirectory() as pasta:
+        for bioma in biomas:
+            arquivo = Path(pasta) / f"{bioma}.gpkg"
+            fontes.baixar_prodes(bioma, limites, arquivo, sessao, ano_minimo=desde)
+            partes.append(gpd.read_file(arquivo))
+    cheias = [p for p in partes if len(p)] or partes[:1]
+    juntas = gpd.GeoDataFrame(pd.concat(cheias, ignore_index=True), crs=cheias[0].crs)
+    pe.gravar_atomico(
+        destino, lambda tmp: juntas.to_file(tmp, layer="prodes", driver="GPKG")
+    )
+    return len(juntas)
+
+
 def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
     """Executa as etapas que faltam para a area do YAML. Devolve os caminhos."""
     cfg: Configuracao = carregar(config)
@@ -210,11 +233,17 @@ def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
             "em config/modelo_ponte.yaml."
         )
     bioma = str(campos["bioma"])
-    if bioma not in fontes.BIOMA_PRODES:
-        raise ValueError(
-            f"bioma desconhecido no YAML: {bioma!r}. Use um de: "
-            f"{', '.join(sorted(fontes.BIOMA_PRODES))}."
-        )
+    biomas = [bioma]
+    if campos.get("segundo_bioma") not in (None, ""):
+        biomas.append(str(campos["segundo_bioma"]))
+    for b in biomas:
+        if b not in fontes.BIOMA_PRODES:
+            raise ValueError(
+                f"bioma desconhecido no YAML: {b!r}. Use um de: "
+                f"{', '.join(sorted(fontes.BIOMA_PRODES))}."
+            )
+    if len(set(biomas)) < len(biomas):
+        raise ValueError("segundo_bioma repete o bioma no YAML: deixe em branco ou troque.")
     ponte = pe.ler_config_ponte(config, raiz=cfg.raiz)
     secao = campos.get("base_referencia") or {}
     origem = str(secao.get("origem") or "").lower()
@@ -262,11 +291,13 @@ def preparar(config: Path, sobrescrever: bool = False, avisar=print) -> dict:
     prodes = ponte["prodes"] or dados / cfg.slug / "prodes_ponte.gpkg"
     if precisa(prodes):
         desde = ponte["ano_imagem"] + 1
-        avisar(f"Baixando o PRODES desde {desde} (INPE)...")
+        avisar(f"Baixando o PRODES desde {desde} (INPE): {' e '.join(biomas)}...")
         limites = fontes.bbox_do_limite(cfg.limite)
-        pe.gravar_atomico(
-            prodes,
-            lambda tmp: fontes.baixar_prodes(bioma, limites, tmp, sessao, ano_minimo=desde),
+        baixar_prodes_dos_biomas(biomas, limites, prodes, sessao, desde)
+    elif len(biomas) > 1:
+        avisar(
+            "Aviso: se esse PRODES foi baixado antes de o YAML ter segundo_bioma, ele só tem um "
+            "bioma. Mude o arquivo de lugar e rode de novo."
         )
 
     saida = {"base": base, "prodes": prodes, "limite": cfg.limite}

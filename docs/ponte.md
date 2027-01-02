@@ -166,7 +166,7 @@ Opcionalmente, `aplicar --validador <caminho do validator.py>` passa a versão p
 - **A base é parcial:** só as duas camadas. As demais camadas exigidas pelo validador não são criadas. Com uma base completa, elas passam sem alteração.
 - O radar é um indício próprio, com erros; rodou onde o MapBiomas 2024 via vegetação nativa, e não sobre o mapa de referência.
 - O `preparar_ponte.py` baixa o DETER do Cerrado e o da Amazônia, os que há no servidor aberto do INPE; nos demais biomas a ponte segue sem essa fonte.
-- Em município de divisa entre biomas, ele baixa só o PRODES do bioma informado no YAML: a perda no outro fica de fora, a menos que os arquivos sejam juntados e passados com `--prodes`.
+- Em município de divisa entre biomas, ele baixa só o PRODES do bioma informado no YAML: para incluir a perda no outro, acrescente `segundo_bioma: caatinga` (ou o bioma do caso). O DETER continua só do primeiro.
 - **O ano das imagens do mapa vem do YAML, e nada o confere.** Com o ano errado, a ponte propõe perdas anteriores ao mapa. No Maranhão, parte dos mapas da FBDS é de 2013 e parte, de 2020: confira a legenda.
 - **Na Amazônia, o PRODES só registra o primeiro corte.** Uma área já marcada não volta a aparecer; ausência de proposta não quer dizer que não houve perda.
 - Testado por município e numa área unida de seis municípios (1,08 milhão de hectares, pico de 2,9 GB de memória). As duas camadas são carregadas na memória. Os 217 municípios do Maranhão rodaram um a um (`docs/estado_inteiro.md`); o estado como uma área só não foi testado.

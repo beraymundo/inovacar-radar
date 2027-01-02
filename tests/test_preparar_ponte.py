@@ -162,6 +162,51 @@ def test_preparar_faz_so_o_que_falta(tmp_path, monkeypatch):
     assert pedidos == [("cerrado", 2021)] and saida["prodes"].exists()
 
 
+def _com_segundo_bioma(tmp_path, segundo):
+    proj = pdd.criar_projeto(tmp_path)
+    texto = proj["config"].read_text(encoding="utf-8")
+    texto += f"  origem: fbds\nbioma: cerrado\nsegundo_bioma: {segundo}\n"
+    proj["config"].write_text(texto, encoding="utf-8")
+    return proj
+
+
+def test_municipio_de_divisa_junta_o_prodes_dos_dois_biomas(tmp_path, monkeypatch):
+    proj = _com_segundo_bioma(tmp_path, "caatinga")
+    todas = pdd.prodes()
+    metade = {"cerrado": todas.iloc[:1], "caatinga": todas.iloc[1:]}
+
+    def falso(bioma, bbox, saida, sessao, ano_minimo):
+        metade[bioma].to_file(saida, layer="prodes", driver="GPKG")
+
+    monkeypatch.setattr(fontes, "baixar_prodes", falso)
+    saida = prep.preparar(proj["config"], avisar=lambda _: None)
+    assert len(gpd.read_file(saida["prodes"], layer="prodes")) == len(todas)
+    avisos = []
+    prep.preparar(proj["config"], avisar=avisos.append)
+    assert any("só tem um bioma" in a for a in avisos)
+
+
+def test_falha_no_segundo_bioma_nao_deixa_arquivo_pela_metade(tmp_path, monkeypatch):
+    proj = _com_segundo_bioma(tmp_path, "caatinga")
+
+    def falso(bioma, bbox, saida, sessao, ano_minimo):
+        if bioma == "caatinga":
+            raise fontes.FonteIndisponivel("fora do ar")
+        pdd.prodes().to_file(saida, layer="prodes", driver="GPKG")
+
+    monkeypatch.setattr(fontes, "baixar_prodes", falso)
+    with pytest.raises(fontes.FonteIndisponivel):
+        prep.preparar(proj["config"], avisar=lambda _: None)
+    assert not list(tmp_path.rglob("prodes_ponte.gpkg"))
+
+
+@pytest.mark.parametrize("segundo, trecho", [("savana", "desconhecido"), ("cerrado", "repete")])
+def test_segundo_bioma_invalido(tmp_path, segundo, trecho):
+    proj = _com_segundo_bioma(tmp_path, segundo)
+    with pytest.raises(ValueError, match=trecho):
+        prep.preparar(proj["config"], avisar=lambda _: None)
+
+
 def test_deter_recorta_ao_municipio(tmp_path, monkeypatch):
     alertas = gpd.GeoDataFrame(
         {"classname": ["DESMATAMENTO_CR"] * 2, "view_date": ["2025-01-02Z", "2025-02-03"]},
